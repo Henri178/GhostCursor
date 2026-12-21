@@ -1,0 +1,124 @@
+// An isolated Electron fixture and the real WPF window. No clipboard write,
+// mail access, microphone, capture or simulated keystrokes. The optional
+// --live-chatgpt switch sends only the fixed example via the existing account.
+const { app, BrowserWindow } = require("electron");
+const { spawn, execFile } = require("node:child_process");
+const { promisify } = require("node:util");
+const { once } = require("node:events");
+const { setTimeout: wait } = require("node:timers/promises");
+const { ghostHost } = require("../app/ghost");
+const path = require("node:path");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "ghost-test-")));
+async function check() {
+  await app.whenReady();
+  const live = process.argv.includes("--live-chatgpt");
+  app.setAccessibilitySupportEnabled(true);
+  const surface = new BrowserWindow({
+    width: 480,
+    height: 240,
+    webPreferences: { sandbox: true },
+  });
+  await surface.loadURL(
+    "data:text/html,<title>GhostCursor Test</title><h2>Opensky test window</h2>",
+  );
+  if (process.argv.includes("--selection")) {
+    surface.focus();
+    await surface.webContents.executeJavaScript(
+      "const field=document.createElement('textarea');field.value='GhostCursor Browser Test';document.body.append(field);field.focus();field.select()",
+    );
+    await wait(800);
+    const result = await promisify(execFile)(
+      path.resolve("ghost/Tests/bin/Release/net10.0-windows/GhostChecks.exe"),
+      [
+        "--selection",
+        String(surface.getNativeWindowHandle().readInt32LE()),
+        String(process.pid),
+      ],
+      { windowsHide: true, timeout: 18000 },
+    );
+    console.log(result.stdout.trim());
+  }
+  let child;
+  const text =
+    "Zur Auswahl stehen 23 Vorschläge. Bitte prüfe die drei Entwürfe.";
+  let calls = 0;
+  const host = ghostHost(
+    path.resolve(
+      process.argv[2] && !process.argv[2].startsWith("--")
+        ? process.argv[2]
+        : "ghost/bin/Release/net10.0-windows/publish",
+    ),
+    () => {},
+    (...args) => (child = spawn(...args)),
+    undefined,
+    {
+      describe: () => ({ provider: "chatgpt" }),
+      connect: () => ({ provider: "chatgpt" }),
+      generate: async (account, q, signal) => {
+        assert.equal(q.text, text);
+        calls++;
+        if (live)
+          return require("../app/ghost-model").generate(account, q, signal);
+        return { text: "Integrationstest erfolgreich", model: "FixtureModel" };
+      },
+    },
+  );
+  host.open();
+  const exited = once(child, "exit");
+  async function ui(name, click = false) {
+    const command = [
+      "$ErrorActionPreference='Stop'",
+      "Add-Type -AssemblyName UIAutomationClient",
+      "$p=Get-Process -Id " + child.pid,
+      "$until=[DateTime]::UtcNow.AddSeconds(" + (live ? 50 : 15) + ")",
+      "$match=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty,'" +
+        name +
+        "')",
+      "while([DateTime]::UtcNow -lt $until){$p.Refresh(); if($p.HasExited){break}; if($p.MainWindowHandle -ne 0){",
+      "$root=[System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)",
+      "$el=$root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$match)",
+      "if($el){" +
+        (click
+          ? "$el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke();"
+          : "") +
+        "exit 0}}; Start-Sleep -Milliseconds 180}; $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object {$_.Current.Name} | Where-Object {$_ -match '^(GhostCursor|Bereit|Opensky|Entwurf|Auswahl|Notiz|ChatGPT|KI nicht|Original|Mit ChatGPT|Vorschläge|Aus Opensky|Verwerfen|Lokal|Fenster)'};exit 1",
+    ].join(";");
+    await promisify(execFile)(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-Command", command],
+      { windowsHide: true, timeout: 65000 },
+    );
+    console.log("OK", name);
+  }
+  try {
+    await ui("Opensky  ·  ChatGPT");
+    surface.focus();
+    await ui("Vorschläge aktivieren", true);
+    await wait(750);
+    surface.focus();
+    await wait(550);
+    assert(surface.isFocused());
+    host.answer(text);
+    await ui("Aus Opensky");
+    assert.equal(calls, 0);
+    await ui("Mit ChatGPT", true);
+    await ui(live ? "Original" : "ChatGPT · FixtureModel");
+    assert.equal(calls, 1);
+    host.pause();
+    await ui("Vorschläge pausiert");
+  } finally {
+    host.close();
+    const [code] = await exited;
+    assert.equal(code, 0);
+    surface.destroy();
+  }
+}
+check()
+  .then(() => app.exit(0))
+  .catch((e) => {
+    console.error(e.stdout, e.message);
+    app.exit(1);
+  });

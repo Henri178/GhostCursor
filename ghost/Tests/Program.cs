@@ -17,6 +17,13 @@ internal static class Check
   {
     try
     {
+      if (args is ["--selection", var handle, var pid])
+      {
+        var sample = new Surface(nint.Parse(handle), int.Parse(pid), 0, Tool.Browser);
+        Expect(OfficeWindow.GetForegroundWindow() == sample.Handle, "Testfenster aktiv");
+        Expect(Foreground.SelectedText(sample) == "GhostCursor Browser Test", "Chromium Textauswahl");
+        return 0;
+      }
       var intent = new Intent();
       var x = Selection.Read(new object[,] { { "Quartal", "Umsatz" }, { "Q1", 13d }, { "Q2", 27d }, { "Q3", 21d }, { "Q4", 33d } }, "A1:B5")!;
       Expect(intent.Rank(x)[0] == Idea.Line, "Zeitreihe");

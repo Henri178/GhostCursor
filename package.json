@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node scripts/start.js",
     "ghost:start": "node scripts/start.js . --ghost",
+    "ghost:portable": "electron-builder --win portable --x64 --publish never --config.appId=app.ghostcursor.windows --config.extraMetadata.ghostPortable=true --config.win.signAndEditExecutable=false --config.portable.artifactName=GhostCursor-Opensky-x64.exe",
     "ghost:build": "dotnet publish ghost/GhostCursor.csproj -c Release --no-self-contained",
     "ghost:check": "dotnet run --project ghost/Tests/GhostChecks.csproj -c Release",
     "cli": "node bin/opensky-cli.js",

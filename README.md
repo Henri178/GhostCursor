@@ -2,10 +2,11 @@
 
 GhostCursor bereitet Entwürfe aus Markierungen und den Antworten von Opensky vor. Wechsle vom Browser zu Word, von Excel zu PowerPoint oder von einer Mail zum Terminentwurf. Starte die integrierte Version nach dem Build mit **npm run ghost:start**. Sie nutzt auf Wunsch dieselbe KI-Verbindung wie Opensky.
 
-**[Frühere Windows-Version 0.1 herunterladen](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.1.0/GhostCursor.exe)** · Einzelne, unsignierte EXE für Windows mit .NET 10 Desktop Runtime und lokalem Microsoft Office.
+**[GhostCursor 0.2 mit Opensky herunterladen](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.2.0/GhostCursor-Opensky-x64.exe)** · Portable, unsignierte Windows-x64-Testversion mit .NET 10 Desktop Runtime als Voraussetzung. Die Office-Funktionen benötigen die jeweiligen Desktop-Programme.
 
 [Anleitung, Datenverarbeitung und Tests](ghost/README.md) · [Quellcode](ghost/)
 
+<img src="ghost/Entwurf.png" width="388" alt="Kurzfassung für Word mit optionaler ChatGPT-Überarbeitung">
 <img src="ghost/Vorschlag.png" width="388" alt="Automatische Diagrammvorschau für vier Quartale">
 
 ## Opensky als Grundlage

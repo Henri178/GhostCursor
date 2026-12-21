@@ -214,6 +214,14 @@ const relaunch =
 const providerEnv = relaunch ? {} : takeProviderEnvironment(process.env);
 const mac = process.platform === "darwin";
 const windows = process.platform === "win32";
+const ghostPortable =
+  windows &&
+  app.isPackaged &&
+  require("../package.json").ghostPortable === true;
+const startGhost =
+  windows &&
+  (process.argv.includes("--ghost") ||
+    (ghostPortable && !process.argv.includes("--settings")));
 let bar,
   overlay,
   presence,
@@ -618,7 +626,7 @@ function tellNews() {
       left: { label: tr("Change"), act: "settings", page: "ask" },
       right: { label: tr("OK"), act: "dismiss" },
     });
-  if (updates.shouldTell(config.automaticUpdates))
+  if (!ghostPortable && updates.shouldTell(config.automaticUpdates))
     return ui("offer", {
       ...(updates.installs()
         ? {
@@ -657,6 +665,10 @@ function tellNews() {
   });
 }
 async function checkForUpdates() {
+  if (ghostPortable)
+    return shell.openExternal(
+      "https://github.com/Henri178/GhostCursor/releases",
+    );
   await updates.check();
 }
 function write(next) {
@@ -700,7 +712,7 @@ function change(name, value) {
     throw Error("Turn on Voice first.");
   write(next);
   if (name === "oneWindow" || name === "shareControls") request = undefined;
-  if (name === "automaticUpdates") updates.schedule(value);
+  if (!ghostPortable && name === "automaticUpdates") updates.schedule(value);
   if (name === "show") applyPresence();
   // These shape a session, so the next request starts a new one.
   if (
@@ -3533,8 +3545,9 @@ else
         : null;
     presence = new Presence({ state: presenceState, choose, open: show, tr });
     applyPresence();
-    if (process.argv.includes("--ghost")) ghost?.open();
-    if (!waylandOnly) updates.schedule(config.automaticUpdates);
+    if (startGhost && !startedAtLogin) ghost?.open();
+    if (!waylandOnly && !ghostPortable)
+      updates.schedule(config.automaticUpdates);
     // macOS activates the app on its first launch. That must not reveal a
     // login start; a later Dock click still opens the bar.
     app.on("activate", (_, visible) => {
@@ -3542,7 +3555,14 @@ else
       if (!startedAtLogin || barReady) open();
     });
     app.on("second-instance", (_, argv, _cwd, data) => {
-      if (argv.includes("--ghost")) return ghost?.open();
+      if (
+        argv.includes("--ghost") ||
+        (ghostPortable &&
+          !argv.includes("--settings") &&
+          !argv.includes("--stop") &&
+          !argv.includes(LOGIN_FLAG))
+      )
+        return ghost?.open();
       if (argv.includes("--stop")) {
         ghost?.pause();
         stop();
@@ -3580,7 +3600,7 @@ else
     // A login launch waits in the tray; the shortcut and tray menu still work.
     bar.once("ready-to-show", () => {
       barReady = true;
-      if (startedAtLogin || process.argv.includes("--ghost")) return;
+      if (startedAtLogin || startGhost) return;
       if (!waylandOnly && !config.onboarded)
         return setup.open(config.setupStep || "welcome");
       if (process.argv.includes("--settings") && !waylandOnly)

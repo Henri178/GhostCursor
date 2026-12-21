@@ -47,7 +47,7 @@ internal sealed partial class Panel
         if (!writing) card.Welcome();
         return;
       }
-      if (!enabled || writing || version != v) return;
+      if (!enabled || version != v || writing && kind == "answer") return;
       if (kind == "answer" && useAnswers)
       {
         var answer = m.GetProperty("text").GetString();
@@ -145,9 +145,16 @@ internal sealed partial class Panel
     try
     {
       if (!await worker.InvokeAsync(() => flow.Valid(p, selected) && Focused() &&
-          Foreground.Inspect(p.Target.Handle, OfficeWindow.Inspect(p.Target.Handle), host) == p.Target))
+          (p.Target.Handle == self && p.Target.Tool == Tool.Opensky ||
+           Foreground.Inspect(p.Target.Handle, OfficeWindow.Inspect(p.Target.Handle), host) == p.Target)))
         throw new InvalidOperationException();
-      if (action == "model") { Ask(); return; }
+      if (action == "model")
+      {
+        // A local provider may answer before the next dispatcher cycle.
+        writing = false;
+        Ask();
+        return;
+      }
       if (pending) CancelModel();
       if (action == "copy")
       {
@@ -195,6 +202,10 @@ internal sealed partial class Panel
         return (null, session.Prepared || flow.Ready, null, null);
       }
       var surface = Foreground.Inspect(hwnd, window, host);
+      // Invoking a button or resizing the active card can keep the card
+      // itself in the foreground while a completed host reply arrives.
+      if (hwnd == self && flow.IsAnswer)
+        surface = new Surface(self, Environment.ProcessId, 0, Tool.Opensky);
       if (window?.App == "EXCEL") flow.Clear();
       session.Observe(window);
       if (session.Current != null || surface == null || surface.Tool == Tool.Excel)

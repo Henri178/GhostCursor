@@ -20,7 +20,7 @@ internal sealed partial class Card
 
   private void Settings(bool paused)
   {
-    var heading = Label(paused ? "Pausiert" : "Einen Schritt voraus", 22, null, true);
+    var heading = Label(paused ? "Vorschläge pausiert" : "Einen Schritt voraus", 22, null, true);
     heading.Margin = new(0, 15, 0, 6);
     root.Children.Add(heading);
     var explanation = Label(Hosted
@@ -62,7 +62,7 @@ internal sealed partial class Card
       note.Margin = new(0, 13, 0, 0);
       root.Children.Add(note);
     }
-    var consent = Label("Excel und Word werden lokal ausgewertet. Änderungen erst nach deiner Bestätigung.", 12, secondary);
+    var consent = Label("Liest markierte Texte, Excel-Daten und Dateinamen. Du entscheidest, was eingefügt wird.", 12, secondary);
     consent.Margin = new(0, 6, 0, 5);
     root.Children.Add(consent);
     var details = new Expander { Header = Label("Quellen und Gedächtnis", 13, null, true),

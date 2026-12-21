@@ -1,14 +1,43 @@
-# GhostCursor
+# GhostCursor 0.2 für Windows
 
-GhostCursor ist eine Windows-Erweiterung für diesen Opensky-Fork. Das Fenster lässt sich auch einzeln starten. Es nutzt die installierten Desktop-Anwendungen von Microsoft Office.
+[Opensky mit GhostCursor herunterladen](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.2.0/GhostCursor-Opensky-x64.exe)
 
-## Neu in der Version 0.2
+Starte **GhostCursor-Opensky-x64.exe** unter Windows x64 mit der .NET 10 Desktop Runtime. Die portable Testversion ist unsigniert. Falls bereits eine andere Opensky-Version läuft, beende sie zuerst über das Tray. Der gemeinsame Start verwendet das vorhandene Opensky-Profil. Der Menüeintrag „GhostCursor“ öffnet die Leiste erneut. Das X beendet die Leiste. Opensky lässt sich separat im Tray beenden. Im Quellcode startet **npm run ghost:start** die integrierte Version. Die kleine **GhostCursor.exe** alleine verarbeitet nur lokale Auswahlen.
 
-Starte über **npm run ghost:start** aus diesem Fork, um die Verbindung mit Opensky zu nutzen. Die eigenständige EXE arbeitet lokal. Im verbundenen Modus übergibt Opensky abgeschlossene Antworten als Text an GhostCursor. Die Übernahme vorhandener Antworten ist unter „Quellen und Gedächtnis“ abschaltbar. GhostCursor erhält keine Screenshots. Automatische Modellanfragen sind separat zuschaltbar und können Kosten oder Kontingent verbrauchen.
+## Mit dem bestehenden Konto arbeiten
 
-## Ausprobieren
+- **Quellen und Gedächtnis** legt fest, was verarbeitet wird. Die Erkennung beginnt erst mit „Vorschläge aktivieren“. Zusätzliche Mail-, Kalender- und Speicheroptionen sind anfangs aus.
+- **Aus Opensky** verwendet eine fertige Modellantwort direkt. Stelle Opensky eine Frage oder nutze eine vorhandene Analyse während der aktiven Sitzung. Wechsle anschließend zu Word oder PowerPoint. GhostCursor erhält den Antworttext und erstellt daraus sofort Varianten. Es übernimmt keine alten Chats, Rohbilder, Audioaufnahmen, Aktionsprotokolle oder Fenster aus dem eingeschränkten Einzelfenstermodus.
+- **Mit ChatGPT** oder die entsprechende Anbieterschaltfläche überarbeitet einen Entwurf. Die Anfrage enthält den zugrunde liegenden Text bis 4.000 Zeichen und die gewünschte Aufgabe. Das Original bleibt wählbar. Ein Fehler lässt den lokalen Entwurf stehen. Das angezeigte Modell stammt aus der verwendeten Verbindung.
+- **Automatische Entwürfe** sind optional. Ist die Option aktiviert, kann eine geeignete, stabile Textmarkierung schon während der Arbeit an den angezeigten Anbieter gehen, auch ohne App-Wechsel. Dafür kann Kontingent oder API-Guthaben anfallen. Ausgewählte Outlook-Mails und bereits vorhandene Opensky-Antworten werden nur auf gesonderten Klick erneut gesendet. Dateilisten, Kalenderentwürfe und Excel-Zahlentabellen bleiben lokal. Private Texte nur markieren, wenn die gewählten Freigaben dazu passen. Der Filter für offensichtliche Geheimnisse ist unvollständig.
+- Die Zugangsdaten bleiben im Opensky-Prozess. Die KI-Erweiterung verwendet den verbundenen Textanbieter und das gewählte Modell. Ohne aktive Anbieterauswahl kann die Standardverbindung ChatGPT eine vorhandene Codex-Anmeldung nutzen. Für eine neue Anmeldung öffne die KI-Einstellungen von Opensky. Reine Live-Verbindungen und benutzerdefinierte Gateways unterstützen die direkte Entwurfsanfrage derzeit nicht. Ein Anbieterwechsel kann die Leiste pausieren.
 
-[Ältere Version 0.1 · GhostCursor.exe](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.1.0/GhostCursor.exe) benötigt die .NET 10 Desktop Runtime und die jeweiligen lokal installierten Office-Anwendungen. Die Datei enthält die Erweiterung und startet ohne Opensky. Sie ist unsigniert. Für den Start aus dem Opensky-Menü baue diesen Fork wie unten beschrieben.
+![Vorschau](Entwurf.png)
+
+## Was automatisch vorbereitet wird
+
+| Kontext | Vorschlag |
+|---|---|
+| Webtext → Word oder Editor | Kurzfassung, Aufgaben, Notiz, ggf. Textkorrektur |
+| Webtext → Word → PowerPoint | Stichpunkte als bearbeitbares Textfeld |
+| Outlook → Kalender | Termin aus eindeutiger Tages- und Uhrzeitangabe, optionaler Abgleich mit dem Outlook-Standardkalender und ICS-Datei |
+| Outlook oder Wechsel zu Outlook | Antwort auf die ausgewählte Nachricht oder Mailentwurf aus den vorher markierten Informationen |
+| Fehlermeldung → VS Code | Lokale Diagnose bei erkannten Fehlermustern, optional Modellvorschlag |
+| Explorer | Ordnerplan nach Dateityp, keine Verschiebung |
+| Explorer → Blender oder Photoshop | Importliste mit vollständigen lokalen Bildpfaden für die unten verlinkten Skripte |
+
+Markiere Text in Chrome, Edge, Firefox, Brave, Vivaldi, VS Code, Word, Outlook oder Editor. Die Auswahl muss für Windows UI Automation im Vordergrund verfügbar sein. Insbesondere Browser und Editoren stellen sie je nach Version und Bedienungshilfen nicht immer bereit. Für Explorer wähle bis zu 40 Dateien in einem eindeutigen Fenster. Die Vorschau zeigt eine Momentaufnahme. „Text kopieren“ ersetzt den Inhalt der Zwischenablage. Für direktes Einfügen in Word steht die Einfügemarke am Dokumentende. Für PowerPoint nutze die normale Folienansicht. Einige Entwürfe bieten ausschließlich Kopieren oder Speichern. Es gibt keinen automatischen Versand, Datei-Umzug, Code-Aufruf oder Kalendereintrag.
+
+Die Terminerkennung nutzt die lokale Zeitzone, ausgeschriebene Wochentage, heute, morgen, übermorgen sowie TT.MM.JJJJ oder ISO-Datum. Ohne genannte Dauer nimmt sie 30 Minuten an. Prüfe Datum, Dauer und Zeitzone vor dem Import. Das optionale Lesen einer ausgewählten Nachricht und die Prüfung von belegten Zeiten erfordern bereits laufendes klassisches Outlook. Die Prüfung umfasst den Standardkalender, keine Teilnehmerkalender. Eine Alternative wird nur für denselben Tag bis 18 Uhr gesucht. Die ICS-Datei enthält den ursprünglich erkannten Termin als vorläufigen Entwurf ohne Empfänger.
+
+## Bildreferenzen und Ebenen
+
+Wähle lokale PNG-, JPEG- oder TIFF-Dateien im Explorer und wechsle zur Zielanwendung. Mit „Liste speichern“ erzeugst du eine Textdatei mit den vollständigen Pfaden. Öffne nur eigene geprüfte Listen.
+
+- In Blender im Arbeitsbereich Scripting [GhostCursor.py](Import/GhostCursor.py) öffnen, ausführen und die Liste wählen. Das Skript importiert Referenzbilder in eine neue Sammlung.
+- In Photoshop über Datei → Skripten → Durchsuchen [GhostCursor.jsx](Import/GhostCursor.jsx) auswählen. Die Liste erzeugt nach Bestätigung ein ungespeichertes Dokument mit einer Ebene pro Bild. Vorher alle betreffenden Bilder schließen. Verwende Bilder mit passenden Größen und Farbmodi.
+
+## Beispiel mit Excel
 
 1. Starte GhostCursor über das Opensky-Menü oder öffne **GhostCursor.exe**. Klicke einmal auf **Vorschläge aktivieren**.
 2. Trage beispielsweise die folgenden Werte in Excel ein. Markiere A1 bis B5 einschließlich der Überschriften.
@@ -37,11 +66,11 @@ Für Diagramme eignen sich zwei bis 40 Zeilen mit bis zu fünf Zahlenreihen. Ein
 
 ## Vorhersage und Datenschutz
 
-Ein lokaler Klassifikator berechnet anhand von Zeitbezug, Beschriftungslänge, Anzahl der Datenpunkte und Anzahl der Reihen die Reihenfolge der Darstellungen. Die Ausgangsbeispiele in Intent.cs sind von Hand entworfen. Übernommene Darstellungen beeinflussen ähnliche Vorschläge in derselben Sitzung. Die Zuordnung von Quell- und Zielprogramm folgt festen Regeln. Derzeit gibt es keine allgemeine Vorhersage für beliebige Programme.
+Der lokale Diagrammklassifikator gewichtet Zeitbezug, Beschriftungen, Zahl der Punkte und Datenreihen. Seine Ausgangsbeispiele sind von Hand entworfen. Die App berechnet mögliche Textentwürfe parallel zur Arbeit und sortiert sie anhand der aktuellen App und der letzten Übergänge. Das Gedächtnis vergleicht bestätigte und verworfene Vorschläge. Wiederholte Entscheidungen verändern die Reihenfolge und lassen bei genügend Beispielen einen Hinweis auf das wahrscheinliche Ziel erscheinen. Es gibt keine allgemeine Vorhersage für unbekannte Apps.
 
-Nach Aktivierung prüft die Erweiterung das aktive Fenster und liest über die native Office-Schnittstelle ausgewählte Werte, Bereichsangaben, Beschriftungen und Informationen zur aktiven Datei und Folie. Sie verarbeitet auch die Ergebnisse ausgewählter Formeln. Die Auswahl und die Vorschau bleiben im Arbeitsspeicher. Ein direkter Wechsel zum Ziel ist für bis zu 45 Sekunden nach Verlassen der Quelle vorgesehen. Ein kurzer Fokuswechsel über die Taskleiste oder den Windows-Fensterwechsler wird bis zu 1,2 Sekunden toleriert. Ein Wechsel zu einem fremden Programm, Pause oder Beenden verwirft den Kontext. Beim Einfügen überprüft GhostCursor Quelle und Ziel erneut. Die Übernahme fügt eine Kopie ein. Die Daten bleiben unabhängig vom Original.
+Standardmäßig gelten diese Entscheidungen nur bis zur Pause oder bis zum Beenden. Mit aktivierter Speicheroption schreibt die App IDs von Programmgruppen und Aktionsarten sowie Zähler nach **%LOCALAPPDATA%/GhostCursor/choices-v1.json**. „Lernprofil löschen“ entfernt die Datei. Die Diagrammwahl selbst bleibt sitzungsbezogen. Weder Texte noch Dateinamen oder Pfade gehören zum Lernprofil.
 
-Die Erweiterung nutzt kein Mikrofon, liest keine Zwischenablage und macht keine Bildschirmaufnahmen. Nur „Kopieren“ ersetzt den Inhalt der Zwischenablage. Bei aktivierter KI gehen ausgewählte Texte an den verbundenen Dienst. Separat aktivierte Opensky-Funktionen und die Speicher- und Synchronisationseinstellungen von Office sind davon unabhängig. Die Erweiterung startet bei jedem Öffnen pausiert. Das X beendet sie. Es gibt keinen automatischen Systemstart.
+Der Kontext umfasst maximal fünf aufeinanderfolgende Programmgruppen. Er läuft 45 Sekunden nach Verlassen der Auswahl ab. Ein Wechsel zu einer nicht unterstützten Anwendung, Pause oder Beenden verwirft den Kontext. Der Wechsel über die Taskleiste wird kurz toleriert. GhostCursor liest keine Zwischenablage und macht keine eigenen Bildschirmaufnahmen. Die native Office-Funktion liest nach Aktivierung selektierte Zellen einschließlich Formelergebnissen, Bereich und Blatt sowie Angaben zur aktiven Datei und Folie. Sie validiert die Office-Auswahl und das Ziel vor der Übernahme erneut. Die allgemeinen Textentwürfe verwenden die angezeigte Momentaufnahme und prüfen das Einfügeziel. Die Verarbeitung von Anfragen durch den gewählten Dienst, separat aktivierte Opensky-Funktionen und die Speicher- und Synchronisationseinstellungen von Office sind davon unabhängig.
 
 ## Entwicklung
 
@@ -66,8 +95,11 @@ npm ci --ignore-scripts
 npm run ghost:build
 npm run check
 node scripts/ghost-smoke.js
+node scripts/start.js scripts/ghost-window.js --selection
 npm run ghost:start
 ~~~
+
+Für den portablen Build zuerst **npm run servers** für die lokalen Laufzeiten und danach **npm run ghost:portable** ausführen. Die Prüfroutine kontrolliert Quellcode, Laufzeitdateien und das Sprachmodell. Der optionale Schalter **--live-chatgpt** für ghost-window.js verwendet einen festen Testtext und verbraucht für diesen Test Modellkontingent.
 
 Für die folgenden Integrationstests Excel, PowerPoint und Word vorher schließen. Die Tests erzeugen temporäre Inhalte in neuen Dokumenten, wechseln den Fensterfokus und schließen ihre eigenen Dokumente ohne Speichern.
 
