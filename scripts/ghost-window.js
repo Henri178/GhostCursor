@@ -27,7 +27,22 @@ async function check() {
   if (process.argv.includes("--selection")) {
     surface.focus();
     await surface.webContents.executeJavaScript(
-      "const field=document.createElement('textarea');field.value='GhostCursor Browser Test';document.body.append(field);field.focus();field.select()",
+      `{
+        // A deeply nested accessible editor, like the one in VS Code.
+        let parent = document.body;
+        for (let i = 0; i < 32; i++) {
+          const group = document.createElement('div');
+          group.setAttribute('role', 'group');
+          group.setAttribute('aria-label', 'Editor group ' + i);
+          parent.append(group);
+          parent = group;
+        }
+        const field = document.createElement('textarea');
+        field.value = 'Before GhostCursor Browser Test After';
+        parent.append(field);
+        field.focus();
+        field.setSelectionRange(7, 31);
+      }`,
     );
     await wait(800);
     const result = await promisify(execFile)(

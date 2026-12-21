@@ -1,6 +1,6 @@
-# GhostCursor 0.2 für Windows
+# GhostCursor 0.2.1 für Windows
 
-[Opensky mit GhostCursor herunterladen](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.2.0/GhostCursor-Opensky-x64.exe)
+[Opensky mit GhostCursor herunterladen](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.2.1/GhostCursor-Opensky-x64.exe)
 
 Starte **GhostCursor-Opensky-x64.exe** unter Windows x64 mit der .NET 10 Desktop Runtime. Die portable Testversion ist unsigniert. Falls bereits eine andere Opensky-Version läuft, beende sie zuerst über das Tray. Der gemeinsame Start verwendet das vorhandene Opensky-Profil. Der Menüeintrag „GhostCursor“ öffnet die Leiste erneut. Das X beendet die Leiste. Opensky lässt sich separat im Tray beenden. Im Quellcode startet **npm run ghost:start** die integrierte Version. Die kleine **GhostCursor.exe** alleine verarbeitet nur lokale Auswahlen.
 
@@ -26,7 +26,7 @@ Starte **GhostCursor-Opensky-x64.exe** unter Windows x64 mit der .NET 10 Desktop
 | Explorer | Ordnerplan nach Dateityp, keine Verschiebung |
 | Explorer → Blender oder Photoshop | Importliste mit vollständigen lokalen Bildpfaden für die unten verlinkten Skripte |
 
-Markiere Text in Chrome, Edge, Firefox, Brave, Vivaldi, VS Code, Word, Outlook oder Editor. Die Auswahl muss für Windows UI Automation im Vordergrund verfügbar sein. Insbesondere Browser und Editoren stellen sie je nach Version und Bedienungshilfen nicht immer bereit. Für Explorer wähle bis zu 40 Dateien in einem eindeutigen Fenster. Die Vorschau zeigt eine Momentaufnahme. „Text kopieren“ ersetzt den Inhalt der Zwischenablage. Für direktes Einfügen in Word steht die Einfügemarke am Dokumentende. Für PowerPoint nutze die normale Folienansicht. Einige Entwürfe bieten ausschließlich Kopieren oder Speichern. Es gibt keinen automatischen Versand, Datei-Umzug, Code-Aufruf oder Kalendereintrag.
+Markiere Text in Chrome, Edge, Firefox, Brave, Vivaldi, VS Code, Word, Outlook oder Editor. Die Auswahl muss für Windows UI Automation im Vordergrund verfügbar sein. Insbesondere Browser und Editoren stellen sie je nach Version und Bedienungshilfen nicht immer bereit. Bei der Prüfung in VS Code war die Einstellung `editor.accessibilitySupport` auf `on` gesetzt. Seit 0.2.1 erkennt GhostCursor auch tiefer verschachtelte Editorfelder und prüft das zugehörige Fenster vor dem Lesen. Für Explorer wähle bis zu 40 Dateien in einem eindeutigen Fenster. Die Vorschau zeigt eine Momentaufnahme. „Text kopieren“ ersetzt den Inhalt der Zwischenablage. Für direktes Einfügen in Word steht die Einfügemarke am Dokumentende. Für PowerPoint nutze die normale Folienansicht. Einige Entwürfe bieten ausschließlich Kopieren oder Speichern. Es gibt keinen automatischen Versand, Datei-Umzug, Code-Aufruf oder Kalendereintrag.
 
 Die Terminerkennung nutzt die lokale Zeitzone, ausgeschriebene Wochentage, heute, morgen, übermorgen sowie TT.MM.JJJJ oder ISO-Datum. Ohne genannte Dauer nimmt sie 30 Minuten an. Prüfe Datum, Dauer und Zeitzone vor dem Import. Das optionale Lesen einer ausgewählten Nachricht und die Prüfung von belegten Zeiten erfordern bereits laufendes klassisches Outlook. Die Prüfung umfasst den Standardkalender, keine Teilnehmerkalender. Eine Alternative wird nur für denselben Tag bis 18 Uhr gesucht. Die ICS-Datei enthält den ursprünglich erkannten Termin als vorläufigen Entwurf ohne Empfänger.
 

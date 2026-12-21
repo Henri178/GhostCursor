@@ -69,7 +69,10 @@ internal static class Foreground
     var element = focus;
     TextPattern? pattern = null;
     bool bound = false;
-    for (int i = 0; i < 16 && element != null; i++)
+    // Monaco nests its focused editor more than 24 UIA parents below
+    // the native window. Keep the walk bounded and verify the HWND
+    // before reading any selection, even for deeply nested editors.
+    for (int i = 0; i < 64 && element != null; i++)
     {
       var info = element.Current;
       if (info.IsPassword) throw new InvalidOperationException();
