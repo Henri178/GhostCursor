@@ -49,6 +49,20 @@ internal static class FlowChecks
     check(flow.Current!.Options.Any(d=>d.Kind==TaskKind.Reply && d.Body.Contains("Quartalszahlen")),"Antwort aus Mailanfrage");
     flow.Clear(); Read(new(web,"ModuleNotFoundError: No module named sample"));flow.Observe(code,null);
     check(flow.Current?.Options[0].Kind==TaskKind.Fix,"Browser nach VS Code mit Diagnose");
+    flow.Clear();
+    var error = new Sample(code, "ModuleNotFoundError: No module named sample");
+    Read(error);
+    clock+=500; flow.Observe(code,error);
+    var diagnosis = flow.Current!;
+    check(diagnosis.Options[0] is { Kind: TaskKind.Fix } fix && fix.Body.Contains("Python-Interpreter"),
+      "VS Code priorisiert die passende Diagnose im aktiven Editor");
+    flow.Observe(code,null);
+    check(!flow.HasInput && !flow.Valid(diagnosis,diagnosis.Options[0]),
+      "Aufgehobene Markierung entfernt die Diagnose");
+    Read(new(code,"const total = prices.reduce(sum)"));
+    clock+=500; flow.Observe(code,new(code,"const total = prices.reduce(sum)"));
+    check(flow.Current!.Options.All(d => d.Kind != TaskKind.Fix) && flow.Current.Options[0].Kind == TaskKind.Tasks,
+      "Neue Funktion erhält Testideen ohne alte Fehlerdiagnose");
     flow.Clear(); Read(new(word,"Das ist  ein ein Test ."));flow.Observe(notes,null);
     check(flow.Current!.Options.Any(o=>o.Body=="Das ist ein Test."),"Textkorrektur");
     flow.Clear(); Read(new(files,"",[@"C:\Foto.png",@"C:\Plan.pdf",@"C:\Zwei.jpg"]));
@@ -58,6 +72,22 @@ internal static class FlowChecks
     check(flow.Current!.Options[0].Manifest==@"C:\Foto.png"+"\n"+@"C:\Zwei.jpg","Blender-Importliste nur mit Bildern");
     flow.Observe(new(7,7,7,Tool.Photoshop),null);
     check(flow.Current!.Options[0].Kind==TaskKind.Layers,"Photoshop-Ebenen");
+    var before = flow.Current!;
+    var revised = new Sample(files, "", [@"C:\Projekt\Anderes.png", @"C:\Projekt\Auswahl.txt"]);
+    flow.Observe(files,revised);
+    check(!flow.Valid(before,before.Options[0]) && !flow.Ready,
+      "Neue Explorer-Auswahl sperrt den bisherigen Import sofort");
+    clock+=950; flow.Observe(files,revised);
+    var groups = flow.Current!;
+    check(groups.Options[0].Kind == TaskKind.Organize && groups.Options[0].Body.Contains("Dokumente")
+      && groups.Options[0].Body.Contains("Bilder") && groups.Options.All(d => !Panel.Assisted(groups,d)),
+      "Gemischte Auswahl bleibt lokal und wird nach Dateityp gruppiert");
+    foreach (var target in new[]{ Tool.Blender, Tool.Photoshop })
+    {
+      flow.Observe(new(19,19,19,target),null);
+      check(flow.Current!.Options[0].Manifest == revised.Paths![0],
+        $"{target} erhält ausschließlich das neu ausgewählte Bild");
+    }
     check(!Drafts.LocalAsset(@"\\server\bild.png")&&!Drafts.LocalAsset(@"C:\bild.jsx"),"Keine Netzwerkpfade oder Skripte");
     flow.Observe(null,null);
     check(!flow.Ready,"Unbekannte App entfernt Entwürfe");
