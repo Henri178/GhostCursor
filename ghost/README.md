@@ -2,9 +2,13 @@
 
 GhostCursor ist eine Windows-Erweiterung für diesen Opensky-Fork. Das Fenster lässt sich auch einzeln starten. Es nutzt die installierten Desktop-Anwendungen von Microsoft Office.
 
+## Neu in der Version 0.2
+
+Starte über **npm run ghost:start** aus diesem Fork, um die Verbindung mit Opensky zu nutzen. Die eigenständige EXE arbeitet lokal. Im verbundenen Modus übergibt Opensky abgeschlossene Antworten als Text an GhostCursor. Die Übernahme vorhandener Antworten ist unter „Quellen und Gedächtnis“ abschaltbar. GhostCursor erhält keine Screenshots. Automatische Modellanfragen sind separat zuschaltbar und können Kosten oder Kontingent verbrauchen.
+
 ## Ausprobieren
 
-[Windows x64 · GhostCursor.exe](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.1.0/GhostCursor.exe) benötigt die .NET 10 Desktop Runtime und die jeweiligen lokal installierten Office-Anwendungen. Die Datei enthält die Erweiterung und startet ohne Opensky. Sie ist unsigniert. Für den Start aus dem Opensky-Menü baue diesen Fork wie unten beschrieben.
+[Ältere Version 0.1 · GhostCursor.exe](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.1.0/GhostCursor.exe) benötigt die .NET 10 Desktop Runtime und die jeweiligen lokal installierten Office-Anwendungen. Die Datei enthält die Erweiterung und startet ohne Opensky. Sie ist unsigniert. Für den Start aus dem Opensky-Menü baue diesen Fork wie unten beschrieben.
 
 1. Starte GhostCursor über das Opensky-Menü oder öffne **GhostCursor.exe**. Klicke einmal auf **Vorschläge aktivieren**.
 2. Trage beispielsweise die folgenden Werte in Excel ein. Markiere A1 bis B5 einschließlich der Überschriften.
@@ -37,7 +41,7 @@ Ein lokaler Klassifikator berechnet anhand von Zeitbezug, Beschriftungslänge, A
 
 Nach Aktivierung prüft die Erweiterung das aktive Fenster und liest über die native Office-Schnittstelle ausgewählte Werte, Bereichsangaben, Beschriftungen und Informationen zur aktiven Datei und Folie. Sie verarbeitet auch die Ergebnisse ausgewählter Formeln. Die Auswahl und die Vorschau bleiben im Arbeitsspeicher. Ein direkter Wechsel zum Ziel ist für bis zu 45 Sekunden nach Verlassen der Quelle vorgesehen. Ein kurzer Fokuswechsel über die Taskleiste oder den Windows-Fensterwechsler wird bis zu 1,2 Sekunden toleriert. Ein Wechsel zu einem fremden Programm, Pause oder Beenden verwirft den Kontext. Beim Einfügen überprüft GhostCursor Quelle und Ziel erneut. Die Übernahme fügt eine Kopie ein. Die Daten bleiben unabhängig vom Original.
 
-Die Erweiterung nutzt weder Mikrofon, Zwischenablage, Bildschirmaufnahme noch Cloud-Modell. Separat aktivierte Opensky-Funktionen und die Speicher- und Synchronisationseinstellungen von Office sind davon unabhängig. Die Erweiterung startet bei jedem Öffnen pausiert. Das X beendet sie. Es gibt keinen automatischen Systemstart.
+Die Erweiterung nutzt kein Mikrofon, liest keine Zwischenablage und macht keine Bildschirmaufnahmen. Nur „Kopieren“ ersetzt den Inhalt der Zwischenablage. Bei aktivierter KI gehen ausgewählte Texte an den verbundenen Dienst. Separat aktivierte Opensky-Funktionen und die Speicher- und Synchronisationseinstellungen von Office sind davon unabhängig. Die Erweiterung startet bei jedem Öffnen pausiert. Das X beendet sie. Es gibt keinen automatischen Systemstart.
 
 ## Entwicklung
 
@@ -62,7 +66,7 @@ npm ci --ignore-scripts
 npm run ghost:build
 npm run check
 node scripts/ghost-smoke.js
-npm start
+npm run ghost:start
 ~~~
 
 Für die folgenden Integrationstests Excel, PowerPoint und Word vorher schließen. Die Tests erzeugen temporäre Inhalte in neuen Dokumenten, wechseln den Fensterfokus und schließen ihre eigenen Dokumente ohne Speichern.

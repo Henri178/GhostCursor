@@ -1,0 +1,209 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { EventEmitter } = require("node:events");
+const { PassThrough } = require("node:stream");
+const { generate } = require("../app/ghost-model");
+const { ghostHost } = require("../app/ghost");
+const material = "Für den Test wurden zwölf Vorschläge verglichen.";
+const input = { task: "Slides", text: material };
+const connection = { provider: "chatgpt", model: "gpt-6.1-terra" };
+const { setImmediate: next } = require("node:timers/promises");
+
+function hostFixture(generate) {
+  const events = [];
+  const child = Object.assign(new EventEmitter(), {
+    stdin: new PassThrough(),
+    stdout: new PassThrough(),
+  });
+  child.stdin.on("data", (data) => events.push(data.toString()));
+  const host = ghostHost(
+    "fixture",
+    () => {},
+    () => child,
+    () => true,
+    {
+      describe: () => connection,
+      connect: () => ({ ...connection, key: "test-only-credential" }),
+      generate,
+    },
+  );
+  const send = (m) =>
+    child.stdout.write(JSON.stringify({ version: 1, ...m }) + "\n");
+  host.open();
+  return { host, events, send };
+}
+
+test("Opensky answers require opt-in and stop at pause or settings changes", () => {
+  const { host, events, send } = hostFixture();
+  host.answer(material);
+  assert.equal(events.length, 1);
+  assert.equal(JSON.parse(events[0]).service, "ChatGPT");
+  send({ kind: "state", enabled: true, analysis: true });
+  host.answer(material);
+  assert.equal(JSON.parse(events[1]).text, material);
+  host.answer("password: never forwarded");
+  host.settings();
+  send({ kind: "state", enabled: true, analysis: true });
+  host.answer(material);
+  assert.equal(events.length, 3);
+  send({ kind: "state", version: 2, enabled: true, analysis: true });
+  host.pause();
+  host.answer(material);
+  assert.equal(events.at(-1), "pause\n");
+});
+
+test("cancelled responses never appear in a later selection", async () => {
+  let finish,
+    started = 0;
+  const { host, events, send } = hostFixture(async (_, payload, signal) => {
+    started++;
+    assert.deepEqual(payload, input);
+    return new Promise((resolve) => {
+      finish = () => {
+        assert.equal(signal.aborted, true);
+        resolve({ text: material });
+      };
+    });
+  });
+  send({ kind: "draft", id: 2, ...input });
+  assert.equal(started, 0);
+  send({ kind: "state", enabled: true });
+  send({ kind: "draft", id: 3, ...input });
+  send({ kind: "cancel" });
+  finish();
+  await next();
+  assert.equal(events.length, 1);
+  host.close();
+});
+
+test("model output contains no credentials, settings, history or arbitrary actions", async () => {
+  const { events, send } = hostFixture(async (_, payload) => ({
+    text: payload.text,
+    model: "example",
+  }));
+  send({ kind: "state", enabled: true });
+  send({ kind: "draft", id: 4, ...input, command: "unexpected" });
+  await next();
+  assert.deepEqual(JSON.parse(events[1]), {
+    kind: "result",
+    version: 1,
+    id: 4,
+    text: material,
+    model: "example",
+  });
+  assert(!events.join("").includes("credential"));
+});
+
+test("ChatGPT uses the selected account model and receives text only in an isolated thread", async () => {
+  let closed = false;
+  class Transport {
+    async account() {
+      return true;
+    }
+    close() {
+      closed = true;
+    }
+    async request(method, p) {
+      if (method === "model/list")
+        return {
+          data: [{ model: connection.model, inputModalities: ["image"] }],
+        };
+      if (method === "thread/start") {
+        assert.equal(p.model, connection.model);
+        assert.equal(p.ephemeral, true);
+        assert.deepEqual(p.dynamicTools, []);
+        return { thread: { id: "t" } };
+      }
+      assert.equal(method, "turn/start");
+      assert.deepEqual(
+        p.input.map((x) => x.type),
+        ["text"],
+      );
+      assert.equal(JSON.parse(p.input[0].text).material, material);
+      setImmediate(() => {
+        this.onEvent({
+          method: "item/completed",
+          params: {
+            threadId: "t",
+            turnId: "wrong",
+            item: { type: "agentMessage", text: "stale" },
+          },
+        });
+        this.onEvent({
+          method: "item/completed",
+          params: {
+            threadId: "t",
+            turnId: "id",
+            item: { type: "agentMessage", text: material },
+          },
+        });
+        this.onEvent({
+          method: "turn/completed",
+          params: { threadId: "t", turn: { id: "id", status: "completed" } },
+        });
+      });
+      return { turn: { id: "id" } };
+    }
+  }
+  const signal = AbortSignal.timeout(3000);
+  assert.equal(
+    (await generate(connection, input, signal, { Transport })).text,
+    material,
+  );
+  assert(closed);
+  await assert.rejects(
+    generate(connection, { task: "execute", text: material }, signal, {
+      Transport,
+    }),
+  );
+  await assert.rejects(
+    generate(
+      connection,
+      { task: "Brief", text: "access token confidential" },
+      signal,
+      { Transport },
+    ),
+  );
+  await assert.rejects(
+    generate({ ...connection, model: "unavailable" }, input, signal, {
+      Transport,
+    }),
+  );
+});
+
+test("OpenAI requests use the account payload, no desktop tool or image", async () => {
+  let sent = false;
+  const fetcher = async (url, options) => {
+    const body = JSON.parse(options.body);
+    assert.equal(body.tools, undefined);
+    assert.equal(body.store, false);
+    assert.equal(body.input.length, 1);
+    assert.equal(body.input[0].content, JSON.stringify({ material }));
+    assert.equal(options.redirect, "error");
+    sent = true;
+    return new Response(
+      "data: " +
+        JSON.stringify({
+          type: "response.completed",
+          response: {
+            status: "completed",
+            output: [
+              {
+                type: "message",
+                content: [{ type: "output_text", text: material }],
+              },
+            ],
+          },
+        }) +
+        "\n\n",
+    );
+  };
+  const result = await generate(
+    { ...connection, provider: "openai", key: "example" },
+    input,
+    AbortSignal.timeout(5000),
+    { fetcher },
+  );
+  assert(sent);
+  assert.equal(result.text, material);
+});

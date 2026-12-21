@@ -1,6 +1,6 @@
 # The Opensky product guide
 
-This fork adds [GhostCursor](ghost/README.md) to the Windows tray when the companion is installed. It can prepare an Office suggestion locally after explicit opt-in. Applying each draft requires a separate click. Closing the companion ends observation.
+This fork adds [GhostCursor](ghost/README.md) to the Windows tray when the companion is installed. It prepares cross-app drafts from selected text, filenames, Office data and completed Opensky replies after activation. Optional text enhancement uses the Opensky account in a separate request. Automatic requests are off by default. Applying each draft requires a separate click. Closing the companion ends observation.
 
 Everything Opensky does, in one place: what each feature is for, how it behaves, the rules it has to follow, what it looks like, where it works and which files make it happen.
 

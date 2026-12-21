@@ -1,0 +1,130 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using static GhostCursor.Preview;
+
+namespace GhostCursor;
+
+internal sealed partial class Card
+{
+  internal bool Extended { get; set; } = true;
+  internal bool SaveChoices { get; set; }
+  internal bool ReadMail { get; set; }
+  internal bool Availability { get; set; }
+  internal bool Analyses { get; set; } = true;
+  internal bool Automatic { get; set; }
+  internal string Provider { get; set; } = "";
+  internal bool Hosted { get; set; }
+  internal Action<Draft>? Selected;
+  internal Action<string>? ActionRequested;
+
+  private void Settings(bool paused)
+  {
+    var heading = Label(paused ? "Pausiert" : "Einen Schritt voraus", 22, null, true);
+    heading.Margin = new(0, 15, 0, 6);
+    root.Children.Add(heading);
+    var explanation = Label(Hosted
+      ? "Übernimm Opensky-Antworten als Entwurf oder markiere Text und wechsle die App."
+      : "Markiere Text, Zahlen oder Dateien. Beim App-Wechsel liegt ein Entwurf bereit.", 14, secondary);
+    explanation.LineHeight = 20;
+    root.Children.Add(explanation);
+    var box = new StackPanel();
+    CheckBox Choice(string text, bool initial, Action<bool> set)
+    {
+      var c = new CheckBox { Content = Label(text, 13), IsChecked = initial, Margin = new(0, 6, 0, 5),
+        VerticalContentAlignment = VerticalAlignment.Center };
+      ((TextBlock)c.Content).MaxWidth = 303;
+      c.Click += (_, _) => set(c.IsChecked == true);
+      box.Children.Add(c);
+      return c;
+    }
+    if (Hosted) Choice("Fertige Opensky-Antworten verwenden", Analyses, v => Analyses = v);
+    Choice("Markierungen in Browser, Editor, VS Code, Outlook, Word und Explorer lesen", Extended, v => Extended = v);
+    Choice("Ausgewählte Mails in Outlook Classic lesen", ReadMail, v => ReadMail = v);
+    Choice("Freie Zeiten in Outlook Classic prüfen", Availability, v => Availability = v);
+    Choice("Angenommene und verworfene Abläufe lokal merken · ohne Inhalte", SaveChoices, v => SaveChoices = v);
+    var reset = Btn("Lernprofil löschen", () => { });
+    reset.Click += (_, _) => reset.Content = Preferences.Reset() ? "Profil gelöscht" : "Löschen fehlgeschlagen";
+    box.Children.Add(reset);
+    if (Provider.Length > 0)
+    {
+      var connection = Label("Opensky  ·  " + Provider, 13, ice, true);
+      connection.Margin = new(0, 14, 0, 0);
+      root.Children.Add(connection);
+      var model = Choice("Passende Textauswahl automatisch an " + Provider +
+        " senden · kann Kontingent verbrauchen", Automatic, v => Automatic = v);
+      box.Children.Remove(model);
+      root.Children.Add(model);
+    }
+    else
+    {
+      var note = Label(Hosted ? "Opensky  ·  Antworten übernehmen" : "Lokal  ·  Für KI über Opensky starten", 12, ice, true);
+      note.Margin = new(0, 13, 0, 0);
+      root.Children.Add(note);
+    }
+    var consent = Label("Excel und Word werden lokal ausgewertet. Änderungen erst nach deiner Bestätigung.", 12, secondary);
+    consent.Margin = new(0, 6, 0, 5);
+    root.Children.Add(consent);
+    var details = new Expander { Header = Label("Quellen und Gedächtnis", 13, null, true),
+      Content = new ScrollViewer { Content=box, VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+        MaxHeight=Math.Clamp(SystemParameters.WorkArea.Height-390,85,275) },
+      Margin = new(0,8,0,14) };
+    root.Children.Add(details);
+    root.Children.Add(Btn(paused ? "Fortsetzen" : "Vorschläge aktivieren", pause, true));
+  }
+
+  internal void Present(Proposal proposal, Draft choice, string body, string status, bool pending, bool improved)
+  {
+    Header(true);
+    var route = Label(proposal.RouteText, 12, ice, true);
+    route.Margin = new(0, 12, 0, 3);
+    root.Children.Add(route);
+    var title = Label(choice.Title, 20, null, true);
+    title.Margin = new(0, 0, 0, 9);
+    root.Children.Add(title);
+    if (proposal.Options.Length > 1)
+    {
+      var next = new WrapPanel { Margin = new(0, 0, -6, 5) };
+      foreach (var item in proposal.Options)
+      {
+        var b = Btn(ShortName(item.Kind), () => Selected?.Invoke(item), item == choice);
+        b.Padding = new(8, 4, 8, 4); b.Margin = new(0, 0, 5, 5); b.MinHeight = 27;
+        next.Children.Add(b);
+      }
+      root.Children.Add(next);
+    }
+    var content = new TextBox { Text = body, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Foreground = Ink("#102947"),
+      Background = Brushes.Transparent, BorderThickness = new(0), FontSize = 14,
+      VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = Math.Clamp(SystemParameters.WorkArea.Height-395, 100, 206) };
+    TextBlock.SetLineHeight(content, 21);
+    System.Windows.Automation.AutomationProperties.SetName(content, "Entwurf");
+    root.Children.Add(new Border { Background = Ink("#FAFDFF"), Child = content, CornerRadius = new(12), Padding = new(10, 9, 6, 9) });
+    var row = new DockPanel { Margin = new(0, 9, 0, 11) };
+    void Add(DockPanel parent, string label, string action, bool primary = false)
+    {
+      var b = Btn(label, () => ActionRequested?.Invoke(action), primary);
+      b.Margin = new(4, 0, 0, 0);
+      DockPanel.SetDock(b, Dock.Right);
+      parent.Children.Add(b);
+    }
+    if (improved) Add(row, "Original", "original");
+    else if (!pending && Provider.Length > 0 && Panel.Assisted(proposal,choice)) Add(row, "Mit " + Provider.Split(' ')[0], "model");
+    row.Children.Add(Label(status, 12, secondary)); root.Children.Add(row);
+    var actions = new DockPanel();
+    var discard = Btn("Verwerfen", skip); DockPanel.SetDock(discard, Dock.Left); actions.Children.Add(discard);
+    if (proposal.CanInsert(choice) || choice.Meeting != null || choice.Manifest != null) Add(actions, "Kopieren", "copy");
+    if (choice.Meeting != null) Add(actions, "ICS speichern", "ics", true);
+    else if (choice.Manifest != null) Add(actions, "Liste speichern", "manifest", true);
+    else if (proposal.CanInsert(choice)) Add(actions, "Einfügen →", "insert", true);
+    else Add(actions, "Text kopieren", "copy", true);
+    root.Children.Add(actions);
+  }
+
+  private static string ShortName(TaskKind kind) => kind switch
+  {
+    TaskKind.Brief => "Kurzfassung", TaskKind.Reply => "Mail", TaskKind.Tasks => "Aufgaben",
+    TaskKind.Polish => "Korrektur", TaskKind.Fix => "Diagnose", TaskKind.Calendar => "Termin",
+    TaskKind.Organize => "Ordner", TaskKind.Layers => "Ebenen", TaskKind.Render => "Bilder",
+    TaskKind.Slides => "Folie", _=>"Notiz"
+  };
+}

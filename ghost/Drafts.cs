@@ -1,0 +1,126 @@
+using System.IO;
+using System.Text.RegularExpressions;
+
+namespace GhostCursor;
+
+internal static class Drafts
+{
+  private static readonly Regex Action = new(@"\b(todo|bitte|muss|müssen|aufgabe|bis zum|deadline|prüfen|erledigen|abgeben|klären|please|action item)\b", RegexOptions.IgnoreCase);
+  private static readonly Regex Secret = new(@"password|passwort|api[ _-]?key|access[ _-]?token|bearer\s|private key|sk-[a-zA-Z0-9_-]{14,}|\b(?:\d[ -]?){15,19}\b|[\u202A-\u202E\u2066-\u2069]", RegexOptions.IgnoreCase);
+  internal static bool Allowed(string text) => text.Length is >= 8 and <= 4000 &&
+    !Secret.IsMatch(text) && !text.Any(c => char.IsControl(c) && c is not '\n' and not '\r' and not '\t');
+  internal static string Short(string text, int limit) => text.Length <= limit ? text : text[..(limit - 1)].TrimEnd() + "…";
+
+  internal static Draft[] Build(Sample input, DateTime now, Func<Slot, Slot>? calendar)
+  {
+    if (input.Paths != null) return Files(input.Paths);
+    if (!Allowed(input.Text)) return [];
+    var source = input.Source.Tool;
+    var lines = Regex.Split(input.Text, @"(?:[\r\n]+|(?<=[.!?])\s+(?=[\p{Lu}]))")
+      .Select(s => Regex.Replace(s.Trim(' ', '\t', '•'), @"\s+", " ")).Where(s => s.Length >= 4)
+      .Distinct(StringComparer.OrdinalIgnoreCase).Take(64).ToArray();
+    if (lines.Length == 0) return [];
+    var result = new List<Draft>();
+    var key = MainPoints(lines);
+    var points = string.Join("\n", key.Select(s => "• " + Short(s, 136)));
+    if (source != Tool.Code && Slot.Parse(input.Text, now) is { } time)
+    {
+      var checkedTime = calendar?.Invoke(time) ?? time;
+      result.Add(new(TaskKind.Calendar, "Terminvorschlag", checkedTime.Description, checkedTime));
+    }
+    var tasks = lines.Where(s => Action.IsMatch(s)).Take(7).ToArray();
+    if (tasks.Length > 0) result.Add(new(TaskKind.Tasks, "Offene Aufgaben",
+        string.Join("\n\n", tasks.Select(s => "☐ " + Short(s, 240)))));
+    if (Diagnose(input.Text) is { } fix) result.Add(fix);
+    if (source == Tool.Code && result.Count == 0)
+    {
+      var symbols = Regex.Matches(input.Text, @"\b(?:def|class|function|interface|const|record|void)\s+([a-zA-Z_]\w*)")
+        .Select(m => m.Groups[1].Value).Distinct().Take(5).ToArray();
+      if (symbols.Length > 0) result.Add(new(TaskKind.Tasks, "Testfälle vorbereiten",
+        string.Join("\n\n", symbols.Select(s => $"{s}\n☐ Normalfall\n☐ Leere Eingabe\n☐ Fehlerpfad"))));
+    }
+    if (source != Tool.Code)
+    {
+      if (lines.Length >= 2 || input.Text.Length > 140)
+        result.Add(new(TaskKind.Brief, "Kurzfassung", points));
+      result.Add(new(TaskKind.Slides, "Folie mit Stichpunkten", points));
+      var polished = Regex.Replace(input.Text.Trim(), @"[ \t]+", " ");
+      polished = Regex.Replace(polished, @"[ \t]+([,;.!?])", "$1");
+      polished = Regex.Replace(polished, @"\b(\p{L}{3,})[ \t]+\1\b", "$1", RegexOptions.IgnoreCase);
+      if (polished != input.Text.Trim()) result.Add(new(TaskKind.Polish, "Text bereinigen", polished));
+      var topic = tasks.FirstOrDefault() ?? key[0];
+      var request = lines.FirstOrDefault(x => x.EndsWith('?'));
+      string message = source == Tool.Mail ?
+        $"vielen Dank für die Nachricht. Ich prüfe den folgenden Punkt und melde mich dazu.\n\n„{Short(request ?? topic, 180)}“" :
+        $"hier sind die wichtigsten Punkte aus {Flow.Name(source)}.\n\n{points}\n\nGibt es dazu noch Ergänzungen?";
+      result.Add(new(TaskKind.Reply, source == Tool.Mail ? "Antwortentwurf" : "Mailentwurf", $"Hallo,\n\n{message}\n\nViele Grüße"));
+    }
+    result.Add(new(TaskKind.Notes, "Notiz", input.Text.Trim()));
+    return result.ToArray();
+  }
+
+  // Extract complete sentences in source order using frequency, position and concrete evidence.
+  private static string[] MainPoints(string[] lines)
+  {
+    var words = lines.Select(x => Regex.Matches(x.ToLowerInvariant(), @"\p{L}{5,}")
+      .Select(m => m.Value).Distinct().ToArray()).ToArray();
+    var freq = words.SelectMany(s => s).GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count());
+    return lines.Select((s, i) => (s, i, score:
+      (i == 0 ? 1.5 : 0) + (s.Any(char.IsDigit) ? 1 : 0) + (Action.IsMatch(s) ? 1 : 0) +
+      words[i].Sum(w => Math.Log(freq[w])) / Math.Sqrt(words[i].Length + 1)))
+      .OrderByDescending(x => x.score).Take(Math.Min(5, (lines.Length + 3) / 2))
+      .OrderBy(x => x.i).Select(x => x.s).ToArray();
+  }
+
+  private static Draft? Diagnose(string message)
+  {
+    var rules = new (string Pattern, string Hint)[]
+    {
+      (@"ModuleNotFoundError|No module named", "Prüfe in VS Code den ausgewählten Python-Interpreter. Vergleiche den Modulnamen mit den Projektabhängigkeiten und der aktiven Umgebung."),
+      (@"Cannot read propert|NullReferenceException|NoneType.+attribute|CS8602", "Prüfe vor dem ersten Zugriff, ob das Objekt existiert. Ergänze einen Test für fehlende Daten und behandle diesen Fall vor dem Zugriff."),
+      (@"TS2322|CS0029|TypeError", "Vergleiche den tatsächlichen Typ mit dem erwarteten Typ. Prüfe Rückgabewerte und optionale Felder an der Zuweisung."),
+      (@"ENOENT|FileNotFoundError", "Vergleiche Arbeitsverzeichnis und relativen Pfad. Prüfe Großschreibung, Endung und den Startordner der Debug-Konfiguration."),
+      (@"SyntaxError|CS1002|TS1005", "Prüfe die Zeile vor der markierten Stelle auf fehlende Klammern, Anführungszeichen oder Abschlusszeichen."),
+      (@"NameError|ReferenceError|CS0103|TS2304", "Prüfe Schreibweise, Import und Gültigkeitsbereich des gemeldeten Namens."),
+      (@"IndexError|IndexOutOfRangeException", "Prüfe die Länge vor dem Zugriff. Teste eine leere Liste und den letzten gültigen Index.")
+    };
+    foreach (var (pattern, hint) in rules)
+    {
+      var match = Regex.Match(message, pattern, RegexOptions.IgnoreCase);
+      if (match.Success) return new(TaskKind.Fix, "Fehler eingrenzen", Short(match.Value, 60) + "\n\n" + hint);
+    }
+    return null;
+  }
+
+  internal static bool LocalAsset(string path) => path.Length >= 4 && path.Length <= 500 && char.IsAsciiLetter(path[0]) &&
+    path[1] == ':' && path[2] == '\\' && path.Skip(2).All(c => !char.IsControl(c) && c != ':') &&
+    Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".tif" or ".tiff";
+
+  private static Draft[] Files(string[] paths)
+  {
+    if (paths.Length is < 1 or > 40 || paths.Any(p => string.IsNullOrWhiteSpace(p) || p.Any(char.IsControl))) return [];
+    var names = paths.Select(p => Path.GetFileName(p)!).OrderBy(s => s, StringComparer.OrdinalIgnoreCase).ToArray();
+    var groups = names.GroupBy(n => Path.GetExtension(n).ToLowerInvariant() switch
+    {
+      ".png" or ".jpg" or ".jpeg" or ".webp" or ".tiff" or ".tif" => "Bilder",
+      ".blend" or ".psd" or ".ai" or ".svg" or ".fig" => "Quelldateien",
+      ".mov" or ".mp4" or ".wav" or ".mp3" => "Medien",
+      ".pdf" or ".docx" or ".pptx" or ".xlsx" or ".txt" => "Dokumente",
+      _ => "Weitere Dateien"
+    });
+    string plan = string.Join("\n\n", groups.Select(g => $"{g.Key}  ·  {g.Count()}\n" + string.Join("\n", g.Select(n => "  " + n))));
+    var result = new List<Draft>();
+    if (paths.Length > 1) result.Add(new(TaskKind.Organize, "Ordnerstruktur", plan));
+    result.Add(new(TaskKind.Reply, "Dateiübersicht", "Hallo,\n\nhier ist die Übersicht der ausgewählten Dateien.\n\n" + plan + "\n\nViele Grüße"));
+    result.Add(new(TaskKind.Slides, "Dateiübersicht", string.Join("\n", groups.Select(g => $"• {g.Key} · {g.Count()}"))));
+    string[] images = paths.Where(LocalAsset).OrderBy(s => s, StringComparer.OrdinalIgnoreCase).ToArray();
+    if (images.Length > 0)
+    {
+      var manifest = string.Join("\n", images);
+      var list = string.Join("\n", images.Select((p, i) => $"{i + 1:00}  {Path.GetFileName(p)}"));
+      result.Add(new(TaskKind.Render, "Blender · Bildreferenzen", "Neue Sammlung mit Bildreferenzen\n\n" + list, Manifest: manifest));
+      result.Add(new(TaskKind.Layers, "Photoshop · Ebenen", "Neues Dokument mit Bildebenen\n\n" + list, Manifest: manifest));
+    }
+    return result.ToArray();
+  }
+}

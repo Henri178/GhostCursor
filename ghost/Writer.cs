@@ -73,6 +73,31 @@ internal static class Writer
     finally { Marshal.ReleaseComObject(view); }
   }
 
+  internal static void InsertText(Destination dest, Draft draft, Func<bool> focused)
+  {
+    if (!focused() || dest != dest.Window.Target()) throw new InvalidOperationException();
+    string text = draft.Body.Replace("\r\n", "\n").Replace('\r', '\n').Trim();
+    if (!Drafts.Allowed(text)) throw new InvalidOperationException();
+    if (dest.Word)
+    {
+      dynamic view = dest.Window.Bind();
+      try
+      {
+        if (dest != dest.Window.Target() || !focused()) throw new InvalidOperationException();
+        dynamic range = view.Document.Range(dest.Id, dest.Id);
+        range.InsertAfter((dest.Id == 0 ? "" : "\r") + text.Replace('\n', '\r'));
+      }
+      finally { Marshal.ReleaseComObject(view); }
+      return;
+    }
+    if (draft.Kind != TaskKind.Slides) throw new InvalidOperationException();
+    var points = text.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+      .Select(s => s.Trim().TrimStart('•', '-', '*', ' ')).Where(s => s.Length > 0).ToArray();
+    if (points.Length is < 1 or > 8 || points.Sum(p => p.Length) > 950) throw new InvalidOperationException();
+    var data = new Selection(points, [], new double[points.Length, 0], false, false, "Entwurf");
+    Apply(new(new(dest.Window, "", "", data), dest, [Idea.Points]), Idea.Points, focused);
+  }
+
   private static void Populate(object table, Selection data, bool word)
   {
     dynamic t = table;

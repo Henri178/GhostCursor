@@ -1,0 +1,219 @@
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Windows;
+using Microsoft.Win32;
+
+namespace GhostCursor;
+
+internal sealed partial class Panel
+{
+  private Flow flow = new(new());
+  private Preferences profile = new();
+  private Proposal? proposal;
+  private Draft? choice;
+  private string? improved, feedback;
+  private StreamWriter? channel;
+  private int host, version, job;
+  private long due;
+  private bool pending;
+  private WeakReference<Sample>? requested;
+  private volatile bool watchApps, watchMail, useAnswers;
+
+  private void Send(object message)
+  {
+    try { channel?.WriteLine(JsonSerializer.Serialize(message)); }
+    catch (IOException) { }
+  }
+
+  private void Receive(string line)
+  {
+    if (line.Length > 30000) return;
+    try
+    {
+      using var doc = JsonDocument.Parse(line);
+      var m = doc.RootElement;
+      var kind = m.GetProperty("kind").GetString();
+      int v = m.GetProperty("version").GetInt32();
+      if (kind == "hello")
+      {
+        if (v <= version) return;
+        if (enabled && !writing) Toggle();
+        host = m.GetProperty("pid").GetInt32();
+        version = v;
+        card.Hosted = true;
+        card.Provider = m.GetProperty("service").GetString() ?? "";
+        card.Automatic = false;
+        if (!writing) card.Welcome();
+        return;
+      }
+      if (!enabled || writing || version != v) return;
+      if (kind == "answer" && useAnswers)
+      {
+        var answer = m.GetProperty("text").GetString();
+        if (answer != null && Drafts.Allowed(answer))
+        {
+          revision++; notice = 0;
+          Status("Opensky · Entwurf bereit");
+          worker.InvokeAsync(() => { session.Clear(); flow.Answer(answer); });
+        }
+        return;
+      }
+      if (!pending || proposal == null || choice == null || m.GetProperty("id").GetInt32() != job) return;
+      pending = false;
+      if (kind == "result" && m.GetProperty("text").GetString() is string result && Drafts.Allowed(result))
+      {
+        improved = result;
+        feedback = card.Provider + (m.TryGetProperty("model", out var model) ? " · " + model.GetString() : "");
+      }
+      else feedback = "KI nicht verfügbar · Lokaler Entwurf";
+      ShowDraft();
+    }
+    catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException) { }
+  }
+
+  private void CancelModel()
+  {
+    if (pending) Send(new { kind = "cancel", version });
+    job++; pending = false;
+    improved = feedback = null;
+  }
+
+  private void DropProposal()
+  {
+    if (proposal == null) return;
+    CancelModel(); choice = null; proposal = null;
+  }
+
+  internal static bool Assisted(Proposal p, Draft d) =>
+    p.Input.Paths == null && d.Kind is TaskKind.Brief or TaskKind.Reply or TaskKind.Slides or TaskKind.Tasks or TaskKind.Fix or TaskKind.Notes or TaskKind.Polish;
+
+  private void SelectDraft(Draft item)
+  {
+    if (proposal == null || !proposal.Options.Contains(item)) return;
+    CancelModel();
+    choice = item;
+    due = Environment.TickCount64 + 1600;
+    ShowDraft();
+  }
+
+  private void ShowDraft()
+  {
+    if (proposal == null || choice == null) return;
+    var status = pending ? card.Provider + " erstellt Entwurf …" : feedback ??
+      (proposal.Input.Source.Tool == Tool.Opensky ? "Aus Opensky" : "Lokal vorbereitet");
+    if (proposal.CanInsert(choice)) status += "\n" + proposal.Office!.Label;
+    if (choice.Manifest != null) status = "Importliste mit lokalen Dateipfaden";
+    if (choice.Meeting != null) status = "Entwurf · keine Einladung";
+    card.Present(proposal, choice, improved ?? choice.Body, status, pending, improved != null);
+  }
+
+  private void Present(Proposal p)
+  {
+    if (!ReferenceEquals(proposal, p))
+    {
+      proposal = p; caption = null; displayed = null;
+      SelectDraft(p.Options[0]);
+    }
+    if (card.Automatic && choice != null && !pending && improved == null && Assisted(p, choice) &&
+        p.Input.Source.Tool != Tool.Opensky && p.Input.Source.Tool != Tool.Mail &&
+        (requested == null || !requested.TryGetTarget(out var old) || !p.Input.Same(old)) && Environment.TickCount64 >= due) Ask();
+  }
+
+  private void Ask()
+  {
+    if (proposal == null || choice == null || pending || channel == null ||
+        card.Provider.Length == 0 || !Assisted(proposal, choice)) return;
+    requested = new(proposal.Input);
+    pending = true;
+    Send(new { kind = "draft", id = ++job, version, task = choice.Kind.ToString(), text = proposal.Input.Text });
+    ShowDraft();
+  }
+
+  private async void ActOnDraft(string action)
+  {
+    if (writing || !enabled || proposal is not { } p || choice is not { } selected) return;
+    if (action == "original") { CancelModel(); ShowDraft(); return; }
+    var body = improved ?? selected.Body;
+    bool Focused()
+    {
+      nint h = OfficeWindow.GetForegroundWindow();
+      return h == p.Target.Handle || h == self;
+    }
+    writing = true; revision++;
+    string? outcome = null;
+    try
+    {
+      if (!await worker.InvokeAsync(() => flow.Valid(p, selected) && Focused() &&
+          Foreground.Inspect(p.Target.Handle, OfficeWindow.Inspect(p.Target.Handle), host) == p.Target))
+        throw new InvalidOperationException();
+      if (action == "model") { Ask(); return; }
+      if (pending) CancelModel();
+      if (action == "copy")
+      {
+        Clipboard.SetText(body);
+        outcome = "Text kopiert";
+      }
+      else if (action == "insert" && p.CanInsert(selected))
+      {
+        await worker.InvokeAsync(() => Writer.InsertText(p.Office!, selected with { Body = body }, Focused));
+        outcome = "Eingefügt · " + p.Office!.Label;
+      }
+      else if (action == "ics" && selected.Meeting != null || action == "manifest" && selected.Manifest != null)
+      {
+        var cal = action == "ics";
+        var dialog = new SaveFileDialog { FileName = cal ? "Termin.ics" : "GhostCursor.txt",
+          Filter = cal ? "Kalenderdatei|*.ics" : "Importliste|*.txt", AddExtension = true };
+        if (dialog.ShowDialog(card) != true) return;
+        using var output = new FileStream(dialog.FileName, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        output.Write(Encoding.UTF8.GetBytes(cal ? selected.Meeting!.Ics() : selected.Manifest!));
+        outcome = cal ? "Terminentwurf gespeichert" : "Importliste gespeichert";
+      }
+      else return;
+      await worker.InvokeAsync(() => flow.Finish(p, selected, true));
+    }
+    catch { outcome = "Aktion nicht bestätigt · Ziel prüfen"; }
+    finally
+    {
+      await card.Dispatcher.InvokeAsync(() =>
+      {
+        writing = false;
+        if (!enabled) card.Close();
+        else if (outcome != null) { notice = Environment.TickCount64 + 2400; Status(outcome); }
+      });
+    }
+  }
+
+  private (Suggestion? Current, bool Prepared, Proposal? Next, string? Prediction) Observe(nint hwnd)
+  {
+    try
+    {
+      var window = OfficeWindow.Inspect(hwnd);
+      if (window == null && OfficeWindow.Switching(hwnd))
+      {
+        session.Switching(); flow.Switching();
+        return (null, session.Prepared || flow.Ready, null, null);
+      }
+      var surface = Foreground.Inspect(hwnd, window, host);
+      if (window?.App == "EXCEL") flow.Clear();
+      session.Observe(window);
+      if (session.Current != null || surface == null || surface.Tool == Tool.Excel)
+      {
+        flow.Clear();
+        return (session.Current, session.Prepared, null, null);
+      }
+      if (watchApps || watchMail || useAnswers)
+      {
+        Sample? sample = null;
+        if (!flow.IsAnswer && (watchApps || watchMail && surface.Tool == Tool.Mail))
+          sample = Foreground.Capture(surface, window, watchMail);
+        if (OfficeWindow.GetForegroundWindow() != hwnd) { flow.Clear(); session.Clear(); return default; }
+        var dest = flow.HasInput && sample == null && window != null ? window.Target() : null;
+        flow.Observe(surface, sample, dest);
+      }
+      if (++cycles % 80 == 0) GC.Collect(2, GCCollectionMode.Optimized, false);
+      return (null, session.Prepared || flow.Ready, flow.Current, flow.Prediction);
+    }
+    catch { session.Clear(); flow.Clear(); throw; }
+  }
+}

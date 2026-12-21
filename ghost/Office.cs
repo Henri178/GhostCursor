@@ -18,7 +18,7 @@ internal record OfficeWindow(nint Handle, int Pid, long Started, string App, str
   private static extern int AccessibleObjectFromWindow(nint window, uint id, ref Guid iid,
       [MarshalAs(UnmanagedType.IDispatch)] out object? result);
 
-  private static string Class(nint h)
+  internal static string Class(nint h)
   {
     var b = new StringBuilder(160); GetClassName(h, b, b.Capacity); return b.ToString();
   }

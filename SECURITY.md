@@ -1,6 +1,6 @@
 # Security and privacy
 
-The Windows companion in this fork has its own [local Office data boundary](ghost/README.md). It starts paused, reads supported selections only after opt-in and accepts only pause and close commands on its parent pipe. Data from Office stays in the companion and the selected Office applications. The upstream model settings do not control this feature.
+The Windows companion in this fork starts paused. See [GhostCursor data flows](ghost/README.md). It can receive final replies from Opensky via inherited pipes. It can ask the same provider to draft text when requested or after a separate opt-in for automatic drafts. Account credentials stay in Opensky. Draft requests send the selected source text, never an image or file list. Model responses are rendered as plain text with no desktop actions. The local pattern filter cannot identify all sensitive data. Disable automatic drafting while working with private material.
 
 [Report a vulnerability privately on GitHub](https://github.com/saadkamal/opensky/security/advisories/new). Include the version, your desktop setup, steps to reproduce the problem with sample data and the likely impact. Keep keys, recordings, personal screenshots and exploit details out of public issues. Security fixes target the latest release.
 

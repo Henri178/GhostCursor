@@ -38,6 +38,7 @@ internal static class Check
       for (int i = 0; i < 4; i++) intent.Learn(x, Idea.Column);
       Expect(intent.Rank(x)[0] == Idea.Column, "Nutzerwahl ändert die Reihenfolge");
       Simulate(x, y);
+      FlowChecks.Run(Expect);
       if (args.Contains("--preview")) Panel.RenderSample(x, y);
       if (args.Contains("--office")) Real(args.Contains("--timer"));
       return 0;
@@ -262,6 +263,11 @@ internal static class Check
       doc.Close(0);
       doc = null;
       doc = word.Documents.Add();
+      doc.Activate();
+      OfficeWindow toWord = Front(word, "WINWORD");
+      var note = new Draft(TaskKind.Brief,"Kurzfassung","Die Daten sind erfasst.");
+      Writer.InsertText(toWord.Target()!,note,()=>OfficeWindow.GetForegroundWindow()==toWord.Handle);
+      Expect(((string)doc.Content.Text).Contains(note.Body),"Textentwurf nach Word");
       doc.Content.Text = "Umsatz steigt\rKosten sinken";
       doc.Content.Select();
       var wordSource = Front(word, "WINWORD");
@@ -272,6 +278,9 @@ internal static class Check
       session.Commit(session.Current!, Idea.Points, () => OfficeWindow.GetForegroundWindow() == target.Handle);
       string points = deck.Slides[3].Shapes[1].TextFrame.TextRange.Text;
       Expect(points.Contains("Umsatz steigt") && points.Contains("Kosten sinken"), "Word nach PowerPoint");
+      var slideText = new Draft(TaskKind.Slides,"Entwurf","• Drei Vorschläge\n• Freigabe am Freitag");
+      Writer.InsertText(target.Target()!, slideText,()=>OfficeWindow.GetForegroundWindow()==target.Handle);
+      Expect((int)deck.Slides.Count == 4 && ((string)deck.Slides[4].Shapes[1].TextFrame.TextRange.Text).Contains("Freitag"),"Mehrzeiliger KI-Entwurf als Folie");
     }
     finally
     {

@@ -676,7 +676,14 @@ function write(next) {
     fs.rmSync(staged, { force: true });
     throw error;
   }
+  const previous = config;
   config = next;
+  if (
+    previous.provider !== next.provider ||
+    previous.models !== next.models ||
+    previous.model !== next.model
+  )
+    ghost?.settings();
 }
 // The text of a setting's window never decides more than that setting.
 function change(name, value) {
@@ -1486,7 +1493,7 @@ function listeningTip() {
     ? tr("Opensky · Sharing screen and microphone")
     : tr("Opensky · Listening");
 }
-function finish(message, kind = "done") {
+function finish(message, kind = "done", fromModel = false) {
   if (guard.unverified || guard.unverifiedClick) {
     kind = "notice";
     // It held the rest back, because the keys would have gone somewhere else.
@@ -1528,6 +1535,8 @@ function finish(message, kind = "done") {
   voiceHandoff = undefined;
   busy = false;
   if (holding === "interrupted") holding = "clicked";
+  if (fromModel && kind === "reply" && !lesson && !windowOnly.active && !acted)
+    ghost?.answer(message);
   end(kind, message);
   ui("busy", false);
   if (!voice) {
@@ -2554,6 +2563,7 @@ function connect() {
             acted && message.length <= 48 && !/[\n?]/.test(message)
               ? "done"
               : "reply",
+            true,
           ),
     missed: () => finish(tr("Didn’t catch that. Try again?"), "missed"),
     preview: () => visibility?.restore(),
@@ -3502,10 +3512,28 @@ else
             () => {
               if (app.isReady()) presence?.refresh();
             },
+            undefined,
+            undefined,
+            {
+              describe: () => ({
+                provider: provider(),
+                model: modelSettings(config, providerEnv)[provider()],
+              }),
+              connect: () =>
+                windowOnly.active || busy || reviewing()
+                  ? null
+                  : {
+                      provider: provider(),
+                      model: modelSettings(config, providerEnv)[provider()],
+                      key: provider() === "chatgpt" ? undefined : apiKey(),
+                      server: () => onDevice.start(),
+                    },
+            },
           )
         : null;
     presence = new Presence({ state: presenceState, choose, open: show, tr });
     applyPresence();
+    if (process.argv.includes("--ghost")) ghost?.open();
     if (!waylandOnly) updates.schedule(config.automaticUpdates);
     // macOS activates the app on its first launch. That must not reveal a
     // login start; a later Dock click still opens the bar.
@@ -3514,7 +3542,9 @@ else
       if (!startedAtLogin || barReady) open();
     });
     app.on("second-instance", (_, argv, _cwd, data) => {
+      if (argv.includes("--ghost")) return ghost?.open();
       if (argv.includes("--stop")) {
+        ghost?.pause();
         stop();
         if (!bar.isDestroyed()) bar.hide();
       } else if (argv.includes("--settings") && !waylandOnly)
@@ -3550,7 +3580,7 @@ else
     // A login launch waits in the tray; the shortcut and tray menu still work.
     bar.once("ready-to-show", () => {
       barReady = true;
-      if (startedAtLogin) return;
+      if (startedAtLogin || process.argv.includes("--ghost")) return;
       if (!waylandOnly && !config.onboarded)
         return setup.open(config.setupStep || "welcome");
       if (process.argv.includes("--settings") && !waylandOnly)

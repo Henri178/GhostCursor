@@ -8,6 +8,7 @@
   "main": "app/main.js",
   "scripts": {
     "start": "node scripts/start.js",
+    "ghost:start": "node scripts/start.js . --ghost",
     "ghost:build": "dotnet publish ghost/GhostCursor.csproj -c Release --no-self-contained",
     "ghost:check": "dotnet run --project ghost/Tests/GhostChecks.csproj -c Release",
     "cli": "node bin/opensky-cli.js",

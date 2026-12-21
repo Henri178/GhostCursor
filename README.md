@@ -1,8 +1,8 @@
 # GhostCursor für Windows
 
-Markiere in Excel eine Zahlenreihe mit Überschrift und wechsle zu PowerPoint. GhostCursor bereitet während der Auswahl eine Vorschau vor. Erst mit **Übernehmen** entsteht ein bearbeitbares Diagramm. Die lokale Erweiterung läuft auch ohne KI-Konto.
+GhostCursor bereitet Entwürfe aus Markierungen und den Antworten von Opensky vor. Wechsle vom Browser zu Word, von Excel zu PowerPoint oder von einer Mail zum Terminentwurf. Starte die integrierte Version nach dem Build mit **npm run ghost:start**. Sie nutzt auf Wunsch dieselbe KI-Verbindung wie Opensky.
 
-**[GhostCursor für Windows x64 herunterladen](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.1.0/GhostCursor.exe)** · Einzelne, unsignierte EXE für Windows mit .NET 10 Desktop Runtime und lokalem Microsoft Office.
+**[Frühere Windows-Version 0.1 herunterladen](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.1.0/GhostCursor.exe)** · Einzelne, unsignierte EXE für Windows mit .NET 10 Desktop Runtime und lokalem Microsoft Office.
 
 [Anleitung, Datenverarbeitung und Tests](ghost/README.md) · [Quellcode](ghost/)
 

@@ -10,11 +10,11 @@ using static GhostCursor.Preview;
 
 namespace GhostCursor;
 
-internal sealed class Card : Window
+internal sealed partial class Card : Window
 {
   private readonly StackPanel root = new();
   private readonly Border frame;
-  private readonly Brush secondary = Ink("#C1D2F0"), ice = Ink("#66D7FF");
+  private readonly Brush secondary = Ink("#49617B"), ice = Ink("#225CEE");
   private readonly Action pause, skip;
   private readonly Action<Suggestion, Idea> accept;
   private bool anchored = true;
@@ -26,16 +26,16 @@ internal sealed class Card : Window
     SizeToContent = SizeToContent.Height;
     Topmost = true; ShowActivated = false; ShowInTaskbar = true;
     ResizeMode = ResizeMode.NoResize;
-    Title = "GhostCursor"; FontFamily = new FontFamily("Segoe UI");
+    Title = "GhostCursor"; FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
     Width = 388; UseLayoutRounding = true;
     TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
     frame = new Border
     {
       Child = root,
-      Background = new LinearGradientBrush(Color.FromRgb(32, 52, 91), Color.FromRgb(15, 26, 54), 90),
+      Background = new LinearGradientBrush(Color.FromArgb(251, 250, 253, 255), Color.FromArgb(246, 226, 238, 253), 90),
       CornerRadius = new(19),
       Padding = new(16, 12, 16, 16),
-      BorderBrush = Ink("#42567F"),
+      BorderBrush = Ink("#BACFE9"),
       BorderThickness = new(1)
     };
     Content = frame;
@@ -52,7 +52,7 @@ internal sealed class Card : Window
   private TextBlock Label(string text, double size = 13, Brush? color = null, bool bold = false) => new()
   {
     Text = text,
-    Foreground = color ?? Brushes.White,
+    Foreground = color ?? Ink("#102947"),
     FontSize = size,
     FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
     TextWrapping = TextWrapping.Wrap,
@@ -63,8 +63,8 @@ internal sealed class Card : Window
     var b = new Button
     {
       Content = caption,
-      Foreground = primary ? Ink("#0A2350") : Brushes.White,
-      Background = primary ? Brushes.White : Ink("#30456E"),
+      Foreground = primary ? Brushes.White : Ink("#173555"),
+      Background = primary ? ice : Ink("#D3E4F9"),
       BorderThickness = new(0),
       FontSize = 13,
       FontWeight = FontWeights.SemiBold,
@@ -83,7 +83,7 @@ internal sealed class Card : Window
     border.AppendChild(content);
     b.Template = new ControlTemplate(typeof(Button)) { VisualTree = border };
     var fill = b.Background;
-    b.MouseEnter += (_, _) => b.Background = primary ? ice : Ink("#415D90");
+    b.MouseEnter += (_, _) => b.Background = primary ? Ink("#1348C9") : Ink("#BCD7FF");
     b.MouseLeave += (_, _) => b.Background = fill;
     AutomationProperties.SetName(b, hint ?? caption);
     b.Click += (_, _) => handler();
@@ -91,7 +91,7 @@ internal sealed class Card : Window
   }
   private void Header(bool running, bool mini = false)
   {
-    Width = mini ? 300 : 388;
+    Width = mini ? 316 : 388;
     frame.Padding = new Thickness(16, mini ? 8 : 12, 12, mini ? 8 : 16);
     root.Children.Clear();
     var row = new DockPanel();
@@ -113,13 +113,7 @@ internal sealed class Card : Window
   internal void Welcome(bool paused = false)
   {
     Header(false);
-    var title = Label(paused ? "Vorschläge pausiert" : "Von der Auswahl zur Folie", 21, null, true);
-    title.Margin = new(0, 16, 0, 8); root.Children.Add(title);
-    var msg = Label("Markiere Zahlen in Excel oder Absätze in Word und wechsle zu PowerPoint. Du siehst einen Entwurf, bevor etwas eingefügt wird.", 14, secondary);
-    msg.LineHeight = 21; root.Children.Add(msg);
-    var privacy = Label("Nur lokal  ·  Keine Bildschirmaufnahme  ·  Keine Cloud", 12, ice);
-    privacy.Margin = new(0, 16, 0, 12); root.Children.Add(privacy);
-    root.Children.Add(Btn(paused ? "Fortsetzen" : "Vorschläge aktivieren", pause, true));
+    Settings(paused);
   }
   internal void Idle(string hint)
   {

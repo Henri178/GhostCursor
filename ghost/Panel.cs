@@ -4,7 +4,7 @@ using System.Windows.Threading;
 
 namespace GhostCursor;
 
-internal sealed class Panel
+internal sealed partial class Panel
 {
   private readonly Session session = new();
   private readonly Dispatcher worker;
@@ -43,6 +43,8 @@ internal sealed class Panel
     thread.Start();
     worker = started.Task.GetAwaiter().GetResult();
     card = new Card(Toggle, Skip, Accept);
+    card.ActionRequested = ActOnDraft;
+    card.Selected = SelectDraft;
     card.SourceInitialized += (_, _) => self = new WindowInteropHelper(card).Handle;
     card.Closing += (_, e) => { if (writing) e.Cancel = true; };
     card.Closed += (_, _) =>
@@ -58,10 +60,12 @@ internal sealed class Panel
     try
     {
       using var stream = Console.OpenStandardInput();
+      channel = new System.IO.StreamWriter(Console.OpenStandardOutput(),new System.Text.UTF8Encoding(false)){ AutoFlush = true };
       using var reader = new System.IO.StreamReader(stream);
       while (await reader.ReadLineAsync().ConfigureAwait(false) is string command)
       {
         if (command == "close") break;
+        if (command.StartsWith('{')) { await card.Dispatcher.InvokeAsync(() => Receive(command)); continue; }
         if (command == "pause") await card.Dispatcher.InvokeAsync(() => { if (enabled && !writing) Toggle(); });
       }
     }
@@ -77,23 +81,46 @@ internal sealed class Panel
   {
     if (writing) return;
     enabled = !enabled; revision++; notice = 0; displayed = null; caption = null;
-    if (enabled) { Status("Auswahl in Excel oder Word markieren"); poll.Start(); }
+    DropProposal();
+    requested = null;
+    watchApps = card.Extended;
+    watchMail = card.ReadMail;
+    useAnswers = card.Hosted && card.Analyses;
+    Send(new { kind = "state", version, enabled, analysis = useAnswers });
+    if (enabled)
+    {
+      bool save = card.SaveChoices, calendar = card.Availability;
+      worker.InvokeAsync(() =>
+      {
+        profile = new Preferences(save ? Preferences.Location : null);
+        flow = new Flow(profile, calendar ? Outlook.Availability : null);
+      });
+      Status("Bereit · Auswahl markieren"); poll.Start();
+    }
     else
     {
       poll.Stop();
-      worker.InvokeAsync(session.Clear);
+      worker.InvokeAsync(() => { session.Clear(); flow.Clear(); });
       card.Welcome(true);
     }
   }
 
   private void Status(string label)
   {
+    DropProposal();
     if (caption == label && displayed == null) return;
     displayed = null; caption = label; card.Idle(label);
   }
   private void Skip()
   {
     if (!enabled || writing) return;
+    if (proposal is {} p && choice is {} d)
+    {
+      revision++;
+      worker.InvokeAsync(() => flow.Finish(p, d, false));
+      Status("Verworfen · Neue Auswahl markieren");
+      return;
+    }
     if (displayed == null) { Toggle(); return; }
     revision++;
     worker.InvokeAsync(session.Skip);
@@ -105,32 +132,28 @@ internal sealed class Panel
     if (!enabled || writing || reading || Environment.TickCount64 < notice) return;
     long start = revision;
     var hwnd = OfficeWindow.GetForegroundWindow();
+    if (hwnd == self && proposal != null)
+    {
+      if (Environment.TickCount64 - due > 43500) { _ = worker.InvokeAsync(flow.Clear); Status("Entwurf abgelaufen"); }
+      return;
+    }
     if (hwnd == self && displayed != null) hwnd = displayed.To.Window.Handle;
     reading = true;
     try
     {
-      var state = await worker.InvokeAsync(() =>
-      {
-        try
-        {
-          var target = OfficeWindow.Inspect(hwnd);
-          if (target == null && OfficeWindow.Switching(hwnd)) session.Switching();
-          else session.Observe(target);
-          if (target != null && ++cycles % 80 == 0) GC.Collect(2, GCCollectionMode.Optimized, false);
-          return (session.Current, session.Prepared);
-        }
-        catch { session.Clear(); throw; }
-      });
+      var state = await worker.InvokeAsync(() => Observe(hwnd));
       if (start != revision || !enabled) return;
       var current = OfficeWindow.GetForegroundWindow();
       if (current != hwnd && current != self) { Status("Fenster gewechselt"); return; }
       if (state.Current is { } plan)
       {
+        DropProposal();
         if (displayed != plan) { displayed = plan; caption = null; card.Offer(plan); }
       }
-      else Status(state.Prepared ? "Auswahl erkannt · Bereit für PowerPoint" : "Auswahl in Excel oder Word markieren");
+      else if (state.Next is {} next) Present(next);
+      else Status(state.Prepared ? state.Prediction ?? "Auswahl erkannt · Entwurf bereit" : "Bereit · Auswahl markieren");
     }
-    catch { if (enabled && start == revision) Status("Office ist beschäftigt · Auswahl prüfen"); }
+    catch { if (enabled && start == revision) Status("Auswahl nicht verfügbar"); }
     finally { reading = false; }
   }
 
@@ -168,7 +191,13 @@ internal sealed class Panel
     var w = new OfficeWindow(0, 0, 0, "POWERPNT", "");
     var dest = new Destination(w, "", 0, 3, 0, false);
     var fake = new Source(w, "", "", x);
+    demo.Hosted=true; demo.Provider="ChatGPT"; demo.Welcome();
     demo.Export("../work/ghost-start.png");
+    var browser = new Surface(1,1,1, Tool.Browser);
+    var sample = new Sample(browser, "Bitte prüfe bis Freitag die neuen Zahlen. Der Umsatz stieg im vierten Quartal um 12 Prozent. Die erste Filiale soll im Mai öffnen.");
+    var choice = Drafts.Build(sample, DateTime.Now, null).Where(d => d.Kind is TaskKind.Brief or TaskKind.Tasks or TaskKind.Notes).ToArray();
+    demo.Present(new(sample,new Surface(2,2,2,Tool.Word),null,choice,[Tool.Browser, Tool.Word],null), choice[1],choice[1].Body,"Lokal vorbereitet",false,false);
+    demo.Export("../work/ghost-draft.png");
     demo.Offer(new(fake, dest, new Intent().Rank(x), Preview.Prepare(x, Idea.Line)));
     demo.Export("../work/ghost-line.png");
     demo.Offer(new(fake with { Data = y }, dest, new Intent().Rank(y)));
