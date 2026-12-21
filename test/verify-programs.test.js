@@ -17,6 +17,16 @@ for (const [platform, key] of [
   const folders = {
     whisper: files(platform),
     llama: [program(platform), "LICENSE"],
+    ...(platform === "win32"
+      ? {
+          ghost: [
+            "GhostCursor.exe",
+            "GhostCursor.dll",
+            "GhostCursor.runtimeconfig.json",
+            "GhostCursor.deps.json",
+          ],
+        }
+      : {}),
   };
   test(`${key} packages only the expected speech and model files`, (t) => {
     const root = fs.mkdtempSync(join(tmpdir(), "opensky-programs-"));
@@ -38,7 +48,7 @@ for (const [platform, key] of [
       fs.unlinkSync(stale);
       const needed = join(root, name, expected[0]);
       fs.unlinkSync(needed);
-      assert.throws(check, /Missing (?:whisper|llama) component/);
+      assert.throws(check, /Missing (?:whisper|llama|ghost) component/);
       fs.writeFileSync(needed, "fixture");
     }
     fs.writeFileSync(join(root, "whisper", model), "other");

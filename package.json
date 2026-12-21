@@ -8,11 +8,13 @@
   "main": "app/main.js",
   "scripts": {
     "start": "node scripts/start.js",
+    "ghost:build": "dotnet publish ghost/GhostCursor.csproj -c Release --no-self-contained",
+    "ghost:check": "dotnet run --project ghost/Tests/GhostChecks.csproj -c Release",
     "cli": "node bin/opensky-cli.js",
     "test": "node --test",
     "pack": "npm run servers && electron-builder --dir --config.appId=app.opensky.desktop.dev --config.mac.extendInfo.CFBundleDisplayName=\"Opensky Dev\"",
     "dist": "npm run servers && electron-builder",
-    "servers": "node scripts/whisper.js && node scripts/llama.js",
+    "servers": "node scripts/ghost-build.js && node scripts/whisper.js && node scripts/llama.js",
     "whisper": "node scripts/whisper.js",
     "test:whisper": "node scripts/check-whisper.js",
     "test:llama": "node scripts/check-llama.js",
@@ -96,6 +98,16 @@
     },
     "win": {
       "extraResources": [
+        {
+          "from": "ghost/bin/Release/net10.0-windows/publish",
+          "to": "ghost",
+          "filter": [
+            "GhostCursor.exe",
+            "GhostCursor.dll",
+            "GhostCursor.runtimeconfig.json",
+            "GhostCursor.deps.json"
+          ]
+        },
         {
           "from": "vendor/whisper/win-${arch}",
           "to": "whisper",

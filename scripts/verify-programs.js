@@ -10,6 +10,16 @@ function verifyPrograms(root, platform, digest = modelDigest) {
   const folders = {
     whisper: files(platform),
     llama: [program(platform), "LICENSE"],
+    ...(platform === "win32"
+      ? {
+          ghost: [
+            "GhostCursor.exe",
+            "GhostCursor.dll",
+            "GhostCursor.runtimeconfig.json",
+            "GhostCursor.deps.json",
+          ],
+        }
+      : {}),
   };
   for (const [name, expected] of Object.entries(folders)) {
     const dir = join(root, name);

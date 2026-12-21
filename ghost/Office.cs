@@ -1,0 +1,141 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace GhostCursor;
+
+internal record OfficeWindow(nint Handle, int Pid, long Started, string App, string Caption)
+{
+  [DllImport("user32.dll")] internal static extern nint GetForegroundWindow();
+  [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
+  [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out int pid);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(nint window, StringBuilder name, int len);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(nint window, StringBuilder text, int len);
+  private delegate bool Visitor(nint h, nint arg);
+  [DllImport("user32.dll")] private static extern bool EnumChildWindows(nint window, Visitor visitor, nint arg);
+  [DllImport("oleacc.dll")]
+  private static extern int AccessibleObjectFromWindow(nint window, uint id, ref Guid iid,
+      [MarshalAs(UnmanagedType.IDispatch)] out object? result);
+
+  private static string Class(nint h)
+  {
+    var b = new StringBuilder(160); GetClassName(h, b, b.Capacity); return b.ToString();
+  }
+  internal static bool Switching(nint h) =>
+    Class(h) is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "MultitaskingViewFrame" or "TaskSwitcherWnd";
+
+  internal static OfficeWindow? Inspect(nint h)
+  {
+    if (h == 0 || !IsWindowVisible(h)) return null;
+    string? kind = Class(h) switch { "XLMAIN" => "EXCEL", "PPTFrameClass" => "POWERPNT", "OpusApp" => "WINWORD", _ => null };
+    if (kind == null) return null;
+    GetWindowThreadProcessId(h, out int pid);
+    using var process = Process.GetProcessById(pid);
+    if (!string.Equals(process.ProcessName, kind, StringComparison.OrdinalIgnoreCase)) return null;
+    var title = new StringBuilder(1024);
+    GetWindowText(h, title, title.Capacity);
+    return new(h, pid, process.StartTime.Ticks, kind, title.ToString());
+  }
+  internal object Bind()
+  {
+    if (Inspect(Handle) != this) throw new InvalidOperationException("Fenster gewechselt");
+    string kind = App switch { "EXCEL" => "EXCEL7", "WINWORD" => "_WwG", _ => "paneClassDC" };
+    var found = new List<nint>();
+    var alt = new List<nint>();
+    EnumChildWindows(Handle, (w, _) =>
+    {
+      if (!IsWindowVisible(w)) return true;
+      GetWindowThreadProcessId(w, out int pid);
+      if (pid != Pid) return true;
+      string name = Class(w);
+      if (name == kind) found.Add(w);
+      if (kind == "paneClassDC" && name == "mdiClass") alt.Add(w);
+      return true;
+    }, 0);
+    if (found.Count == 0 && alt.Count == 1) found = alt;
+    Guid id = new("00020400-0000-0000-C000-000000000046");
+    if (found.Count != 1 || AccessibleObjectFromWindow(found[0], 0xFFFFFFF0, ref id, out var result) != 0 || result == null)
+      throw new InvalidOperationException("Keine eindeutige Office-Ansicht");
+    return result;
+  }
+
+  internal virtual Source? Capture()
+  {
+    dynamic view = Bind();
+    try
+    {
+      if (App == "WINWORD")
+      {
+        dynamic r = view.Selection.Range;
+        if ((int)r.End - (int)r.Start is < 3 or > 950 || (int)r.StoryType != 1) return null;
+        string[] lines = ((string)r.Text).Split(['\r', '\n', '\v'], StringSplitOptions.RemoveEmptyEntries);
+        var words = Selection.Bullets(lines, "Word");
+        return words == null ? null : new(this, (string)view.Document.FullName, (int)r.Start + "-" + (int)r.End, words);
+      }
+      if (App != "EXCEL") return null;
+      dynamic cell = view.Selection;
+      if ((int)cell.Areas.Count != 1 || (int)cell.Rows.Count > 41 || (int)cell.Columns.Count > 6 && (int)cell.Rows.Count != 1 ||
+          (int)cell.Columns.Count > 40 || cell.EntireRow.Hidden is not false || cell.EntireColumn.Hidden is not false ||
+          cell.MergeCells is not false) return null;
+      object? data = cell.Value2;
+      if (data is not object[,] grid) return null;
+      string address = ((string)cell.Address).Replace("$", "");
+      string? fmt = cell.Columns[(int)cell.Columns.Count].NumberFormat as string;
+      bool percentages = fmt?.Contains('%') == true;
+      bool dates = grid.GetLength(1) > 1 && cell.Columns[1].NumberFormat is string format &&
+          Regex.IsMatch(format, @"(?:yy|dd|mmm)", RegexOptions.IgnoreCase);
+      var parsed = Selection.Read(grid, address, percentages, dates);
+      if (parsed == null) return null;
+      return new(this, (string)view.ActiveSheet.Parent.FullName, (string)view.ActiveSheet.Name, parsed);
+    }
+    finally { Marshal.ReleaseComObject(view); }
+  }
+
+  internal virtual Destination? Target()
+  {
+    dynamic view = Bind();
+    try
+    {
+      if (App == "POWERPNT")
+      {
+        if ((int)view.Presentation.ReadOnly != 0 || (int)view.ViewType is not (1 or 9)) return null;
+        dynamic slide = view.View.Slide;
+        int count = slide.Shapes.Count;
+        bool empty = true;
+        for (int i = 1; i <= count; i++)
+        {
+          dynamic shape = slide.Shapes[i];
+          if ((int)shape.Type != 14 || (int)shape.HasTextFrame != -1 || (int)shape.TextFrame.HasText != 0)
+          {
+            empty = false; break;
+          }
+        }
+        return new(this, (string)view.Presentation.FullName, (int)slide.SlideID, (int)slide.SlideIndex, count, !empty);
+      }
+      if (App == "WINWORD")
+      {
+        dynamic doc = view.Document;
+        dynamic range = view.Selection.Range;
+        if ((bool)doc.ReadOnly || (int)range.StoryType != 1 || (int)range.Start != (int)range.End ||
+           (int)range.Tables.Count != 0 || (int)range.Start != (int)doc.Content.End - 1) return null;
+        return new(this, (string)doc.FullName, (int)range.Start, 0, (int)doc.Tables.Count, false);
+      }
+      return null;
+    }
+    finally { Marshal.ReleaseComObject(view); }
+  }
+}
+
+internal sealed record Source(OfficeWindow Window, string Document, string Sheet, Selection Data)
+{
+  internal bool Matches(Source? other) => other != null && Window == other.Window && Document == other.Document &&
+      Sheet == other.Sheet && Data.Same(other.Data);
+}
+internal sealed record Destination(OfficeWindow Window, string Document, int Id, int Index, int Count, bool NewSlide)
+{
+  internal bool Word => Window.App == "WINWORD";
+  internal string Label => Word ? "Word · Dokumentende" : NewSlide ? "Neue Folie nach Folie " + Index : "PowerPoint · Folie " + Index;
+}
+internal sealed record Suggestion(Source From, Destination To, Idea[] Options,
+    System.Windows.Media.Imaging.BitmapSource? Image = null);

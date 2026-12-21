@@ -1,0 +1,286 @@
+using GhostCursor;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Windows;
+
+internal static class Check
+{
+  static int count;
+  static void Expect(bool yes, string label)
+  {
+    if (!yes) throw new Exception(label);
+    Console.WriteLine($"OK {++count} {label}");
+  }
+  [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint hwnd);
+  [STAThread]
+  static int Main(string[] args)
+  {
+    try
+    {
+      var intent = new Intent();
+      var x = Selection.Read(new object[,] { { "Quartal", "Umsatz" }, { "Q1", 13d }, { "Q2", 27d }, { "Q3", 21d }, { "Q4", 33d } }, "A1:B5")!;
+      Expect(intent.Rank(x)[0] == Idea.Line, "Zeitreihe");
+      Expect(x.Title == "Umsatz" && x.Count == 4 && x.Values[2, 0] == 21, "Spaltenkopf erhalten");
+      var y = Selection.Read(new object[,] { { "Berlin", 9d }, { "Köln", -2d }, { "Hamburg", 22d } }, "A1:B3")!;
+      Expect(intent.Rank(y)[0] == Idea.Column, "Vergleich");
+      Expect(intent.Rank(y, true)[0] == Idea.Table, "Word-Tabelle");
+      var z = Selection.Read(new object[,] { { "Norddeutschland", 19d }, { "Süddeutschland", 32d } }, "A1:B2")!;
+      Expect(intent.Rank(z)[0] == Idea.Bar, "Lange Beschriftungen");
+      Expect(Selection.Read(new object[,] { { 3d, 7d, 6d } }, "A1:C1")!.Count == 3, "Eine Zeile");
+      Expect(Selection.Read(new object[,] { { 1d }, { null! }, { 2d } }, "A1:A3") == null, "Lücken nicht als Null ausgeben");
+      Expect(Selection.Read(new object[,] { { 1d }, { double.NaN } }, "A1:A2") == null, "Nicht endliche Zahlen");
+      Expect(Selection.Read(new object[,] { { "Eins" }, { "Zwei" } }, "A1:A2")!.Prose, "Stichpunkte");
+      Expect(Selection.Read(new object[,] { { "Zeit", "X", "Y" }, { 2022d, 3d, 7d }, { 2023d, 6d, 4d } }, "A1:C3") is { Series: 2, Temporal: true }, "Jahre und mehrere Reihen");
+      Expect(Selection.Read(new object[,] { { 1d, 2d, 3d, 4d, 5d, 6d, 7d } }, "A1:G1")?.Count == 7, "Breite Zeile");
+      Expect(Selection.Read(new object[,] { { "Ort", "Wert" }, { "A", 5d }, { -2146826281, 8d } }, "A1:B3") == null, "Fehlercode als Beschriftung ablehnen");
+      Expect(x.Format(0.0000123) == "1,23E-05" && (x with { Percent = true }).Format(.000001) == "0,0001 %", "Kleine Werte bleiben erhalten");
+      Expect(Selection.Read(new object[,] { { "Tag", "Wert" }, { 45658d, 2d }, { 45659d, 4d } }, "A1:B3", false, true)?.Labels[0] == "01.01.2025", "Datumsachse");
+      for (int i = 0; i < 4; i++) intent.Learn(x, Idea.Column);
+      Expect(intent.Rank(x)[0] == Idea.Column, "Nutzerwahl ändert die Reihenfolge");
+      Simulate(x, y);
+      if (args.Contains("--preview")) Panel.RenderSample(x, y);
+      if (args.Contains("--office")) Real(args.Contains("--timer"));
+      return 0;
+    }
+    catch (Exception e) { Console.WriteLine(e); return 1; }
+  }
+  private sealed record Fixture(string Kind) : OfficeWindow(0, 0, 0, Kind, "")
+  {
+    internal Selection? Data;
+    internal int Slide = 1;
+    internal override Source? Capture() => Data == null ? null : new(this, "A", "B", Data);
+    internal override Destination? Target() => App switch
+    {
+      "POWERPNT" => new(this, "C", Slide, Slide, 0, false),
+      "WINWORD" when Data == null => new(this, "D", 10, 0, 0, false),
+      _ => null
+    };
+  }
+
+  static void Simulate(Selection x, Selection y)
+  {
+    long now = 0;
+    var state = new Session(() => now);
+    var excel = new Fixture("EXCEL") { Data = x };
+    var deck = new Fixture("POWERPNT");
+    var word = new Fixture("WINWORD");
+    state.Observe(excel);
+    Expect(!state.Prepared, "Keine Vorschau während des Markierens");
+    now += 280;
+    state.Observe(excel);
+    Expect(state.Prepared && state.Current == null, "Vorbereitung schon im Quellfenster");
+    now += 280;
+    state.Switching();
+    state.Observe(deck);
+    var plan = state.Current!;
+    Expect(plan.Image?.IsFrozen == true && plan.Options[0] == Idea.Line, "Vorschau nach kurzem Taskleistenwechsel");
+    state.Observe(excel);
+    Expect(state.Current == null, "Zielvorschlag im Quellfenster ausblenden");
+    state.Observe(deck);
+    Expect(ReferenceEquals(plan.Image, state.Current?.Image), "Vorbereitetes Bild wiederverwendet");
+    state.Skip();
+    now += 1300;
+    state.Observe(deck);
+    Expect(state.Current == null, "Verworfen bleibt verworfen");
+    deck.Slide++;
+    state.Observe(deck);
+    Expect(state.Current?.To.Id == 2, "Neues Ziel erlaubt Vorschlag");
+    plan = state.Current!;
+    deck.Slide++;
+    try { state.Commit(plan, Idea.Line, () => true); throw new Exception("Falsches Ziel"); }
+    catch (InvalidOperationException e) { Expect(e.Message == "Auswahl oder Ziel geändert", "Zielkontrolle vor Einfügen"); }
+    state.Observe(excel);
+    now += 280;
+    state.Observe(word);
+    Expect(state.Current?.Options.Single() == Idea.Table, "Word erwartet Tabelle");
+    word.Data = Selection.Bullets(["Ein Punkt", "Noch einer"], "Word");
+    state.Observe(word);
+    now += 280;
+    state.Observe(deck);
+    Expect(state.Current?.Options.Single() == Idea.Points, "Word-Auswahl ersetzt Excel-Kontext");
+    now += 45001;
+    state.Observe(deck);
+    Expect(!state.Prepared && state.Current == null, "Abgelaufenen Kontext vergessen");
+    excel.Data = y;
+    state.Observe(excel);
+    now += 280;
+    state.Observe(excel);
+    state.Observe(null);
+    state.Observe(deck);
+    Expect(!state.Prepared && state.Current == null, "Fremdes Fenster verwirft den Kontext");
+  }
+
+  static OfficeWindow Front(dynamic app, string label)
+  {
+    nint handle = Process.GetProcessesByName(label).Select(p => p.MainWindowHandle).Single(h => h != 0);
+    for (int i = 0; i < 25; i++)
+    {
+      SetForegroundWindow(handle); Thread.Sleep(90);
+      if (i == 3)
+      {
+        Console.WriteLine(label + " class " + System.Windows.Automation.AutomationElement.FromHandle(handle).Current.ClassName + " front " + (OfficeWindow.GetForegroundWindow() == handle));
+        try { System.Windows.Automation.AutomationElement.FromHandle(handle).SetFocus(); } catch (InvalidOperationException) { }
+      }
+      var view = OfficeWindow.Inspect(OfficeWindow.GetForegroundWindow());
+      if (view?.Handle == handle && view.App == label) return view;
+    }
+    throw new Exception("Testfenster nicht vorn " + label);
+  }
+  static void Automatic(dynamic excel, dynamic sheet, dynamic ppt, dynamic deck, dynamic slide)
+  {
+    var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+    SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+    var panel = new GhostCursor.Panel();
+    var w = panel.Window;
+    w.Show();
+    var container = (System.Windows.Controls.StackPanel)((System.Windows.Controls.Border)w.Content).Child;
+    IEnumerable<T> Elements<T>(DependencyObject root) where T : DependencyObject
+    {
+      if (root is T item) yield return item;
+      for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        foreach (var child in Elements<T>(System.Windows.Media.VisualTreeHelper.GetChild(root, i))) yield return child;
+    }
+    bool Has(string label) => Elements<System.Windows.Controls.TextBlock>(container).Any(t => t.Text.Contains(label));
+    void Click(string name)
+    {
+      var button = Elements<System.Windows.Controls.Button>(container).Single(b => b.Content.ToString()!.Contains(name));
+      button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+    }
+    void WaitFor(string label, int seconds = 12)
+    {
+      var limit = Stopwatch.StartNew();
+      while (!Has(label) && limit.Elapsed.TotalSeconds < seconds)
+      {
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        Thread.Sleep(35);
+      }
+      Expect(Has(label), "Leiste · " + label + " · " + string.Join(" ", Elements<System.Windows.Controls.TextBlock>(container).Select(t => t.Text)));
+    }
+    try
+    {
+      Click("aktivieren");
+      sheet.Range["A1:B5"].Select(); Front(excel, "EXCEL");
+      WaitFor("Auswahl erkannt");
+      deck.Windows[1].Activate(); Front(ppt, "POWERPNT");
+      WaitFor("Umsatz");
+      Expect((int)slide.Shapes.Count == 0, "Kein Schreiben vor Freigabe");
+      Click("Säulen");
+      w.Activate(); Click("Übernehmen");
+      WaitFor("Eingefügt", 60);
+      Expect((int)slide.Shapes.Count == 1 && (int)slide.Shapes[1].Chart.ChartType == 51, "Timer und UI erzeugen genau ein Säulendiagramm");
+      Click("Pause"); WaitFor("pausiert");
+    }
+    finally { w.Close(); application.Shutdown(); }
+  }
+  static void Real(bool timer)
+  {
+    foreach (string name in new[] { "POWERPNT", "EXCEL", "WINWORD" })
+      if (Process.GetProcessesByName(name).Any(process => process.MainWindowHandle != 0)) throw new Exception("Office belegt. Keine bestehende Sitzung verwenden.");
+    dynamic excel = Activator.CreateInstance(Type.GetTypeFromProgID("Excel.Application", true)!)!;
+    dynamic? ppt = null, book = null, deck = null, word = null, doc = null;
+    try
+    {
+      if ((int)excel.Workbooks.Count != 0) throw new Exception("Andere Arbeitsmappe geöffnet");
+      book = excel.Workbooks.Add();
+      excel.Visible = true;
+      dynamic sheet = book.Worksheets[1];
+      sheet.Range["A1:B5"].Value2 = new object[,] { { "Quartal", "Umsatz" }, { "Q1", 13d }, { "Q2", 27d }, { "Q3", 21d }, { "Q4", 33d } };
+      ppt = Activator.CreateInstance(Type.GetTypeFromProgID("PowerPoint.Application", true)!)!;
+      if ((int)ppt.Presentations.Count != 0) throw new Exception("Andere Präsentation geöffnet");
+      deck = ppt.Presentations.Add(-1);
+      dynamic slide = deck.Slides.Add(1, 12);
+      if (timer)
+      {
+        Automatic((object)excel, (object)sheet, (object)ppt, (object)deck, (object)slide);
+        return;
+      }
+      long now = 0;
+      var session = new Session(() => now);
+      void FromExcel()
+      {
+        book.Activate(); sheet.Range["A1:B5"].Select();
+        OfficeWindow first = Front(excel, "EXCEL");
+        session.Observe(first); now += 300; session.Observe(first);
+        Expect(session.Prepared && session.Current == null, "Excel-Auswahl erfasst");
+      }
+      OfficeWindow ToSlide()
+      {
+        deck.Windows[1].Activate();
+        OfficeWindow dest = Front(ppt, "POWERPNT");
+        session.Observe(dest);
+        return dest;
+      }
+      FromExcel();
+      var target = ToSlide();
+      Expect(session.Current?.Options[0] == Idea.Line && (int)slide.Shapes.Count == 0, "Vorschlag ohne Prompt, Folie unverändert");
+      var stale = session.Current!;
+      session.Skip(); session.Observe(target);
+      Expect(session.Current == null, "Verwerfen");
+      now += 1200; session.Observe(target);
+      Expect(session.Current == null, "Keine erneute Anzeige unmittelbar nach Ablehnung");
+      session.Clear();
+      FromExcel(); target = ToSlide();
+      stale = session.Current ?? throw new Exception("Testvorschlag fehlt");
+      sheet.Range["B3"].Value2 = 99d;
+      try { session.Commit(stale, Idea.Line, () => true); throw new Exception("Alte Auswahl akzeptiert"); }
+      catch (InvalidOperationException) { Expect((int)slide.Shapes.Count == 0, "Veränderte Quelle blockiert"); }
+      sheet.Range["B3"].Value2 = 27d;
+      FromExcel(); target = ToSlide();
+      now += 45001;
+      session.Observe(target);
+      Expect(session.Current == null && !session.Prepared, "Ablauf nach 45 Sekunden");
+      FromExcel(); target = ToSlide();
+      stale = session.Current!;
+      dynamic other = deck.Slides.Add(2, 12);
+      deck.Windows[1].View.GotoSlide(2);
+      try { session.Commit(stale, Idea.Line, () => true); throw new Exception("Falsche Folie akzeptiert"); }
+      catch (InvalidOperationException) { Expect((int)other.Shapes.Count == 0 && (int)slide.Shapes.Count == 0, "Folie gewechselt"); }
+      other.Delete();
+      deck.Windows[1].View.GotoSlide(1);
+      FromExcel(); target = ToSlide();
+      var plan = session.Current!;
+      session.Commit(plan, plan.Options[0], () => OfficeWindow.GetForegroundWindow() == target.Handle);
+      Expect((int)slide.Shapes.Count == 1 && (int)slide.Shapes[1].HasChart == -1, "Bearbeitbares PowerPoint-Diagramm");
+      dynamic chart = slide.Shapes[1].Chart;
+      Expect((int)chart.ChartType == 65 && (int)chart.SeriesCollection(1).Points().Count == 4, "Linie und vier Werte");
+      Expect((string)chart.ChartTitle.Text == "Umsatz", "Originalüberschrift");
+      Expect((double)sheet.Range["B3"].Value2 == 27d && session.Current == null, "Quelle unverändert und Vorschlag verbraucht");
+      FromExcel(); target = ToSlide();
+      Expect(session.Current!.To.NewSlide, "Belegte Folie schützen");
+      session.Commit(session.Current!, Idea.Table, () => OfficeWindow.GetForegroundWindow() == target.Handle);
+      Expect((int)deck.Slides.Count == 2 && (string)deck.Slides[2].Shapes[1].Table.Cell(3, 2).Shape.TextFrame.TextRange.Text == "27", "Neue Folie mit Tabelle");
+      word = Activator.CreateInstance(Type.GetTypeFromProgID("Word.Application", true)!)!;
+      if ((int)word.Documents.Count != 0) throw new Exception("Anderes Dokument geöffnet");
+      doc = word.Documents.Add();
+      word.Visible = true;
+      FromExcel(); doc.Activate();
+      OfficeWindow destination = Front(word.ActiveWindow, "WINWORD");
+      session.Observe(destination);
+      Expect(session.Current?.Options[0] == Idea.Table, "Word erkennt Daten");
+      session.Commit(session.Current!, Idea.Table, () => OfficeWindow.GetForegroundWindow() == destination.Handle);
+      Expect((int)doc.Tables.Count == 1 && ((string)doc.Tables[1].Cell(3, 2).Range.Text).StartsWith("27"), "Editierbare Tabelle in Word");
+      doc.Close(0);
+      doc = null;
+      doc = word.Documents.Add();
+      doc.Content.Text = "Umsatz steigt\rKosten sinken";
+      doc.Content.Select();
+      var wordSource = Front(word, "WINWORD");
+      session.Observe(wordSource); now += 300; session.Observe(wordSource);
+      Expect(session.Prepared, "Word-Auswahl vorbereitet");
+      target = ToSlide();
+      Expect(session.Current?.Options.Single() == Idea.Points, "Stichpunkt-Vorschlag");
+      session.Commit(session.Current!, Idea.Points, () => OfficeWindow.GetForegroundWindow() == target.Handle);
+      string points = deck.Slides[3].Shapes[1].TextFrame.TextRange.Text;
+      Expect(points.Contains("Umsatz steigt") && points.Contains("Kosten sinken"), "Word nach PowerPoint");
+    }
+    finally
+    {
+      if (doc != null) doc.Close(0);
+      if (word is not null && (int)word.Documents.Count == 0) word.Quit();
+      if (deck != null) { deck.Saved = -1; deck.Close(); }
+      if (ppt is not null && (int)ppt.Presentations.Count == 0) ppt.Quit();
+      if (book != null) book.Close(false);
+      if ((int)excel.Workbooks.Count == 0) excel.Quit();
+    }
+  }
+}

@@ -1,3 +1,17 @@
+# GhostCursor für Windows
+
+Markiere in Excel eine Zahlenreihe mit Überschrift und wechsle zu PowerPoint. GhostCursor bereitet während der Auswahl eine Vorschau vor. Erst mit **Übernehmen** entsteht ein bearbeitbares Diagramm. Die lokale Erweiterung läuft auch ohne KI-Konto.
+
+**[GhostCursor für Windows x64 herunterladen](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.1.0/GhostCursor.exe)** · Einzelne, unsignierte EXE für Windows mit .NET 10 Desktop Runtime und lokalem Microsoft Office.
+
+[Anleitung, Datenverarbeitung und Tests](ghost/README.md) · [Quellcode](ghost/)
+
+<img src="ghost/Vorschlag.png" width="388" alt="Automatische Diagrammvorschau für vier Quartale">
+
+## Opensky als Grundlage
+
+Dieser Fork erweitert [saadkamal/opensky](https://github.com/saadkamal/opensky). Die folgenden Downloads des Originalprojekts enthalten GhostCursor nicht.
+
 <p align="center">
   <a href="https://saadkamal.github.io/opensky/"><img src="docs/social.png" width="600" alt="Opensky — Your computer, by voice. Open source. Use your ChatGPT plan, your own key or local AI."></a>
 </p>

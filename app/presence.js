@@ -24,6 +24,7 @@ function entries({
   keys,
   updates,
   updateReady,
+  ghost,
   settings,
 }) {
   const list = [];
@@ -41,6 +42,12 @@ function entries({
         : { id: "listen", label: tr("Start listening") },
     );
   list.push({ line: true });
+  if (ghost === "ready") list.push({ id: "ghost", label: "GhostCursor" });
+  if (ghost === "open")
+    list.push({
+      id: "ghost-close",
+      label: tr("Quit Opensky").replace("Opensky", "GhostCursor"),
+    });
   if (settings)
     list.push({
       id: "settings",

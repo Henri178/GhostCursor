@@ -50,6 +50,28 @@ test("the bar never leaves a small display or takes a broken size", () => {
   assert.equal(tiny.height, 42);
 });
 
+test("fractional displays avoid half-pixel origins without moving the anchor", () => {
+  const bar = new BarBounds();
+  const display = { workArea: area, bounds: area, scaleFactor: 1.5 };
+  const screen = {
+    getDisplayMatching: () => display,
+    getPrimaryDisplay: () => display,
+  };
+  const start = bar.place(area, null, compact, 1.5);
+  assert.deepEqual(start, { x: -840, y: 38, ...compact });
+  assert.deepEqual(
+    bar.fit(screen, { ...start, width: 241, height: 43 }),
+    start,
+  );
+  assert.deepEqual(bar.fit(screen, { ...start, x: -241, y: 837 }), {
+    x: -240,
+    y: 838,
+    ...compact,
+  });
+  assert.deepEqual(bar.fit(screen, { ...start, x: 10000 }), start);
+  assert.equal(bar.place(area, start, compact, 1).y, 37);
+});
+
 const primary = {
   bounds: { x: 0, y: 0, width: 1920, height: 1080 },
   workArea: { x: 0, y: 0, width: 1920, height: 1040 },

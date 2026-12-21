@@ -1186,10 +1186,12 @@ function open() {
   return setup.open(config.setupStep || "welcome");
 }
 // What the menu says. Trouble comes first, with the way to fix it.
+let ghost = null;
 function presenceState() {
   const state = {
     tr,
     keys: labels(shortcut),
+    ghost: ghost?.status(),
     busy: busy || reviewing(),
     listening: waylandOnly || config.voice === false ? undefined : voice,
     updates: !waylandOnly,
@@ -1219,7 +1221,12 @@ function applyPresence() {
   presence.apply(config.show || "both");
 }
 function choose(id) {
-  if (id === "stop") return stop();
+  if (id === "ghost") return ghost?.open();
+  if (id === "ghost-close") return ghost?.close();
+  if (id === "stop") {
+    ghost?.pause();
+    return stop();
+  }
   if (id === "quit") return app.quit();
   if (id === "updates") return checkForUpdates();
   if (id === "setup") return open();
@@ -3413,7 +3420,15 @@ else
       });
     bar.on("focus", barFocused);
     bar.webContents.on("before-input-event", (_, input) => barTyped(input));
-    bar.setBounds(layout.place(primary().workArea, null));
+    const initialDisplay = primary();
+    bar.setBounds(
+      layout.place(
+        initialDisplay.workArea,
+        null,
+        compact,
+        initialDisplay.scaleFactor,
+      ),
+    );
     if (process.platform === "win32")
       stopActiveWatch = watchActiveWindow(bar, () => {
         if (!setup?.coach?.isFocused()) previous = driver.active();
@@ -3470,6 +3485,25 @@ else
         refreshSettings();
         presence.refresh();
       });
+    ghost =
+      process.platform === "win32"
+        ? require("./ghost").ghostHost(
+            app.isPackaged
+              ? path.join(process.resourcesPath, "ghost")
+              : path.join(
+                  __dirname,
+                  "..",
+                  "ghost",
+                  "bin",
+                  "Release",
+                  "net10.0-windows",
+                  "publish",
+                ),
+            () => {
+              if (app.isReady()) presence?.refresh();
+            },
+          )
+        : null;
     presence = new Presence({ state: presenceState, choose, open: show, tr });
     applyPresence();
     if (!waylandOnly) updates.schedule(config.automaticUpdates);
@@ -3529,6 +3563,7 @@ else
     });
   });
 app.on("will-quit", () => {
+  ghost?.close();
   cleanup();
   globalShortcut.unregisterAll();
 });

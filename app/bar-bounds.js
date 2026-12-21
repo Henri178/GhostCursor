@@ -7,16 +7,19 @@ const compact = { width: 240, height: 42 };
 class BarBounds {
   // At fractional scale Electron can report a larger size than we set.
   fit(screen, current, size = this.last ?? current) {
-    const { bounds, workArea } = screen.getDisplayMatching(current);
+    const { bounds, workArea, scaleFactor } =
+      screen.getDisplayMatching(current);
     // Electron can return a display even when the bar's screen is gone.
     if (
       current.x + current.width <= bounds.x ||
       current.y + current.height <= bounds.y ||
       current.x >= bounds.x + bounds.width ||
       current.y >= bounds.y + bounds.height
-    )
-      return this.place(screen.getPrimaryDisplay().workArea, null, size);
-    return this.place(workArea, current, size);
+    ) {
+      const primary = screen.getPrimaryDisplay();
+      return this.place(primary.workArea, null, size, primary.scaleFactor);
+    }
+    return this.place(workArea, current, size, scaleFactor);
   }
 
   // Where the bar hangs, for a sheet that should line up with it.
@@ -24,7 +27,7 @@ class BarBounds {
     return this.last && { center: this.center, top: this.last.y };
   }
 
-  place(area, current, size = compact) {
+  place(area, current, size = compact, scale = 1) {
     const within = (value, low, high) =>
       Math.min(high, Math.max(low, Math.ceil(value)));
     const width = within(size.width, 180, Math.min(area.width, 480));
@@ -47,7 +50,27 @@ class BarBounds {
       area.y,
       Math.min(this.top, area.y + area.height - height),
     );
-    this.last = { x, y, width, height };
+    // A half-pixel origin can make Electron round a 42 DIP bar up to
+    // 43 DIP at 150%. Keep the original anchor for future resizes.
+    const align = (value, length, low, high) => {
+      if (Number.isInteger(scale) || !Number.isInteger(length * scale))
+        return value;
+      for (const candidate of [value, value + 1, value - 1]) {
+        if (
+          candidate >= low &&
+          candidate <= high &&
+          Number.isInteger(candidate * scale)
+        )
+          return candidate;
+      }
+      return value;
+    };
+    this.last = {
+      x: align(x, width, area.x, area.x + area.width - width),
+      y: align(y, height, area.y, area.y + area.height - height),
+      width,
+      height,
+    };
     return this.last;
   }
 }
