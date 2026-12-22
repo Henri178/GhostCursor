@@ -1,10 +1,14 @@
 # GhostCursor für Windows
 
-GhostCursor bereitet Entwürfe aus Markierungen und den Antworten von Opensky vor. Wechsle vom Browser zu Word, von Excel zu PowerPoint oder von einer Mail zum Terminentwurf. Starte die integrierte Version nach dem Build mit **npm run ghost:start**. Sie nutzt auf Wunsch dieselbe KI-Verbindung wie Opensky.
+GhostCursor bereitet Entwürfe aus Markierungen und den Antworten von Opensky vor. Markiere zum Beispiel Werte in Excel und wechsle zu PowerPoint. Du siehst einen Diagrammvorschlag und entscheidest, ob du ihn als bearbeitbares Diagramm einfügst.
 
-Windows x64 mit .NET 10 Desktop Runtime und den jeweiligen Office-Desktopprogrammen. Die früheren GitHub-Downloads enthalten die neuen Funktionen noch nicht.
+**[GhostCursor 0.4.0 mit Opensky für Windows herunterladen](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.4.0/GhostCursor-Opensky-x64.exe)** · [Versionshinweise und Prüfsumme](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.4.0)
 
-**Im Quellcode von 0.4.0** kannst du thematisch passende Markierungen und Opensky-Antworten zu einem Entwurf verbinden. Wähle je Projekt die Gestaltung für Folien, Tabellen und Mails. Die Leiste kann persönliche Stilvorgaben aus aktivierten Codex-Skillbeschreibungen zur Prüfung vorschlagen. Führe nach der Einrichtung zuerst `npm run ghost:build` und dann `npm run ghost:start` aus.
+Die portable Testversion ist unsigniert und benötigt Windows x64 mit der .NET 10 Desktop Runtime. Für die Office-Integration brauchst du die jeweiligen Desktopprogramme. Beende eine bereits laufende Opensky-Instanz über das Tray. Starte die EXE und wähle in der pausierten Leiste deine Quellen.
+
+Mit **Kontext verbinden** kannst du thematisch passende Markierungen und Opensky-Antworten zu einem Entwurf verbinden. Unter **Gestaltung und Ton** wählst du pro Projekt die Gestaltung für Folien, Tabellen und Mails. [Eigene Vorlieben aus ChatGPT und Codex übernehmen](ghost/Profil.md)
+
+Zum Start aus dem Quellcode führe nach der Einrichtung zuerst `npm run ghost:build` und dann `npm run ghost:start` aus.
 
 [Anleitung, Datenverarbeitung und Tests](ghost/README.md) · [Quellcode](ghost/)
 
