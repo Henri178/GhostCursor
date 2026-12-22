@@ -3,7 +3,14 @@
 const { getMakeNsisPath } = require("app-builder-lib/out/toolsets/windows");
 const { execFileSync } = require("node:child_process");
 const { dirname, basename, join } = require("node:path");
-const { existsSync } = require("node:fs");
+const {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  rmSync,
+} = require("node:fs");
+const { tmpdir } = require("node:os");
 const { build } = require("../package.json");
 
 async function portable() {
@@ -14,8 +21,26 @@ async function portable() {
     const dir = join(dirname(tool.path), "windows");
     if (!existsSync(join(dir, "Bin", "makensis.exe")))
       throw Error("Missing native NSIS compiler");
-    env.ELECTRON_BUILDER_NSIS_DIR = dir;
+    // The pinned bundle keeps elevate.exe beside the Windows folder.
+    // The native override expects both in one root. Isolate that layout
+    // per invocation without changing the shared tool cache.
+    const staging = mkdtempSync(join(tmpdir(), "ghostcursor-nsis-"));
+    try {
+      cpSync(dir, staging, { recursive: true });
+      copyFileSync(
+        join(dirname(tool.path), "elevate.exe"),
+        join(staging, "elevate.exe"),
+      );
+      env.ELECTRON_BUILDER_NSIS_DIR = staging;
+      return compile(env);
+    } finally {
+      rmSync(staging, { recursive: true, force: true });
+    }
   }
+  compile(env);
+}
+
+function compile(env) {
   execFileSync(
     process.execPath,
     [
