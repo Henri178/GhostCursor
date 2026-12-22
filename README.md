@@ -2,7 +2,7 @@
 
 GhostCursor bereitet Entwürfe aus Markierungen und den Antworten von Opensky vor. Markiere zum Beispiel Werte in Excel und wechsle zu PowerPoint. Du siehst einen Diagrammvorschlag und entscheidest, ob du ihn als bearbeitbares Diagramm einfügst.
 
-**[GhostCursor 0.4.0 mit Opensky für Windows herunterladen](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.4.0/GhostCursor-Opensky-x64.exe)** · [Versionshinweise und Prüfsumme](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.4.0)
+**[GhostCursor 0.5.0 für Windows x64 herunterladen](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.5.0/GhostCursor-Opensky-x64.exe)** · [Versionshinweise und Prüfsumme](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0)
 
 Die portable Testversion ist unsigniert und benötigt Windows x64 mit der .NET 10 Desktop Runtime. Für die Office-Integration brauchst du die jeweiligen Desktopprogramme. Beende eine bereits laufende Opensky-Instanz über das Tray. Starte die EXE und wähle in der pausierten Leiste deine Quellen.
 
