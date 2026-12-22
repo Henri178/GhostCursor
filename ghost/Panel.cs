@@ -83,17 +83,20 @@ internal sealed partial class Panel
     enabled = !enabled; revision++; notice = 0; displayed = null; caption = null;
     DropProposal();
     requested = null;
+    moreApps = card.MoreApps;
+    fields = card.Fields;
     watchApps = card.Extended;
     watchMail = card.ReadMail;
     useAnswers = card.Hosted && card.Analyses;
     Send(new { kind = "state", version, enabled, analysis = useAnswers });
     if (enabled)
     {
-      bool save = card.SaveChoices, calendar = card.Availability;
+      bool save = card.SaveChoices, calendar = card.Availability, join = card.Join;
+      int project = card.Project;
       worker.InvokeAsync(() =>
       {
-        profile = new Preferences(save ? Preferences.Location : null);
-        flow = new Flow(profile, calendar ? Outlook.Availability : null);
+        profile = new Preferences(save ? Preferences.Project(project) : null);
+        flow = new Flow(profile, calendar ? Outlook.Availability : null, join: join);
       });
       Status("Bereit · Auswahl markieren"); poll.Start();
     }
@@ -101,6 +104,8 @@ internal sealed partial class Panel
     {
       poll.Stop();
       worker.InvokeAsync(() => { session.Clear(); flow.Clear(); });
+      card.LastSession = flow.Decisions.Total > 0 ? flow.Decisions.Summary : null;
+      if (profile.StorageError) card.LastSession = "Lernprofil nicht verfügbar · nur diese Sitzung";
       card.Welcome(true);
     }
   }

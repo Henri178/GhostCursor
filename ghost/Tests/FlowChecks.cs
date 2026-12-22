@@ -45,6 +45,9 @@ internal static class FlowChecks
     check(slot.Ics().Contains("STATUS:TENTATIVE\r\n") && !slot.Ics().Contains("ATTENDEE"),"Entwurf ohne Teilnehmer");
     check(Slot.Parse("Termin morgen um 10 oder 11 Uhr und 12 Uhr",now)==null && Slot.Parse("Termin am 31.02.2028 um 14 Uhr",now)==null,"Unklare oder ungültige Daten ablehnen");
     check(Slot.Parse("Treffen am 09.01.2026 um 11 Uhr",now)?.Start==now.Date.AddDays(2).AddHours(11),"Explizites Datum");
+    flow.Clear(); Read(new(web,"Der Umzug steht bevor. Bitte prüfe die Testdaten für den Umzug."));
+    flow.Observe(notes,null);
+    check(flow.Current?.Options[0].Kind==TaskKind.Tasks,"Expliziter Arbeitsauftrag vor allgemeiner Notiz");
     flow.Clear(); Read(new(mail,text));clock+=480;flow.Observe(mail,new(mail,text));
     check(flow.Current!.Options.Any(d=>d.Kind==TaskKind.Reply && d.Body.Contains("Quartalszahlen")),"Antwort aus Mailanfrage");
     flow.Clear(); Read(new(web,"ModuleNotFoundError: No module named sample"));flow.Observe(code,null);

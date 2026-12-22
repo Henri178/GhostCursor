@@ -100,6 +100,52 @@ internal static class Outlook
     void ContextSensitiveHelp(int enterMode);
   }
 
+  internal static bool IsClassic(Surface surface)
+  {
+    if (surface.Tool != Tool.Mail) return false;
+    try
+    {
+      using var process = System.Diagnostics.Process.GetProcessById(surface.Pid);
+      return process.ProcessName.Equals("OUTLOOK", StringComparison.OrdinalIgnoreCase) && process.StartTime.Ticks == surface.Born;
+    }
+    catch { return false; }
+  }
+
+  internal static void Preview(Surface target, Draft draft, Func<bool> valid)
+  {
+    if (!IsClassic(target) || !valid()) throw new InvalidOperationException();
+    dynamic app = Running();
+    dynamic explorer = app.ActiveExplorer();
+    ((IOleWindow)(object)explorer).GetWindow(out nint hwnd);
+    if (hwnd != target.Handle || !valid()) throw new InvalidOperationException();
+    PreviewItem((object)app, draft, valid);
+  }
+
+  // Construct a fresh inspector. No source mail is modified, and no
+  // recipients, Send, Save or calendar invitations are requested.
+  internal static void PreviewItem(dynamic app, Draft draft, Func<bool> valid)
+  {
+    if (!valid()) throw new InvalidOperationException();
+    dynamic item;
+    if (draft.Kind == TaskKind.Calendar && draft.Meeting is { } time && time.Start > DateTime.Now)
+    {
+      item = app.CreateItem(1);
+      item.Subject = "Terminvorschlag";
+      item.Start = time.Start;
+      item.Duration = time.Minutes;
+      item.BusyStatus = 1;
+    }
+    else if (draft.Kind == TaskKind.Reply && Drafts.Allowed(draft.Body))
+    {
+      item = app.CreateItem(0);
+      item.BodyFormat = 1;
+      item.Body = draft.Body;
+    }
+    else throw new InvalidOperationException();
+    if (!valid() || (int)item.Recipients.Count != 0) throw new InvalidOperationException();
+    item.Display(false);
+  }
+
   internal static string? ReadMail(Surface active)
   {
     try

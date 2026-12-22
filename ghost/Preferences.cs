@@ -11,7 +11,7 @@ internal sealed class Preferences
     "GhostCursor", "choices-v1.json");
   private readonly string? path;
   private readonly Dictionary<Key, Count> counts = [];
-  private readonly record struct Key(Tool Source, Tool? Via, Tool Target, TaskKind Kind);
+  private readonly record struct Key(Tool Source, Tool? Via, Tool Target, TaskKind Kind, Topic Topic = Topic.General);
   private record Count(Key Path, int Yes, int No);
   internal bool StorageError { get; private set; }
 
@@ -26,22 +26,27 @@ internal sealed class Preferences
       var saved = JsonSerializer.Deserialize<Count[]>(File.ReadAllBytes(path)) ?? [];
       foreach (var c in saved.Take(1024))
         if (c != null && Enum.IsDefined(c.Path.Source) && Enum.IsDefined(c.Path.Target) &&
-            (!c.Path.Via.HasValue || Enum.IsDefined(c.Path.Via.Value)) && Enum.IsDefined(c.Path.Kind) &&
+            (!c.Path.Via.HasValue || Enum.IsDefined(c.Path.Via.Value)) && Enum.IsDefined(c.Path.Kind) && Enum.IsDefined(c.Path.Topic) &&
             c.Yes is >= 0 and <= 100 && c.No is >= 0 and <= 100) counts[c.Path] = c;
     }
     catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
     { StorageError = true; }
   }
 
-  private static IEnumerable<Key> Keys(IReadOnlyList<Tool> route, TaskKind kind)
+  private static IEnumerable<Key> Keys(IReadOnlyList<Tool> route, TaskKind kind, Topic topic)
   {
     yield return new(route[0], null, route[^1], kind);
     if (route.Count > 2) yield return new(route[0], route[^2], route[^1], kind);
+    if (topic != Topic.General)
+    {
+      yield return new(route[0], null, route[^1], kind, topic);
+      if (route.Count > 2) yield return new(route[0], route[^2], route[^1], kind, topic);
+    }
   }
 
-  internal void Learn(IReadOnlyList<Tool> route, TaskKind kind, bool accepted)
+  internal void Learn(IReadOnlyList<Tool> route, TaskKind kind, bool accepted, Topic topic = Topic.General)
   {
-    foreach (var key in Keys(route, kind))
+    foreach (var key in Keys(route, kind, topic))
     {
       var c = counts.GetValueOrDefault(key) ?? new(key, 0, 0);
       if (c.Yes + c.No >= 90) c = new(key, c.Yes / 2, c.No / 2);
@@ -59,19 +64,21 @@ internal sealed class Preferences
     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { StorageError = true; }
   }
 
-  internal double Bonus(IReadOnlyList<Tool> route, TaskKind kind)
+  internal double Bonus(IReadOnlyList<Tool> route, TaskKind kind, Topic topic = Topic.General)
   {
     double total = 0;
-    foreach (var key in Keys(route, kind))
+    foreach (var key in Keys(route, kind, topic))
       if (counts.TryGetValue(key, out var c))
-        total += (key.Via == null ? 3 : 2) * Math.Log((c.Yes + 2d) / (c.No + 2d));
+        total += (key.Topic == Topic.General && topic != Topic.General ? 0.6 : 1) * (key.Via == null ? 3 : 2) * Math.Log((c.Yes + 2d) / (c.No + 2d));
     return Math.Clamp(total, -8, 8);
   }
 
-  internal Tool? Next(Tool from, Draft[] available)
+  internal Tool? Next(Tool from, Draft[] available, Topic topic = Topic.General)
   {
-    var candidates = counts.Values.Where(c => c.Path.Source == from && c.Path.Target != from &&
-        c.Path.Via == null && available.Any(a => a.Kind == c.Path.Kind))
+    var eligible = counts.Values.Where(c => c.Path.Source == from && c.Path.Target != from &&
+        c.Path.Via == null && available.Any(a => a.Kind == c.Path.Kind)).ToArray();
+    var specific = eligible.Where(c => c.Path.Topic == topic).ToArray();
+    var candidates = (specific.Length > 0 ? specific : eligible.Where(c => c.Path.Topic == Topic.General))
       .GroupBy(c => c.Path.Target)
       .Select(g => (target: g.Key, support: g.Sum(c => c.Yes - c.No)))
       .OrderByDescending(x => x.support).ToArray();
@@ -80,9 +87,16 @@ internal sealed class Preferences
     return candidates[0].target;
   }
 
-  internal static bool Reset()
+  internal static string Project(int slot) => slot switch
   {
-    try { File.Delete(Location); File.Delete(Location + ".tmp"); return true; }
+    1 => Location + ".project1",
+    2 => Location + ".project2",
+    _ => Location
+  };
+
+  internal static bool Reset(int slot = 0)
+  {
+    try { File.Delete(Project(slot)); File.Delete(Project(slot) + ".tmp"); return true; }
     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
   }
 }

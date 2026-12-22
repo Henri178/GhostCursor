@@ -26,6 +26,16 @@ async function check() {
   );
   if (process.argv.includes("--selection")) {
     surface.focus();
+    if (!surface.isFocused()) {
+      // Windows can defer foreground activation. Wait for the isolated
+      // fixture to be activated rather than reading another application.
+      await Promise.race([
+        once(surface, "focus"),
+        wait(60000).then(() => {
+          throw Error("Test window remained inactive");
+        }),
+      ]);
+    }
     await surface.webContents.executeJavaScript(
       `{
         // A deeply nested accessible editor, like the one in VS Code.
@@ -55,6 +65,26 @@ async function check() {
       { windowsHide: true, timeout: 18000 },
     );
     console.log(result.stdout.trim());
+    await surface.webContents.executeJavaScript(
+      "document.querySelector('textarea').value='';document.querySelector('textarea').focus()",
+    );
+    await wait(600);
+    const field = await promisify(execFile)(
+      path.resolve("ghost/Tests/bin/Release/net10.0-windows/GhostChecks.exe"),
+      [
+        "--field",
+        String(surface.getNativeWindowHandle().readInt32LE()),
+        String(process.pid),
+      ],
+      { windowsHide: true, timeout: 18000 },
+    );
+    console.log(field.stdout.trim());
+    assert.equal(
+      await surface.webContents.executeJavaScript(
+        "document.querySelector('textarea').value",
+      ),
+      "GhostCursor Testfeld",
+    );
   }
   let child;
   const text =
@@ -116,7 +146,8 @@ async function check() {
     surface.focus();
     await wait(550);
     assert(surface.isFocused());
-    host.answer(text);
+    host.answer(text, "Erstelle eine Präsentation");
+    await ui("Folie mit Stichpunkten");
     await ui("Aus Opensky");
     assert.equal(calls, 0);
     await ui("Mit ChatGPT", true);

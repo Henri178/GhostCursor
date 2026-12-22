@@ -20,8 +20,31 @@ internal static class Check
       if (args is ["--selection", var handle, var pid])
       {
         var sample = new Surface(nint.Parse(handle), int.Parse(pid), 0, Tool.Browser);
+        using var fixture = Process.GetProcessById(sample.Pid);
+        if (fixture.MainWindowHandle != sample.Handle || !fixture.ProcessName.Equals("electron",StringComparison.OrdinalIgnoreCase)
+            || !fixture.MainWindowTitle.StartsWith("GhostCursor Test")) throw new Exception("Testfenster nicht eindeutig");
+        if (OfficeWindow.GetForegroundWindow() != sample.Handle)
+        {
+          SetForegroundWindow(sample.Handle);
+          Thread.Sleep(350);
+        }
         Expect(OfficeWindow.GetForegroundWindow() == sample.Handle, "Testfenster aktiv");
         Expect(Foreground.SelectedText(sample) == "GhostCursor Browser Test", "Chromium Textauswahl");
+        return 0;
+      }
+      if (args is ["--field", var window, var processId])
+      {
+        var active = Foreground.Inspect(nint.Parse(window), null, 0, true)!;
+        using var owner = Process.GetProcessById(int.Parse(processId));
+        Expect(active.Pid == owner.Id && owner.ProcessName.Equals("electron",StringComparison.OrdinalIgnoreCase)
+          && owner.MainWindowTitle.StartsWith("GhostCursor Test") && active.Tool == Tool.Other, "Isoliertes Testfenster");
+        var field = FieldTarget.Inspect(active) ?? throw new Exception("Leeres Feld fehlt");
+        try { field.Fill("Abgelaufen",0,()=>false); throw new Exception("Ablauf ignoriert"); }
+        catch (InvalidOperationException) { Expect(true, "Abgelaufener Entwurf gesperrt"); }
+        try { (field with { Identity = "invalid" }).Fill("Falsches Feld",0,()=>true); throw new Exception("Ziel ignoriert"); }
+        catch (InvalidOperationException) { Expect(true, "Andere Feldkennung gesperrt"); }
+        field.Fill("GhostCursor Testfeld",0,()=>true);
+        Expect(FieldTarget.Inspect(active)==null, "Kein Überschreiben des Feldes");
         return 0;
       }
       var intent = new Intent();
@@ -46,6 +69,7 @@ internal static class Check
       Expect(intent.Rank(x)[0] == Idea.Column, "Nutzerwahl ändert die Reihenfolge");
       Simulate(x, y);
       FlowChecks.Run(Expect);
+      JourneyChecks.Run(Expect);
       if (args.Contains("--preview")) Panel.RenderSample(x, y);
       if (args.Contains("--office")) Real(args.Contains("--timer"));
       return 0;

@@ -1,8 +1,20 @@
-# GhostCursor 0.2.1 für Windows
+# GhostCursor 0.3.0 für Windows
 
-[Opensky mit GhostCursor herunterladen](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.2.1/GhostCursor-Opensky-x64.exe)
+[Ältere Testversion 0.2.1 mit Opensky herunterladen](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.2.1/GhostCursor-Opensky-x64.exe)
 
 Starte **GhostCursor-Opensky-x64.exe** unter Windows x64 mit der .NET 10 Desktop Runtime. Die portable Testversion ist unsigniert. Falls bereits eine andere Opensky-Version läuft, beende sie zuerst über das Tray. Der gemeinsame Start verwendet das vorhandene Opensky-Profil. Der Menüeintrag „GhostCursor“ öffnet die Leiste erneut. Das X beendet die Leiste. Opensky lässt sich separat im Tray beenden. Im Quellcode startet **npm run ghost:start** die integrierte Version. Die kleine **GhostCursor.exe** alleine verarbeitet nur lokale Auswahlen.
+
+## Neu in 0.3.0
+
+- Opensky erkennt bei einer eindeutigen Frage lokal, ob du beispielsweise eine Folie, eine Mail oder eine Aufgabenliste erwartest. Nur die fertige Antwort und die passende Kategorie gelangen an die Leiste. Sie erhält weder deine Frage noch eine Bildschirmaufnahme. Der Hinweis verändert die Reihenfolge der verfügbaren Vorschläge.
+- Unter **Quellen und Gedächtnis** kannst du verwandte Markierungen verknüpfen. Markiere einen Text im Browser und eine zweite Notiz zum selben Thema im Editor oder in Word. Bei zwei gemeinsamen Schlüsselwörtern bietet **Beide Quellen** einen eigenen lokalen Entwurf an. Der vorherige Ausschnitt geht nie in eine Modellanfrage ein. Die Verknüpfung gilt für zwei verschiedene Programmgruppen innerhalb von 45 Sekunden. Mail, Dateien, fremde Apps und Code bleiben ausgeschlossen.
+- **Weitere Apps** erweitert die Erkennung auf Vordergrundprogramme mit zugänglicher Windows-Textauswahl. Diese Texte bleiben lokal. Die App überspringt Passwortfelder und bestimmte Passwortmanager und Terminals. Sie kann sensible Inhalte nicht zuverlässig erkennen. Aktiviere die Funktion nur im passenden Arbeitsumfeld.
+- **Leere Textfelder** erlaubt die Übernahme mit der Schaltfläche **Feld ausfüllen**. Wechsle von einer Markierung in ein leeres Textfeld und prüfe das Ziel. GhostCursor kontrolliert das aktive Fenster, die Feldkennung und den leeren Inhalt vor dem Einfügen. Es sendet keine Eingabetaste. In Browsern muss das Feld Teil einer Webseite sein. Die Ziel-App oder die Webseite kann eingefügte Inhalte sofort verarbeiten oder synchronisieren. Falls keine sichere Zuordnung möglich ist, nutze **Kopieren**.
+- **In Outlook öffnen** zeigt in einem bereits laufenden klassischen Outlook eine neue Nachricht oder einen vorläufigen Termin. Die Vorschau enthält keine Empfänger. GhostCursor verschickt und speichert nichts automatisch. Outlook kann eigene Entwürfe synchronisieren.
+- Bei aktivem Lernen kannst du zwischen drei getrennten Profilen wählen. Die lokale Datei speichert Programmgruppen, die Art des Inhalts, Aktionsarten und Zähler. Alle weiteren Namen und Texte bleiben außerhalb des Profils. **Lernprofil löschen** betrifft das gewählte Profil.
+- Bei **Pause** zeigt die Leiste, wie oft du bei Texten und Dateien den ersten Vorschlag oder eine Alternative gewählt oder einen Entwurf verworfen hast. Ignorierte Vorschläge zählen nicht. Die Sitzungsbilanz wird nicht gespeichert und misst keine allgemeine Vorhersagegenauigkeit.
+
+Alle neuen Freigaben sind anfangs ausgeschaltet. Die allgemeine Erkennung kann auch private Markierungen betreffen. Nur du entscheidest, welche Quellen und Ziele du verwenden möchtest.
 
 ## Mit dem bestehenden Konto arbeiten
 
@@ -68,9 +80,9 @@ Für Diagramme eignen sich zwei bis 40 Zeilen mit bis zu fünf Zahlenreihen. Ein
 
 Der lokale Diagrammklassifikator gewichtet Zeitbezug, Beschriftungen, Zahl der Punkte und Datenreihen. Seine Ausgangsbeispiele sind von Hand entworfen. Die App berechnet mögliche Textentwürfe parallel zur Arbeit und sortiert sie anhand der aktuellen App und der letzten Übergänge. Das Gedächtnis vergleicht bestätigte und verworfene Vorschläge. Wiederholte Entscheidungen verändern die Reihenfolge und lassen bei genügend Beispielen einen Hinweis auf das wahrscheinliche Ziel erscheinen. Es gibt keine allgemeine Vorhersage für unbekannte Apps.
 
-Standardmäßig gelten diese Entscheidungen nur bis zur Pause oder bis zum Beenden. Mit aktivierter Speicheroption schreibt die App IDs von Programmgruppen und Aktionsarten sowie Zähler nach **%LOCALAPPDATA%/GhostCursor/choices-v1.json**. „Lernprofil löschen“ entfernt die Datei. Die Diagrammwahl selbst bleibt sitzungsbezogen. Weder Texte noch Dateinamen oder Pfade gehören zum Lernprofil.
+Standardmäßig gelten diese Entscheidungen nur bis zur Pause oder bis zum Beenden. Mit aktivierter Speicheroption schreibt die App IDs von Programmgruppen und Aktionsarten sowie Zähler nach **%LOCALAPPDATA%/GhostCursor/choices-v1.json**. Projekt 1 und 2 verwenden die Endungen **.project1** und **.project2**. „Lernprofil löschen“ entfernt die Datei. Die Diagrammwahl selbst bleibt sitzungsbezogen. Weder Texte noch Dateinamen oder Pfade gehören zum Lernprofil.
 
-Der Kontext umfasst maximal fünf aufeinanderfolgende Programmgruppen. Er läuft 45 Sekunden nach Verlassen der Auswahl ab. Ein Wechsel zu einer nicht unterstützten Anwendung, Pause oder Beenden verwirft den Kontext. Der Wechsel über die Taskleiste wird kurz toleriert. GhostCursor liest keine Zwischenablage und macht keine eigenen Bildschirmaufnahmen. Die native Office-Funktion liest nach Aktivierung selektierte Zellen einschließlich Formelergebnissen, Bereich und Blatt sowie Angaben zur aktiven Datei und Folie. Sie validiert die Office-Auswahl und das Ziel vor der Übernahme erneut. Die allgemeinen Textentwürfe verwenden die angezeigte Momentaufnahme und prüfen das Einfügeziel. Die Verarbeitung von Anfragen durch den gewählten Dienst, separat aktivierte Opensky-Funktionen und die Speicher- und Synchronisationseinstellungen von Office sind davon unabhängig.
+Der Kontext umfasst maximal fünf aufeinanderfolgende Programmgruppen. Er läuft 45 Sekunden nach Verlassen der Auswahl ab. Ein Wechsel zu einer nicht unterstützten Anwendung ohne Freigabe für weitere Apps, Pause oder Beenden verwirft den Kontext. Der Wechsel über die Taskleiste wird kurz toleriert. GhostCursor liest keine Zwischenablage und macht keine eigenen Bildschirmaufnahmen. Die native Office-Funktion liest nach Aktivierung selektierte Zellen einschließlich Formelergebnissen, Bereich und Blatt sowie Angaben zur aktiven Datei und Folie. Sie validiert die Office-Auswahl und das Ziel vor der Übernahme erneut. Die allgemeinen Textentwürfe verwenden die angezeigte Momentaufnahme und prüfen das Einfügeziel. Die Verarbeitung von Anfragen durch den gewählten Dienst, separat aktivierte Opensky-Funktionen und die Speicher- und Synchronisationseinstellungen von Office sind davon unabhängig.
 
 ## Entwicklung
 

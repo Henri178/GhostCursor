@@ -15,6 +15,9 @@ const { build } = require("../package.json");
 
 async function portable() {
   if (process.platform !== "win32") throw Error("Build on Windows x64");
+  require("./ghost-privacy").checkRelease(
+    "ghost/bin/Release/net10.0-windows/publish",
+  );
   const tool = await getMakeNsisPath(build.toolsets.nsis);
   const env = { ...process.env };
   if (basename(tool.path).toLowerCase() === "makensis.cmd") {

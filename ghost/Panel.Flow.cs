@@ -18,7 +18,7 @@ internal sealed partial class Panel
   private long due;
   private bool pending;
   private WeakReference<Sample>? requested;
-  private volatile bool watchApps, watchMail, useAnswers;
+  private volatile bool watchApps, watchMail, useAnswers, moreApps, fields;
 
   private void Send(object message)
   {
@@ -55,7 +55,14 @@ internal sealed partial class Panel
         {
           revision++; notice = 0;
           Status("Opensky · Entwurf bereit");
-          worker.InvokeAsync(() => { session.Clear(); flow.Answer(answer); });
+          TaskKind? hint = m.TryGetProperty("intent", out var intent) && intent.ValueKind == JsonValueKind.String
+            ? intent.GetString() switch
+            {
+              "Tasks" => TaskKind.Tasks, "Slides" => TaskKind.Slides, "Brief" => TaskKind.Brief,
+              "Reply" => TaskKind.Reply, "Fix" => TaskKind.Fix, "Calendar" => TaskKind.Calendar,
+              _ => null
+            } : null;
+          worker.InvokeAsync(() => { session.Clear(); flow.Answer(answer, hint); });
         }
         return;
       }
@@ -86,7 +93,7 @@ internal sealed partial class Panel
   }
 
   internal static bool Assisted(Proposal p, Draft d) =>
-    p.Input.Paths == null && d.Kind is TaskKind.Brief or TaskKind.Reply or TaskKind.Slides or TaskKind.Tasks or TaskKind.Fix or TaskKind.Notes or TaskKind.Polish;
+    p.Input.Source.Tool != Tool.Other && p.Input.Paths == null && d.Kind is TaskKind.Brief or TaskKind.Reply or TaskKind.Slides or TaskKind.Tasks or TaskKind.Fix or TaskKind.Notes or TaskKind.Polish;
 
   private void SelectDraft(Draft item)
   {
@@ -103,6 +110,8 @@ internal sealed partial class Panel
     var status = pending ? card.Provider + " erstellt Entwurf …" : feedback ??
       (proposal.Input.Source.Tool == Tool.Opensky ? "Aus Opensky" : "Lokal vorbereitet");
     if (proposal.CanInsert(choice)) status += "\n" + proposal.Office!.Label;
+    if (proposal.CanFill(choice)) status += "\nLeeres Feld · " + Flow.Name(proposal.Target.Tool);
+    if (choice.Kind == TaskKind.Combine) status = "Zwei Markierungen · nur lokal";
     if (choice.Manifest != null) status = "Importliste mit lokalen Dateipfaden";
     if (choice.Meeting != null) status = "Entwurf · keine Einladung";
     card.Present(proposal, choice, improved ?? choice.Body, status, pending, improved != null);
@@ -116,7 +125,7 @@ internal sealed partial class Panel
       SelectDraft(p.Options[0]);
     }
     if (card.Automatic && choice != null && !pending && improved == null && Assisted(p, choice) &&
-        p.Input.Source.Tool != Tool.Opensky && p.Input.Source.Tool != Tool.Mail &&
+        p.Input.Source.Tool != Tool.Opensky && p.Input.Source.Tool != Tool.Mail && p.Target.Tool != Tool.Other &&
         (requested == null || !requested.TryGetTarget(out var old) || !p.Input.Same(old)) && Environment.TickCount64 >= due) Ask();
   }
 
@@ -146,7 +155,7 @@ internal sealed partial class Panel
     {
       if (!await worker.InvokeAsync(() => flow.Valid(p, selected) && Focused() &&
           (p.Target.Handle == self && p.Target.Tool == Tool.Opensky ||
-           Foreground.Inspect(p.Target.Handle, OfficeWindow.Inspect(p.Target.Handle), host) == p.Target)))
+           Foreground.Inspect(p.Target.Handle, OfficeWindow.Inspect(p.Target.Handle), host, moreApps) == p.Target)))
         throw new InvalidOperationException();
       if (action == "model")
       {
@@ -160,6 +169,17 @@ internal sealed partial class Panel
       {
         Clipboard.SetText(body);
         outcome = "Text kopiert";
+      }
+      else if (action == "fill" && fields && p.CanFill(selected))
+      {
+        await worker.InvokeAsync(() => p.Field!.Fill(body, self, () => flow.Valid(p, selected)));
+        outcome = "Textfeld ausgefüllt";
+      }
+      else if (action == "outlook" && p.CanPreview(selected))
+      {
+        await worker.InvokeAsync(() => Outlook.Preview(p.Target, selected with { Body = body },
+          () => flow.Valid(p,selected) && Focused()));
+        outcome = "In Outlook geöffnet · bitte prüfen";
       }
       else if (action == "insert" && p.CanInsert(selected))
       {
@@ -201,7 +221,7 @@ internal sealed partial class Panel
         session.Switching(); flow.Switching();
         return (null, session.Prepared || flow.Ready, null, null);
       }
-      var surface = Foreground.Inspect(hwnd, window, host);
+      var surface = Foreground.Inspect(hwnd, window, host, moreApps);
       // Invoking a button or resizing the active card can keep the card
       // itself in the foreground while a completed host reply arrives.
       if (hwnd == self && flow.IsAnswer)
@@ -213,14 +233,16 @@ internal sealed partial class Panel
         flow.Clear();
         return (session.Current, session.Prepared, null, null);
       }
-      if (watchApps || watchMail || useAnswers)
+      if (watchApps || watchMail || useAnswers || moreApps)
       {
         Sample? sample = null;
-        if (!flow.IsAnswer && (watchApps || watchMail && surface.Tool == Tool.Mail))
+        if (!flow.IsAnswer && (surface.Tool == Tool.Other ? moreApps : watchApps || watchMail && surface.Tool == Tool.Mail))
           sample = Foreground.Capture(surface, window, watchMail);
         if (OfficeWindow.GetForegroundWindow() != hwnd) { flow.Clear(); session.Clear(); return default; }
         var dest = flow.HasInput && sample == null && window != null ? window.Target() : null;
-        flow.Observe(surface, sample, dest);
+        var field = fields && sample == null && flow.CanTarget(surface) ? FieldTarget.Inspect(surface) : null;
+        if (OfficeWindow.GetForegroundWindow() != hwnd) { flow.Clear(); session.Clear(); return default; }
+        flow.Observe(surface, sample, dest, field);
       }
       if (++cycles % 80 == 0) GC.Collect(2, GCCollectionMode.Optimized, false);
       return (null, session.Prepared || flow.Ready, flow.Current, flow.Prediction);

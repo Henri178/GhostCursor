@@ -5,8 +5,8 @@ namespace GhostCursor;
 
 internal static class Drafts
 {
-  private static readonly Regex Action = new(@"\b(todo|bitte|muss|müssen|aufgabe|bis zum|deadline|prüfen|erledigen|abgeben|klären|please|action item)\b", RegexOptions.IgnoreCase);
-  private static readonly Regex Secret = new(@"password|passwort|api[ _-]?key|access[ _-]?token|bearer\s|private key|sk-[a-zA-Z0-9_-]{14,}|\b(?:\d[ -]?){15,19}\b|[\u202A-\u202E\u2066-\u2069]", RegexOptions.IgnoreCase);
+  private static readonly Regex Action = new(@"\b(todo|bitte|muss|müssen|aufgaben?|offene punkte|nächste schritte|next steps|bis zum|deadline|prüfen|erledigen|abgeben|klären|please|action item)\b", RegexOptions.IgnoreCase);
+  private static readonly Regex Secret = new(@"password|passwort|api[ _-]?key|access[ _-]?token|bearer\s|private key|github_pat_[a-z0-9_]{20,}|gh[pousr]_[a-z0-9]{20,}|AIza[a-zA-Z0-9_-]{30,}|(?:refresh[ _-]?token|client[ _-]?secret|auth[ _-]?token|session[ _-]?token)\b|sk-[a-zA-Z0-9_-]{14,}|\b(?:\d[ -]?){15,19}\b|[\u202A-\u202E\u2066-\u2069]", RegexOptions.IgnoreCase);
   internal static bool Allowed(string text) => text.Length is >= 8 and <= 4000 &&
     !Secret.IsMatch(text) && !text.Any(c => char.IsControl(c) && c is not '\n' and not '\r' and not '\t');
   internal static string Short(string text, int limit) => text.Length <= limit ? text : text[..(limit - 1)].TrimEnd() + "…";
@@ -28,7 +28,9 @@ internal static class Drafts
       var checkedTime = calendar?.Invoke(time) ?? time;
       result.Add(new(TaskKind.Calendar, "Terminvorschlag", checkedTime.Description, checkedTime));
     }
-    var tasks = lines.Where(s => Action.IsMatch(s)).Take(7).ToArray();
+    var tasks = lines.Where(s => Action.IsMatch(s) || Regex.IsMatch(s, @"^(?:[-*]\s*)?(?:\[ \]|☐)\s+"))
+      .Where(s => !Regex.IsMatch(s, @"^(?:[-*]\s*)?(?:\[[xX]\]|☑|✅)"))
+      .Select(s => Regex.Replace(s, @"^(?:[-*]\s*)?(?:\[ \]|☐)\s+", "")).Take(7).ToArray();
     if (tasks.Length > 0) result.Add(new(TaskKind.Tasks, "Offene Aufgaben",
         string.Join("\n\n", tasks.Select(s => "☐ " + Short(s, 240)))));
     if (Diagnose(input.Text) is { } fix) result.Add(fix);

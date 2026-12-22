@@ -5,6 +5,27 @@ const path = require("node:path");
 // Private inherited pipes. Keys and provider settings stay in Opensky.
 const { createInterface } = require("node:readline");
 const { safe, generate, supported } = require("./ghost-model");
+// Distill one explicit goal within Opensky. Neither the question nor
+// arbitrary model fields cross the pipe as metadata.
+function intentHint(question) {
+  if (typeof question !== "string" || question.length > 4000) return;
+  const matches = [
+    ["Slides", /\b(?:präsentation|folien?|slides?|powerpoint|presentation)\b/i],
+    [
+      "Reply",
+      /\b(?:antwortentwurf|antworten|antworte|e-?mail|reply|outlook)\b/i,
+    ],
+    [
+      "Tasks",
+      /\b(?:aufgaben(?:liste)?|checklist[e]?|to-?dos?|action items?)\b/i,
+    ],
+    ["Brief", /\b(?:kurzfassung|zusammenfass\w*|summary|summari[sz]e)\b/i],
+    ["Fix", /\b(?:debug\w*|fehlermeldung|fehleranalyse|traceback)\b/i],
+    ["Calendar", /\b(?:termin|kalender|calendar|appointment)\b/i],
+  ].filter(([, pattern]) => pattern.test(question));
+  if (matches.length === 1) return matches[0][0];
+}
+
 function ghostHost(
   root,
   refresh,
@@ -113,8 +134,14 @@ function ghostHost(
   }
   return {
     settings,
-    answer(text) {
-      if (analysis && safe(text)) publish({ kind: "answer", version, text });
+    answer(text, question) {
+      if (analysis && safe(text))
+        publish({
+          kind: "answer",
+          version,
+          text,
+          intent: intentHint(question),
+        });
     },
     status: () => (child ? "open" : exists(exe) ? "ready" : null),
     pause: () => {

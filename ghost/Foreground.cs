@@ -9,7 +9,7 @@ internal static class Foreground
   [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out int pid);
   [DllImport("user32.dll")] private static extern nint GetAncestor(nint window, uint flags);
 
-  internal static Surface? Inspect(nint handle, OfficeWindow? office, int host)
+  internal static Surface? Inspect(nint handle, OfficeWindow? office, int host, bool extended = false)
   {
     if (handle == 0) return null;
     GetWindowThreadProcessId(handle, out int pid);
@@ -27,10 +27,17 @@ internal static class Foreground
       "CODE" or "CODE - INSIDERS" or "VSCODIUM" => Tool.Code,
       "BLENDER" => Tool.Blender,
       "PHOTOSHOP" => Tool.Photoshop,
+      "WINWORD" or "POWERPNT" or "EXCEL" or "EXPLORER" => null,
+      _ when extended && pid != Environment.ProcessId && Additional(p.ProcessName) => Tool.Other,
       _ => null
     };
     return kind.HasValue ? new(handle, pid, p.StartTime.Ticks, kind.Value) : null;
   }
+
+  internal static bool Additional(string name) =>
+    !System.Text.RegularExpressions.Regex.IsMatch(name,
+      @"password|vault|bitwarden|keepass|lastpass|dashlane|authenticat|credential|logon|consent|terminal|powershell|pwsh|conhost|^cmd$|^wsl|^ssh|putty|mstsc|remotedesktop|^lockapp|ghostcursor",
+      System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
   internal static Sample? Capture(Surface active, OfficeWindow? office, bool mail)
   {
@@ -40,7 +47,7 @@ internal static class Foreground
     {
       Tool.Word => SelectedWord(office!),
       Tool.Mail when mail => Outlook.ReadMail(active) ?? SelectedText(active),
-      Tool.Mail or Tool.Notes or Tool.Code or Tool.Browser => SelectedText(active),
+      Tool.Mail or Tool.Notes or Tool.Code or Tool.Browser or Tool.Other => SelectedText(active),
       _ => null
     };
     if (string.IsNullOrWhiteSpace(text)) return null;
@@ -75,6 +82,8 @@ internal static class Foreground
     for (int i = 0; i < 64 && element != null; i++)
     {
       var info = element.Current;
+      if (active.Tool == Tool.Other && (info.ControlType == ControlType.ToolBar || info.ControlType == ControlType.ComboBox))
+        return null;
       if (info.IsPassword) throw new InvalidOperationException();
       if (info.NativeWindowHandle != 0)
       {
@@ -119,6 +128,7 @@ internal static class Foreground
         if (!(bool)item.IsFileSystem || (bool)item.IsFolder) return null;
         paths[i] = item.Path;
       }
+      if (OfficeWindow.GetForegroundWindow() != active.Handle) return null;
       return new(active, "", paths);
     }
     finally { Marshal.ReleaseComObject(shell); }

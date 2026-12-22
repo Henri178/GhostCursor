@@ -1548,7 +1548,7 @@ function finish(message, kind = "done", fromModel = false) {
   busy = false;
   if (holding === "interrupted") holding = "clicked";
   if (fromModel && kind === "reply" && !lesson && !windowOnly.active && !acted)
-    ghost?.answer(message);
+    ghost?.answer(message, request?.text);
   end(kind, message);
   ui("busy", false);
   if (!voice) {

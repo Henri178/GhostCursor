@@ -45,7 +45,7 @@ const safe = (s) =>
   typeof s === "string" &&
   s.trim().length >= 8 &&
   s.length <= 4000 &&
-  !/password|passwort|api[ _-]?key|access[ _-]?token|bearer\s|private key|sk-[a-zA-Z0-9_-]{14,}|\b(?:\d[ -]?){15,19}\b|[\u202a-\u202e\u2066-\u2069]/i.test(
+  !/password|passwort|api[ _-]?key|access[ _-]?token|bearer\s|private key|github_pat_[a-z0-9_]{20,}|gh[pousr]_[a-z0-9]{20,}|AIza[a-zA-Z0-9_-]{30,}|(?:refresh[ _-]?token|client[ _-]?secret|auth[ _-]?token|session[ _-]?token)\b|sk-[a-zA-Z0-9_-]{14,}|\b(?:\d[ -]?){15,19}\b|[\u202a-\u202e\u2066-\u2069]/i.test(
     s,
   );
 

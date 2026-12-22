@@ -4,6 +4,8 @@ GhostCursor bereitet Entwürfe aus Markierungen und den Antworten von Opensky vo
 
 **[GhostCursor 0.2.1 mit Opensky herunterladen](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.2.1/GhostCursor-Opensky-x64.exe)** · Portable, unsignierte Windows-x64-Testversion mit .NET 10 Desktop Runtime als Voraussetzung. Die Office-Funktionen benötigen die jeweiligen Desktop-Programme.
 
+**Im Quellcode von 0.3.0** kannst du zwei verwandte Markierungen zusammenführen, drei Lernprofile verwenden und Entwürfe nach Bestätigung in leere Textfelder oder ins klassische Outlook übernehmen. Die neuen Quellen und die Feldübergabe aktivierst du einzeln. Für die integrierte Version führe nach der Einrichtung zuerst `npm run ghost:build` und dann `npm run ghost:start` aus.
+
 [Anleitung, Datenverarbeitung und Tests](ghost/README.md) · [Quellcode](ghost/)
 
 <img src="ghost/Entwurf.png" width="388" alt="Kurzfassung für Word mit optionaler ChatGPT-Überarbeitung">

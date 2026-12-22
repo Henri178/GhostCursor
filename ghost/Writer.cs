@@ -90,7 +90,7 @@ internal static class Writer
       finally { Marshal.ReleaseComObject(view); }
       return;
     }
-    if (draft.Kind != TaskKind.Slides) throw new InvalidOperationException();
+    if (draft.Kind is not (TaskKind.Slides or TaskKind.Combine)) throw new InvalidOperationException();
     var points = text.Split('\n', StringSplitOptions.RemoveEmptyEntries)
       .Select(s => s.Trim().TrimStart('•', '-', '*', ' ')).Where(s => s.Length > 0).ToArray();
     if (points.Length is < 1 or > 8 || points.Sum(p => p.Length) > 950) throw new InvalidOperationException();

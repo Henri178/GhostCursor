@@ -1,0 +1,103 @@
+using GhostCursor;
+using System.IO;
+
+internal static class JourneyChecks
+{
+  internal static void Run(Action<bool,string> check)
+  {
+    long time = 0;
+    var web = new Surface(1,1,1,Tool.Browser);
+    var editor = new Surface(2,2,2,Tool.Notes);
+    var word = new Surface(3,3,3,Tool.Word);
+    var slides = new Surface(4,4,4,Tool.Slides);
+    var other = new Surface(5,5,5,Tool.Other);
+    var host = new Surface(6,6,6,Tool.Opensky);
+    var read = new Sample(web, "Nordlicht Projektbericht. Der Umsatz stieg um 15 Prozent.");
+    var notes = new Sample(editor, "Nordlicht Projektbericht. Bitte Kosten bis Freitag prüfen.");
+    var unrelated = new Sample(word, "Ein Ausflug in die Berge ist geplant.");
+    Flow Make(bool join = true) => new(new(), clock: () => time, join: join);
+    void Hold(Flow flow, Sample s)
+    {
+      flow.Observe(s.Source,s);
+      time += 980;
+      flow.Observe(s.Source,s);
+    }
+    var sequence = Make();
+    Hold(sequence,read);
+    Hold(sequence,notes);
+    sequence.Observe(slides,null);
+    var proposal = sequence.Current!;
+    var both = proposal.Options.Single(d=>d.Kind==TaskKind.Combine);
+    check(both.Body.Contains("15 Prozent") && both.Body.Contains("Freitag") && !Panel.Assisted(proposal,both),
+      "Zwei verwandte Quellen als lokale Alternative auf einer Folie");
+    check(!proposal.Input.Text.Contains("15 Prozent"),"Vorheriger Kontext bleibt aus Modellanfragen heraus");
+    sequence.Finish(proposal,both,true);
+    sequence.Finish(proposal,both,true);
+    check(sequence.Decisions.Changed==1 && sequence.Decisions.Total==1,"Alternative genau einmal gezählt");
+    Hold(sequence,unrelated);
+    sequence.Observe(slides,null);
+    check(sequence.Current!.Options.All(d=>d.Kind!=TaskKind.Combine),"Themenwechsel trennt Quellen");
+    var plain=Make(false);
+    Hold(plain,read); Hold(plain,notes);
+    check(plain.Current!.Options.All(d=>d.Kind!=TaskKind.Combine),"Verknüpfung nur bei Freigabe");
+    var expiry=Make();
+    Hold(expiry,read); time+=45001; Hold(expiry,notes);
+    check(expiry.Current!.Options.All(d=>d.Kind!=TaskKind.Combine),"Abgelaufene Quelle bleibt getrennt");
+    check(Context.Combine(read,new Sample(new(7,7,7,Tool.Mail),notes.Text),DateTime.Now)==null,
+      "Keine automatischen Verknüpfungen mit Postfachinhalten");
+    var routed = Make();
+    routed.Answer(read.Text,TaskKind.Slides);
+    routed.Observe(host,null);
+    check(routed.Current!.Options[0].Kind==TaskKind.Slides,"Opensky-Zielhinweis priorisiert vorhandene Folienvariante");
+    routed.Observe(slides,null);
+    var chosen=routed.Current!;
+    routed.Finish(chosen,chosen.Options[0],true);
+    check(routed.Decisions.First==1 && !routed.HasInput,"Übernommene erste Wahl und leere Sitzung");
+    Hold(routed,new(other,notes.Text));
+    var local = routed.Current!;
+    check(local.Options.All(d=>!Panel.Assisted(local,d)) && local.Options[0].Kind==TaskKind.Tasks,
+      "Weitere Apps liefern nur lokale Entwürfe");
+    routed.Finish(local,local.Options[0],false);
+    check(routed.Decisions.Skipped==1,"Ablehnung separat erfasst");
+    check(!Foreground.Additional("Bitwarden") && !Foreground.Additional("WindowsTerminal") &&
+      !Foreground.Additional("KeePassXC") && Foreground.Additional("MyEditor"),"Sensible Anwendungsgruppen ausgeschlossen");
+    Hold(routed,read);
+    var target = new FieldTarget(other,"A");
+    routed.Observe(other,null,null,target);
+    var old=routed.Current!;
+    check(old.CanFill(old.Options[0]),"Leeres Textfeld als Ziel");
+    routed.Observe(other,null,null,target with { Identity="B" });
+    check(!routed.Valid(old,old.Options[0]),"Feldwechsel sperrt vorherigen Entwurf");
+    routed.Observe(word,null,null,target);
+    check(!routed.HasInput,"Fremdes Fenster abgewiesen");
+    var path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
+    try
+    {
+      var pref=new Preferences(path);
+      for(int i=0;i<5;i++) pref.Learn([Tool.Browser,Tool.Word],TaskKind.Notes,true,Topic.Research);
+      for(int i=0;i<3;i++) pref.Learn([Tool.Browser,Tool.Code],TaskKind.Notes,true,Topic.Error);
+      var reopened=new Preferences(path);
+      Draft[] available=[new(TaskKind.Notes,"Probe",read.Text)];
+      check(reopened.Next(Tool.Browser,available,Topic.Research)==Tool.Word &&
+        reopened.Next(Tool.Browser,available,Topic.Error)==Tool.Code,"Gleiche Ausgangs-App, verschiedene erlernte Ziele");
+      check(!File.ReadAllText(path).Contains("Nordlicht") && Preferences.Project(1)!=Preferences.Project(2) &&
+        Preferences.Project(0)==Preferences.Location,"Getrennte Projektprofile ohne Text");
+    }
+    finally { File.Delete(path); }
+    dynamic app = new System.Dynamic.ExpandoObject();
+    dynamic item = new System.Dynamic.ExpandoObject();
+    int displayed=0;
+    app.CreateItem = (Func<int,object>)(kind => item);
+    item.Recipients = new List<string>();
+    item.Display = (Action<bool>)(_ => displayed++);
+    Outlook.PreviewItem((object)app, new Draft(TaskKind.Reply,"Antwort",read.Text),()=>true);
+    check(displayed==1 && item.Body==read.Text,"Outlook-Vorschau ohne Versand");
+    var slot = new Slot(DateTime.Today.AddDays(1).AddHours(12),45);
+    Outlook.PreviewItem((object)app,new Draft(TaskKind.Calendar,"Termin",slot.Description,slot),()=>true);
+    check(displayed==2 && item.Duration==45 && item.Start==slot.Start,"Termin zur Prüfung ohne Speichern");
+    item.Recipients.Add("fixture");
+    try { Outlook.PreviewItem((object)app,new Draft(TaskKind.Reply,"Antwort",read.Text),()=>true); }
+    catch (InvalidOperationException) { }
+    check(displayed==2,"Vorausgefüllte Empfänger blockiert");
+  }
+}

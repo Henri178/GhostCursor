@@ -472,11 +472,16 @@ test("the private model only starts when all of it is here", async (t) => {
   assert.equal(device.state().state, "idle");
   assert.equal(device.state().memory, 8);
   await assert.rejects(device.start(), /isn’t here yet/);
-  // Sparse files stand in for 1.9 GB of weights.
+  // Windows may allocate the full 1.9 GB when extending regular files.
+  // Simulate only the weights, leaving other filesystem checks intact.
+  const sizes = new Map();
+  const actualSize = device.size.bind(device);
+  t.mock.method(device, "size", (name) => sizes.get(name) ?? actualSize(name));
   for (const { name, size } of model.files) {
-    const file = fs.openSync(path.join(dir, name), "w");
-    fs.ftruncateSync(file, size);
-    fs.closeSync(file);
+    sizes.set(name, size - 1);
+    await assert.rejects(device.start(), /isn’t here yet/);
+    assert.equal(started, 0);
+    sizes.set(name, size);
   }
   assert.equal(device.state().state, "ready");
   assert.equal(device.state().done, total);

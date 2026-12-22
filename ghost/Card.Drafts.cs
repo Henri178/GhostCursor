@@ -12,6 +12,11 @@ internal sealed partial class Card
   internal bool ReadMail { get; set; }
   internal bool Availability { get; set; }
   internal bool Analyses { get; set; } = true;
+  internal bool MoreApps { get; set; }
+  internal bool Fields { get; set; }
+  internal bool Join { get; set; }
+  internal int Project { get; set; }
+  internal string? LastSession { get; set; }
   internal bool Automatic { get; set; }
   internal string Provider { get; set; } = "";
   internal bool Hosted { get; set; }
@@ -28,6 +33,12 @@ internal sealed partial class Card
       : "Markiere Text, Zahlen oder Dateien. Beim App-Wechsel liegt ein Entwurf bereit.", 14, secondary);
     explanation.LineHeight = 20;
     root.Children.Add(explanation);
+    if (paused && LastSession != null)
+    {
+      var summary = Label(LastSession, 12, ice, true);
+      summary.Margin = new(0,6,0,0);
+      root.Children.Add(summary);
+    }
     var box = new StackPanel();
     CheckBox Choice(string text, bool initial, Action<bool> set)
     {
@@ -40,11 +51,19 @@ internal sealed partial class Card
     }
     if (Hosted) Choice("Fertige Opensky-Antworten verwenden", Analyses, v => Analyses = v);
     Choice("Markierungen in Browser, Editor, VS Code, Outlook, Word und Explorer lesen", Extended, v => Extended = v);
+    Choice("Verwandte Markierungen aus Browser, Word und Editor lokal verbinden", Join, v => Join = v);
+    Choice("Markierungen aus weiteren Apps lokal lesen · auch private Texte möglich", MoreApps, v => MoreApps = v);
+    Choice("Leere Textfelder nach Klick ausfüllen · Inhalte werden für die Ziel-App sichtbar", Fields, v => Fields = v);
     Choice("Ausgewählte Mails in Outlook Classic lesen", ReadMail, v => ReadMail = v);
     Choice("Freie Zeiten in Outlook Classic prüfen", Availability, v => Availability = v);
     Choice("Angenommene und verworfene Abläufe lokal merken · ohne Inhalte", SaveChoices, v => SaveChoices = v);
+    var profiles = new ComboBox { ItemsSource = new[] { "Standardprofil", "Projekt 1", "Projekt 2" },
+      SelectedIndex = Project, Margin = new(0,3,4,8), Padding = new(6,4,6,4) };
+    System.Windows.Automation.AutomationProperties.SetName(profiles, "Lernprofil");
+    box.Children.Add(profiles);
     var reset = Btn("Lernprofil löschen", () => { });
-    reset.Click += (_, _) => reset.Content = Preferences.Reset() ? "Profil gelöscht" : "Löschen fehlgeschlagen";
+    profiles.SelectionChanged += (_,_) => { Project = profiles.SelectedIndex; reset.Content = "Lernprofil löschen"; };
+    reset.Click += (_, _) => reset.Content = Preferences.Reset(Project) ? "Profil gelöscht" : "Löschen fehlgeschlagen";
     box.Children.Add(reset);
     if (Provider.Length > 0)
     {
@@ -109,12 +128,14 @@ internal sealed partial class Card
     }
     if (improved) Add(row, "Original", "original");
     else if (!pending && Provider.Length > 0 && Panel.Assisted(proposal,choice)) Add(row, "Mit " + Provider.Split(' ')[0], "model");
+    if (proposal.CanPreview(choice)) Add(row, "In Outlook öffnen", "outlook");
     row.Children.Add(Label(status, 12, secondary)); root.Children.Add(row);
     var actions = new DockPanel();
     var discard = Btn("Verwerfen", skip); DockPanel.SetDock(discard, Dock.Left); actions.Children.Add(discard);
-    if (proposal.CanInsert(choice) || choice.Meeting != null || choice.Manifest != null) Add(actions, "Kopieren", "copy");
+    if (proposal.CanInsert(choice) || proposal.CanFill(choice) || choice.Meeting != null || choice.Manifest != null) Add(actions, "Kopieren", "copy");
     if (choice.Meeting != null) Add(actions, "ICS speichern", "ics", true);
     else if (choice.Manifest != null) Add(actions, "Liste speichern", "manifest", true);
+    else if (proposal.CanFill(choice)) Add(actions, "Feld ausfüllen", "fill", true);
     else if (proposal.CanInsert(choice)) Add(actions, "Einfügen →", "insert", true);
     else Add(actions, "Text kopieren", "copy", true);
     root.Children.Add(actions);
@@ -122,7 +143,7 @@ internal sealed partial class Card
 
   private static string ShortName(TaskKind kind) => kind switch
   {
-    TaskKind.Brief => "Kurzfassung", TaskKind.Reply => "Mail", TaskKind.Tasks => "Aufgaben",
+    TaskKind.Combine => "Beide Quellen", TaskKind.Brief => "Kurzfassung", TaskKind.Reply => "Mail", TaskKind.Tasks => "Aufgaben",
     TaskKind.Polish => "Korrektur", TaskKind.Fix => "Diagnose", TaskKind.Calendar => "Termin",
     TaskKind.Organize => "Ordner", TaskKind.Layers => "Ebenen", TaskKind.Render => "Bilder",
     TaskKind.Slides => "Folie", _=>"Notiz"

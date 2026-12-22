@@ -52,6 +52,23 @@ test("Opensky answers require opt-in and stop at pause or settings changes", () 
   assert.equal(events.at(-1), "pause\n");
 });
 
+test("Only a bounded intent hint accompanies the reply, never the prompt", () => {
+  const { host, events, send } = hostFixture();
+  send({ kind: "state", enabled: true, analysis: true });
+  host.answer(material, "Erstelle eine Präsentation für Musterkunde");
+  assert.deepEqual(JSON.parse(events.at(-1)), {
+    kind: "answer",
+    text: material,
+    version: 1,
+    intent: "Slides",
+  });
+  host.answer(material, "Bitte Text zusammenfassen und als E-Mail formulieren");
+  assert.equal(JSON.parse(events.at(-1)).intent, undefined);
+  host.answer(material, { intent: "Slides", key: "secret" });
+  assert.equal(JSON.parse(events.at(-1)).intent, undefined);
+  assert(!events.join("").includes("Musterkunde"));
+});
+
 test("cancelled responses never appear in a later selection", async () => {
   let finish,
     started = 0;
