@@ -103,6 +103,34 @@ test("only enabled personal skill hints can suggest a design", async (t) => {
   assert.equal(queries, 1);
 });
 
+test("the optional profile helper never sets a personal preference by itself", () => {
+  const file = path.join(
+    __dirname,
+    "../ghost/skills/ghostcursor-profile/SKILL.md",
+  );
+  const header = fs.readFileSync(file, "utf8").split(/^---\s*$/m)[1];
+  const field = (name) => {
+    const value = header.match(new RegExp("^" + name + ": (.+)$", "m"))?.[1];
+    assert.ok(value);
+    return value;
+  };
+  const helper = {
+    name: field("name"),
+    description: field("description"),
+    scope: "user",
+    enabled: true,
+  };
+  const scan = (...skills) => designHints([{ skills: [helper, ...skills] }]);
+  const { look, points, formal } = scan();
+  assert.deepEqual([look, points, formal], [undefined, undefined, undefined]);
+  const own = scan({
+    ...helper,
+    name: "presentation-design",
+    description: "Stil = Studio, maximal 4 Punkte",
+  });
+  assert.deepEqual([own.look, own.points, own.formal], [2, 4, undefined]);
+});
+
 test("an account switch blocks the old account's material before any model request", async () => {
   let closed = false;
   class Fake {

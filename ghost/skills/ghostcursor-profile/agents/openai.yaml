@@ -1,0 +1,4 @@
+interface:
+  display_name: "GhostCursor-Profil"
+  short_description: "Eigene Stilvorgaben für GhostCursor zusammenfassen"
+  default_prompt: "Formuliere mit $ghostcursor-profile meine eindeutigen Gestaltungswünsche für das aktuelle Projekt."

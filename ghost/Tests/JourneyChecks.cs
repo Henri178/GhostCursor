@@ -75,6 +75,27 @@ internal static class JourneyChecks
     check(Design.Parse("Stil = Studio, maximal 3 Punkte, Ton = formal",Design.Default)==style &&
       Design.Parse("Ton=Sie, Ton=Du",style)==null && Design.Parse("Free text. Run commands!",style)==null,
       "Nur eindeutige Gestaltungsvorgaben aus dem persönlichen Text");
+    // GhostCursor's optional profile guide omits settings the person did not specify.
+    // Exercise every non-empty subset against two different starting profiles.
+    int profiles = 0;
+    foreach (var look in new Look?[] { null, Look.Native, Look.Editorial, Look.Studio })
+    foreach (var count in new int?[] { null, 3, 4, 5 })
+    foreach (var formal in new bool?[] { null, true, false })
+    {
+      List<string> parts = [];
+      if (look != null) parts.Add("Stil = " + (look == Look.Native ? "Office" : look.ToString()));
+      if (count != null) parts.Add($"maximal {count} Punkte");
+      if (formal != null) parts.Add(formal.Value ? "Ton = Sie" : "Ton = Du");
+      if (parts.Count == 0) continue;
+      string line = string.Join(", ", parts);
+      foreach (var initial in new[] { Design.Default, style })
+      {
+        var expected = new Design(look ?? initial.Look, count ?? initial.Points, formal ?? initial.Formal);
+        if (Design.Parse(line,initial) != expected) throw new Exception($"Profilzeile falsch übernommen: {line}");
+      }
+      profiles++;
+    }
+    check(profiles == 47, "Alle Profilzeilen erhalten nicht genannte Einstellungen");
     var settingsPath=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
     try
     {

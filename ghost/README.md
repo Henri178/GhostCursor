@@ -4,6 +4,8 @@ Starte **GhostCursor-Opensky-x64.exe** unter Windows x64 mit der .NET 10 Desktop
 
 ## Gestaltung und Kontext in 0.4.0
 
+[Persönliche Vorlieben aus ChatGPT übernehmen](Profil.md) · Kopierbare Anfrage und optionaler Codex-Skill
+
 Öffne in der pausierten Leiste **Quellen und Gedächtnis** und wähle ein Projekt. Unter **Gestaltung und Ton** kannst du die Vorgaben vor dem Start prüfen. Die Gestaltung wird lokal je Konto und Projekt gespeichert, unabhängig vom optionalen Lernen. **Gestaltung zurücksetzen** löscht die Stilwahl separat.
 
 - **Office** behält die bisherige Darstellung bei. **Editorial** verwendet Petrol und Georgia für Akzente. **Studio** verwendet Violett und Aptos. Die beiden neuen Stile betonen bei mehrzeiligen PowerPoint-Textfolien die erste kurze Aussage, färben Diagrammreihen und gestalten Tabellen in PowerPoint und Word mit kontrastierendem Kopf, leicht wechselnder Zeilenfarbe und rechtsbündigen Zahlen. Die Miniatur bleibt eine schematische Vorschau. Die Excel-Quelle bleibt unverändert.
@@ -17,12 +19,12 @@ Starte **GhostCursor-Opensky-x64.exe** unter Windows x64 mit der .NET 10 Desktop
 
 ## Geeignete Abläufe
 
-| Ausgangspunkt | Vorbereitung | Prüfung vor der Übernahme |
-|---|---|---|
-| Recherche im Browser, Opensky-Auswertung und eigene Notiz zum selben Projekt | Eine Aussage pro Quelle für Folie, Mail oder Dokument | Stimmen Zahlen, Quellen und Einschränkungen? |
-| Quartalswerte in Excel, danach PowerPoint oder Word | Bearbeitbares Diagramm oder Tabelle mit der gewählten Gestaltung | Einheit, Achse, Folie und Platzbedarf |
-| Besprechungsnotizen und Wechsel zu Outlook | Mail, Aufgaben oder Terminvorschlag | Termin, Zusagen und Empfänger selbst ergänzen |
-| Kreativbriefing mit mehreren Varianten | Gleiche Gestaltungsregeln für zusammengehörige Entwürfe | Bilder, komplexe Folienlayouts und Markenrichtlinien gesondert beurteilen |
+| Ausgangspunkt                                                                | Vorbereitung                                                     | Prüfung vor der Übernahme                                                 |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Recherche im Browser, Opensky-Auswertung und eigene Notiz zum selben Projekt | Eine Aussage pro Quelle für Folie, Mail oder Dokument            | Stimmen Zahlen, Quellen und Einschränkungen?                              |
+| Quartalswerte in Excel, danach PowerPoint oder Word                          | Bearbeitbares Diagramm oder Tabelle mit der gewählten Gestaltung | Einheit, Achse, Folie und Platzbedarf                                     |
+| Besprechungsnotizen und Wechsel zu Outlook                                   | Mail, Aufgaben oder Terminvorschlag                              | Termin, Zusagen und Empfänger selbst ergänzen                             |
+| Kreativbriefing mit mehreren Varianten                                       | Gleiche Gestaltungsregeln für zusammengehörige Entwürfe          | Bilder, komplexe Folienlayouts und Markenrichtlinien gesondert beurteilen |
 
 ## Weitere Funktionen
 
@@ -39,7 +41,6 @@ Alle neuen Freigaben sind anfangs ausgeschaltet. Die allgemeine Erkennung kann a
 
 Beim Start mit ChatGPT wird die Codex-Anmeldung geprüft. Opensky erzeugt eine installationsspezifische pseudonyme Kennung aus der Nutzer-ID oder der Anmeldeadresse, den verfügbaren Konto- und Arbeitsbereichskennungen und einer lokalen Zufallsdatei. Die Leiste erhält nur die Kennung. Lernwerte und Gestaltung verwenden getrennte Dateien pro Konto und Projekt unter %LOCALAPPDATA%/GhostCursor. Ohne bestätigte ChatGPT-Identität verarbeitet die Leiste nur lokale Eingaben und speichert keine Profildaten. Sobald du angemeldet bist, starte die Leiste neu. Andere Anbieter und der lokale Modus verwenden das Windows-Profil. Nach einem externen Kontowechsel die Leiste neu starten. Die Leiste prüft den verbundenen ChatGPT-Nutzer vor der KI-Anfrage und beim Übernehmen einer fertigen Antwort. Ein erkannter Wechsel stoppt die Übergabe und erfordert eine neue Aktivierung. Die Trennung ersetzt keine separaten Windows-Benutzerkonten.
 
-
 - **Quellen und Gedächtnis** legt fest, was verarbeitet wird. Die Erkennung beginnt erst mit „Vorschläge aktivieren“. Zusätzliche Mail-, Kalender- und Speicheroptionen sind anfangs aus.
 - **Aus Opensky** verwendet eine fertige Modellantwort direkt. Stelle Opensky eine Frage oder nutze eine vorhandene Analyse während der aktiven Sitzung. Wechsle anschließend zu Word oder PowerPoint. GhostCursor erhält den Antworttext und erstellt daraus sofort Varianten. Es übernimmt keine alten Chats, Rohbilder, Audioaufnahmen, Aktionsprotokolle oder Fenster aus dem eingeschränkten Einzelfenstermodus.
 - **Mit ChatGPT** oder die entsprechende Anbieterschaltfläche überarbeitet einen Entwurf. Die Anfrage enthält den zugrunde liegenden Text bis 4.000 Zeichen und die gewünschte Aufgabe. Das Original bleibt wählbar. Ein Fehler lässt den lokalen Entwurf stehen. Das angezeigte Modell stammt aus der verwendeten Verbindung.
@@ -50,15 +51,15 @@ Beim Start mit ChatGPT wird die Codex-Anmeldung geprüft. Opensky erzeugt eine i
 
 ## Was automatisch vorbereitet wird
 
-| Kontext | Vorschlag |
-|---|---|
-| Webtext → Word oder Editor | Kurzfassung, Aufgaben, Notiz, ggf. Textkorrektur |
-| Webtext → Word → PowerPoint | Stichpunkte als bearbeitbares Textfeld |
-| Outlook → Kalender | Termin aus eindeutiger Tages- und Uhrzeitangabe, optionaler Abgleich mit dem Outlook-Standardkalender und ICS-Datei |
-| Outlook oder Wechsel zu Outlook | Antwort auf die ausgewählte Nachricht oder Mailentwurf aus den vorher markierten Informationen |
-| Fehlermeldung → VS Code | Lokale Diagnose bei erkannten Fehlermustern, optional Modellvorschlag |
-| Explorer | Ordnerplan nach Dateityp, keine Verschiebung |
-| Explorer → Blender oder Photoshop | Importliste mit vollständigen lokalen Bildpfaden für die unten verlinkten Skripte |
+| Kontext                           | Vorschlag                                                                                                           |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Webtext → Word oder Editor        | Kurzfassung, Aufgaben, Notiz, ggf. Textkorrektur                                                                    |
+| Webtext → Word → PowerPoint       | Stichpunkte als bearbeitbares Textfeld                                                                              |
+| Outlook → Kalender                | Termin aus eindeutiger Tages- und Uhrzeitangabe, optionaler Abgleich mit dem Outlook-Standardkalender und ICS-Datei |
+| Outlook oder Wechsel zu Outlook   | Antwort auf die ausgewählte Nachricht oder Mailentwurf aus den vorher markierten Informationen                      |
+| Fehlermeldung → VS Code           | Lokale Diagnose bei erkannten Fehlermustern, optional Modellvorschlag                                               |
+| Explorer                          | Ordnerplan nach Dateityp, keine Verschiebung                                                                        |
+| Explorer → Blender oder Photoshop | Importliste mit vollständigen lokalen Bildpfaden für die unten verlinkten Skripte                                   |
 
 Markiere Text in Chrome, Edge, Firefox, Brave, Vivaldi, VS Code, Word, Outlook oder Editor. Die Auswahl muss für Windows UI Automation im Vordergrund verfügbar sein. Insbesondere Browser und Editoren stellen sie je nach Version und Bedienungshilfen nicht immer bereit. Bei der Prüfung in VS Code war die Einstellung `editor.accessibilitySupport` auf `on` gesetzt. Seit 0.2.1 erkennt GhostCursor auch tiefer verschachtelte Editorfelder und prüft das zugehörige Fenster vor dem Lesen. Für Explorer wähle bis zu 40 Dateien in einem eindeutigen Fenster. Die Vorschau zeigt eine Momentaufnahme. „Text kopieren“ ersetzt den Inhalt der Zwischenablage. Für direktes Einfügen in Word steht die Einfügemarke am Dokumentende. Für PowerPoint nutze die normale Folienansicht. Einige Entwürfe bieten ausschließlich Kopieren oder Speichern. Es gibt keinen automatischen Versand, Datei-Umzug, Code-Aufruf oder Kalendereintrag.
 
@@ -79,22 +80,22 @@ Wähle lokale PNG-, JPEG- oder TIFF-Dateien im Explorer und wechsle zur Zielanwe
 4. Überprüfe den Zielhinweis, wähle bei Bedarf eine andere Darstellung und klicke auf **Übernehmen** oder **Verwerfen**. Belegte Folien behalten ihren Inhalt. In diesem Fall fügt GhostCursor eine Folie danach ein. Du speicherst die Präsentation selbst.
 
 | Quartal | Umsatz |
-|---|---:|
-| Q1 | 13 |
-| Q2 | 27 |
-| Q3 | 21 |
-| Q4 | 33 |
+| ------- | -----: |
+| Q1      |     13 |
+| Q2      |     27 |
+| Q3      |     21 |
+| Q4      |     33 |
 
 ![Vorschlag für eine Zeitreihe](Vorschlag.png)
 
 ## Was die Vorschläge auslöst
 
-| Auswahl und Ziel | Entwurf |
-|---|---|
-| Excel → PowerPoint | Bearbeitbare Linie, Säulen, Balken oder Tabelle |
-| Excel → Word mit Einfügemarke am Dokumentende | Bearbeitbare Tabelle |
-| Mehrere Absätze im Haupttext von Word → PowerPoint | Folie mit den markierten Stichpunkten |
-| Eine Excel-Spalte mit Texten → PowerPoint | Liste mit den ausgewählten Texten |
+| Auswahl und Ziel                                   | Entwurf                                         |
+| -------------------------------------------------- | ----------------------------------------------- |
+| Excel → PowerPoint                                 | Bearbeitbare Linie, Säulen, Balken oder Tabelle |
+| Excel → Word mit Einfügemarke am Dokumentende      | Bearbeitbare Tabelle                            |
+| Mehrere Absätze im Haupttext von Word → PowerPoint | Folie mit den markierten Stichpunkten           |
+| Eine Excel-Spalte mit Texten → PowerPoint          | Liste mit den ausgewählten Texten               |
 
 Für Diagramme eignen sich zwei bis 40 Zeilen mit bis zu fünf Zahlenreihen. Eine zusätzliche erste Spalte kann Kategorien oder Jahre enthalten. Fehlende Zahlen, ausgeblendete Bereiche und verbundene Zellen können einen Vorschlag verhindern. Bei mehr als elf Datenzeilen entfällt die Tabellenoption auf Folien. Listen umfassen zwei bis acht kurze Einträge. Sehr lange Beschriftungen können in der Vorschau gekürzt sein.
 
@@ -110,20 +111,20 @@ Der Kontext umfasst maximal fünf aufeinanderfolgende Programmgruppen. Er läuft
 
 Für die eigenständige App benötigst du das .NET 10 SDK und Windows. Die gebaute Ausgabe setzt die .NET 10 Desktop Runtime voraus.
 
-~~~powershell
+```powershell
 dotnet publish ghost/GhostCursor.csproj -c Release --no-self-contained
 dotnet run --project ghost/Tests/GhostChecks.csproj -c Release
-~~~
+```
 
 Der Testlauf simuliert unter anderem den Wechsel über die Taskleiste, veränderte Zielpositionen und den Ablauf eines Vorschlags ohne Zugriff auf Office. So erzeugst du separat die einzelne EXE für Windows x64.
 
-~~~powershell
+```powershell
 dotnet publish ghost/GhostCursor.csproj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -p:DebugType=None -o ghost/bin/standalone
-~~~
+```
 
 Die Ausgabe für das Opensky-Menü liegt unter ghost/bin/Release/net10.0-windows/publish. Für den integrierten Start zusätzlich Node 24 verwenden.
 
-~~~powershell
+```powershell
 node scripts/check-lockfile.js
 npm ci --ignore-scripts
 npm run ghost:build
@@ -131,15 +132,15 @@ npm run check
 node scripts/ghost-smoke.js
 node scripts/start.js scripts/ghost-window.js --selection
 npm run ghost:start
-~~~
+```
 
 Für den portablen Build zuerst **npm run servers** für die lokalen Laufzeiten und danach **npm run ghost:portable** ausführen. Die Prüfroutine kontrolliert Quellcode, Laufzeitdateien und das Sprachmodell. Der optionale Schalter **--live-chatgpt** für ghost-window.js verwendet einen festen Testtext und verbraucht für diesen Test Modellkontingent.
 
 Für die folgenden Integrationstests Excel, PowerPoint und Word vorher schließen. Die Tests erzeugen temporäre Inhalte in neuen Dokumenten, wechseln den Fensterfokus und schließen ihre eigenen Dokumente ohne Speichern.
 
-~~~powershell
+```powershell
 dotnet run --project ghost/Tests/GhostChecks.csproj -c Release -- --office
 dotnet run --project ghost/Tests/GhostChecks.csproj -c Release -- --office --timer
-~~~
+```
 
 Der zweite Lauf verwendet den echten Timer und die Schaltflächen der Leiste. Die Testdaten sind künstlich. Diese Tests messen die technische Funktion. Sie sagen nichts darüber aus, wie oft eine Person den Vorschlag im Alltag nützlich findet.
