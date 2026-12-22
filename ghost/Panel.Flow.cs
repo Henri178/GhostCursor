@@ -16,7 +16,7 @@ internal sealed partial class Panel
   private StreamWriter? channel;
   private int host, version, job;
   private long due;
-  private bool pending, shared;
+  private bool pending, shared, connecting, useStyle;
   private int frame;
   private long frameSince;
   private Design design = Design.Default;
@@ -34,8 +34,7 @@ internal sealed partial class Panel
     frameSince = Environment.TickCount64;
     var goal = choice.Kind == TaskKind.Combine ? proposal.Target.Tool switch
       { Tool.Slides => TaskKind.Slides, Tool.Mail => TaskKind.Reply, _ => TaskKind.Brief } : choice.Kind;
-    Send(new { kind = "context", version, id = ++frame, goal = goal.ToString(),
-      look = design.Look.ToString(), points = design.Points, formal = design.Formal });
+    Send(new { kind = "context", version, id = ++frame, goal = goal.ToString() });
   }
   private WeakReference<Sample>? requested;
   private volatile bool watchApps, watchMail, useAnswers, moreApps, fields;
@@ -66,8 +65,8 @@ internal sealed partial class Panel
         card.Provider = m.GetProperty("service").GetString() ?? "";
         card.Automatic = false;
         card.SetAccount(card.Provider == "ChatGPT" ? "" : null);
-        if (m.TryGetProperty("resolving",out var pendingProfile) && pendingProfile.GetBoolean())
-          card.Idle("ChatGPT-Profil wird geprüft …");
+        connecting = m.TryGetProperty("resolving",out var pendingProfile) && pendingProfile.GetBoolean();
+        if (connecting) card.Idle("ChatGPT-Profil wird geprüft …",false);
         else card.Welcome();
         return;
       }
@@ -76,6 +75,7 @@ internal sealed partial class Panel
       {
         var key = m.TryGetProperty("key",out var k) ? k.GetString() ?? "" : "";
         if (enabled) Toggle();
+        connecting = false;
         card.SetAccount(key);
         card.Welcome();
         return;
@@ -167,11 +167,11 @@ internal sealed partial class Panel
     if (proposal == null || choice == null) return;
     var status = pending ? card.Provider + " erstellt Entwurf …" : feedback ??
       (proposal.Input.Source.Tool == Tool.Opensky ? "Aus Opensky" : "Lokal vorbereitet");
-    if (proposal.CanInsert(choice)) status += "\n" + proposal.Office!.Label;
-    if (proposal.CanFill(choice)) status += "\nLeeres Feld · " + Flow.Name(proposal.Target.Tool);
     if (choice.Kind == TaskKind.Combine) status = proposal.Sources + " Quellen · nur lokal";
     if (choice.Manifest != null) status = "Importliste mit lokalen Dateipfaden";
     if (choice.Meeting != null) status = "Entwurf · keine Einladung";
+    if (proposal.CanInsert(choice)) status += "\n" + proposal.Office!.Label;
+    if (proposal.CanFill(choice)) status += "\nLeeres Feld · " + Flow.Name(proposal.Target.Tool);
     card.Present(proposal, choice, improved ?? choice.Body, status, pending, improved != null);
   }
 
@@ -190,13 +190,14 @@ internal sealed partial class Panel
   private void Ask()
   {
     if (proposal == null || choice == null || pending || channel == null ||
-        card.Provider.Length == 0 || !Assisted(proposal, choice)) return;
+        !card.CanUseModel || !Assisted(proposal, choice)) return;
     requested = new(proposal.Input);
     pending = true;
     if (frameSince != 0 && Environment.TickCount64 - frameSince >= 40000) Share();
+    var style = useStyle ? new { look = design.Look.ToString(), points = design.Points, formal = design.Formal } : null;
     if (frameSince != 0 && shared)
-      Send(new { kind = "draft", id = ++job, version, frame, task = choice.Kind.ToString(), text = proposal.Input.Text });
-    else Send(new { kind = "draft", id = ++job, version, task = choice.Kind.ToString(), text = proposal.Input.Text });
+      Send(new { kind = "draft", id = ++job, version, frame, task = choice.Kind.ToString(), text = proposal.Input.Text, style });
+    else Send(new { kind = "draft", id = ++job, version, task = choice.Kind.ToString(), text = proposal.Input.Text, style });
     ShowDraft();
   }
 

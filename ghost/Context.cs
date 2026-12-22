@@ -35,8 +35,8 @@ internal static class Context
     static bool Eligible(Sample sample) => sample.Source.Tool is Tool.Browser or Tool.Word or Tool.Notes or Tool.Opensky
       && sample.Paths == null && Drafts.Allowed(sample.Text);
     return Eligible(previous) && Eligible(current) && (followUp || previous.Source.Tool != current.Source.Tool) &&
-      !previous.Text.Contains(current.Text, StringComparison.OrdinalIgnoreCase) &&
-      !current.Text.Contains(previous.Text, StringComparison.OrdinalIgnoreCase) &&
+      (followUp || !previous.Text.Contains(current.Text, StringComparison.OrdinalIgnoreCase) &&
+       !current.Text.Contains(previous.Text, StringComparison.OrdinalIgnoreCase)) &&
       Terms(previous.Text).Intersect(Terms(current.Text),StringComparer.OrdinalIgnoreCase).Take(2).Count() == 2;
   }
 

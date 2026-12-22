@@ -28,7 +28,8 @@ internal sealed partial class Panel
     if (args is ["--opensky"])
     {
       panel.card.SetAccount("");
-      panel.card.Idle("Opensky wird verbunden …");
+      panel.connecting = true;
+      panel.card.Idle("Opensky wird verbunden …",false);
       _ = Task.Run(panel.Host);
     }
     application.Run(panel.card);
@@ -85,7 +86,7 @@ internal sealed partial class Panel
 
   private void Toggle()
   {
-    if (writing) return;
+    if (writing || connecting) return;
     enabled = !enabled; revision++; notice = 0; displayed = null; caption = null;
     DropProposal();
     requested = null;
@@ -93,10 +94,11 @@ internal sealed partial class Panel
     fields = card.Fields;
     watchApps = card.Extended;
     watchMail = card.ReadMail;
-    useAnswers = card.Hosted && card.Analyses;
+    useAnswers = card.Hosted && card.Analyses && card.Account != "";
     shared = enabled && card.Join && useAnswers;
+    useStyle = enabled && card.CanUseModel && card.ShareStyle;
     design = card.StyleChoice;
-    Send(new { kind = "state", version, enabled, analysis = useAnswers, shared });
+    Send(new { kind = "state", version, enabled, analysis = useAnswers, shared, useStyle });
     if (enabled)
     {
       bool save = card.SaveChoices, calendar = card.Availability, join = card.Join;

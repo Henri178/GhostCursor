@@ -115,9 +115,9 @@ internal sealed partial class Card : Window
     Header(false);
     Settings(paused);
   }
-  internal void Idle(string hint)
+  internal void Idle(string hint, bool running = true)
   {
-    Header(true, true);
+    Header(running, true);
     var line = Label(hint, 12, secondary); line.Margin = new(1, 4, 0, 3); root.Children.Add(line);
   }
   internal void Offer(Suggestion proposal, Idea? choice = null)

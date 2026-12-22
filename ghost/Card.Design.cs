@@ -16,7 +16,7 @@ internal sealed partial class Card
   internal void SetAccount(string? key)
   {
     Account = key;
-    Join = false;
+    Join = Automatic = ShareStyle = false;
     MoreApps = Fields = ReadMail = Availability = false;
     Project = 0;
     SaveChoices = false;
@@ -90,6 +90,16 @@ internal sealed partial class Card
     look.SelectionChanged += Update;
     limit.SelectionChanged += Update;
     tone.SelectionChanged += Update;
+    if (CanUseModel)
+    {
+      var text = Label("Stil, Punktzahl und Mailton bei KI-Entwürfen an " + Provider + " senden",13);
+      text.MaxWidth = 294;
+      var send = new CheckBox { Content = text, IsChecked = ShareStyle, Margin = new(0,5,0,9) };
+      System.Windows.Automation.AutomationProperties.SetName(send,"Stil bei KI-Entwürfen verwenden");
+      send.Checked += (_,_) => ShareStyle = true;
+      send.Unchecked += (_,_) => ShareStyle = false;
+      panel.Children.Add(send);
+    }
     if (Hosted && Provider == "ChatGPT")
     {
       var scan = Btn("Meine Codex-Skills prüfen", () =>

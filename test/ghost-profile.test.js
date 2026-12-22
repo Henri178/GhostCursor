@@ -25,6 +25,15 @@ test("isolated profiles are stable per installation, user and workspace", (t) =>
   );
   assert.notEqual(key, namespace(dir, { ...a, workspaceId: "other" }));
   assert.equal(namespace(dir, {}), null);
+  assert.equal(namespace(dir, { accountId: "team" }), null);
+  assert.notEqual(
+    namespace(dir, { ...a, accountId: "team" }),
+    namespace(dir, {
+      ...a,
+      accountId: "team",
+      email: "second@example.invalid",
+    }),
+  );
   assert.equal(fs.readdirSync(dir).length, 1);
 });
 
@@ -41,7 +50,7 @@ test("only enabled personal skill hints can suggest a design", async (t) => {
   };
   class Fake {
     async account(callback) {
-      callback({ accountId: "synthetic-account" });
+      callback({ userId: "synthetic-user", accountId: "synthetic-account" });
       return true;
     }
     async request(method) {

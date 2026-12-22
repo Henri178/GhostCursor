@@ -19,6 +19,8 @@ internal sealed partial class Card
   internal int Project { get; set; }
   internal string? LastSession { get; set; }
   internal bool Automatic { get; set; }
+  internal bool CanUseModel => Provider.Length > 0 && (Provider != "ChatGPT" || Account != "");
+  internal bool ShareStyle { get; set; }
   internal string Provider { get; set; } = "";
   internal bool Hosted { get; set; }
   internal Action<Draft>? Selected;
@@ -46,13 +48,14 @@ internal sealed partial class Card
       var c = new CheckBox { Content = Label(text, 13), IsChecked = initial, Margin = new(0, 6, 0, 5),
         VerticalContentAlignment = VerticalAlignment.Center };
       ((TextBlock)c.Content).MaxWidth = 303;
-      c.Click += (_, _) => set(c.IsChecked == true);
+      c.Checked += (_, _) => set(true);
+      c.Unchecked += (_, _) => set(false);
       box.Children.Add(c);
       return c;
     }
-    if (Hosted) Choice("Fertige Opensky-Antworten verwenden", Analyses, v => Analyses = v);
+    if (Hosted && Account != "") Choice("Fertige Opensky-Antworten verwenden", Analyses, v => Analyses = v);
     Choice("Markierungen in Browser, Editor, VS Code, Outlook, Word und Explorer lesen", Extended, v => Extended = v);
-    Choice("Kontext verbinden · bis zu 3 Quellen für 45 Sekunden. Opensky erhält Ziel und Stil, keine früheren Texte.", Join, v => Join = v);
+    Choice("Kontext verbinden · bis zu 3 Quellen für 45 Sekunden. Opensky erhält das Entwurfsziel, keine früheren Texte.", Join, v => Join = v);
     Choice("Markierungen aus weiteren Apps lokal lesen · auch private Texte möglich", MoreApps, v => MoreApps = v);
     Choice("Leere Textfelder nach Klick ausfüllen · Inhalte werden für die Ziel-App sichtbar", Fields, v => Fields = v);
     Choice("Ausgewählte Mails in Outlook Classic lesen", ReadMail, v => ReadMail = v);
@@ -72,7 +75,7 @@ internal sealed partial class Card
     };
     reset.Click += (_, _) => reset.Content = Preferences.Reset(Project,Account) ? "Profil gelöscht" : "Löschen fehlgeschlagen";
     box.Children.Add(reset);
-    if (Provider.Length > 0)
+    if (CanUseModel)
     {
       var connection = Label("Opensky  ·  " + Provider, 13, ice, true);
       connection.Margin = new(0, 14, 0, 0);
@@ -84,7 +87,7 @@ internal sealed partial class Card
     }
     else
     {
-      var note = Label(Hosted ? "Opensky  ·  Antworten übernehmen" : "Lokal  ·  Für KI über Opensky starten", 12, ice, true);
+      var note = Label(Account == "" ? "ChatGPT-Profil nicht bestätigt · nur lokal" : Hosted ? "Opensky  ·  Antworten übernehmen" : "Lokal  ·  Für KI über Opensky starten", 12, ice, true);
       note.Margin = new(0, 13, 0, 0);
       root.Children.Add(note);
     }
@@ -145,7 +148,7 @@ internal sealed partial class Card
       parent.Children.Add(b);
     }
     if (improved) Add(row, "Original", "original");
-    else if (!pending && Provider.Length > 0 && Panel.Assisted(proposal,choice)) Add(row, "Mit " + Provider.Split(' ')[0], "model");
+    else if (!pending && CanUseModel && Panel.Assisted(proposal,choice)) Add(row, "Mit " + Provider.Split(' ')[0], "model");
     if (proposal.CanPreview(choice)) Add(row, "In Outlook öffnen", "outlook");
     row.Children.Add(Label(status, 12, secondary)); root.Children.Add(row);
     var actions = new DockPanel();

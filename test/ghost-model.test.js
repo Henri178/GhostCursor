@@ -9,7 +9,7 @@ const input = { task: "Slides", text: material };
 const connection = { provider: "chatgpt", model: "gpt-6.1-terra" };
 const { setImmediate: next } = require("node:timers/promises");
 
-function hostFixture(generate) {
+function hostFixture(generate, additional = {}) {
   const events = [];
   const child = Object.assign(new EventEmitter(), {
     stdin: new PassThrough(),
@@ -25,6 +25,7 @@ function hostFixture(generate) {
       describe: () => connection,
       connect: () => ({ ...connection, key: "test-only-credential" }),
       generate,
+      ...additional,
     },
   );
   const send = (m) =>
@@ -269,7 +270,7 @@ test("shared goals expire on pause, unshared state, invalid metadata and provide
   assert.equal(JSON.parse(events.at(-1)).intent, "Reply");
   assert.equal(JSON.parse(events.at(-1)).carry, undefined);
   send(context);
-  send({ ...context, look: "untrusted" });
+  send({ ...context, goal: "untrusted" });
   assert.equal(follow(), undefined);
   send(context);
   host.pause();
@@ -294,20 +295,26 @@ test("only the current approved material and constrained style reach a draft req
     actual = payload;
     return { text: material, model: "fixture" };
   });
-  const style = {
-    id: 3,
-    goal: "Slides",
-    look: "Editorial",
-    points: 3,
-    formal: true,
-  };
-  send({ kind: "state", enabled: true, analysis: true, shared: true });
-  send({ kind: "context", ...style, note: "do not forward" });
+  const style = { look: "Editorial", points: 3, formal: true };
+  send({
+    kind: "state",
+    enabled: true,
+    analysis: true,
+    shared: true,
+    useStyle: true,
+  });
+  send({ kind: "context", id: 3, goal: "Slides", note: "do not forward" });
   send({ kind: "draft", id: 9, ...input, frame: 2 });
   send({ kind: "draft", id: 10, ...input, task: "Reply", frame: 3 });
   assert.equal(actual, undefined);
   assert.equal(JSON.parse(events.at(-1)).kind, "failed");
-  send({ kind: "draft", id: 11, ...input, frame: 3 });
+  send({
+    kind: "draft",
+    id: 11,
+    ...input,
+    frame: 3,
+    style: { ...style, note: "not allowed" },
+  });
   await next();
   assert.deepEqual(actual, { ...input, style });
   assert.equal(JSON.parse(events.at(-1)).kind, "result");
@@ -328,4 +335,62 @@ test("a context frame expires even without another application event", (t) => {
   t.mock.timers.tick(45001);
   host.answer(material, "Kürzer");
   assert.equal(JSON.parse(events.at(-1)).carry, undefined);
+});
+
+test("a style is independent of working memory and requires consent", async () => {
+  let actual;
+  const { events, send } = hostFixture(async (_, payload) => {
+    actual = payload;
+    return { text: material, model: "fixture" };
+  });
+  const style = { look: "Studio", points: 4, formal: true };
+  const draft = { kind: "draft", task: "Reply", id: 2, text: material, style };
+  send({ kind: "state", enabled: true });
+  send(draft);
+  assert.equal(JSON.parse(events.at(-1)).kind, "failed");
+  send({ kind: "state", enabled: true, useStyle: true });
+  send({ ...draft, style: { ...style, look: "untrusted" } });
+  assert.equal(actual, undefined);
+  send(draft);
+  await next();
+  assert.deepEqual(actual, { text: material, task: "Reply", style });
+});
+
+test("a missing profile cannot use a later login without reactivation", async () => {
+  let key = null,
+    calls = 0;
+  const { send, events } = hostFixture(() => calls++, {
+    profile: async () => key && { key },
+    accountKey: () => key,
+  });
+  await next();
+  key = "a".repeat(64);
+  send({ kind: "state", enabled: true });
+  send({ kind: "draft", id: 1, ...input });
+  await next();
+  assert.equal(calls, 0);
+  assert.equal(JSON.parse(events.at(-1)).version, 2);
+  send({ kind: "draft", id: 2, ...input, version: 2 });
+  assert.equal(calls, 0);
+});
+
+test("no answers after a change of identity or pause during profile lookup", async () => {
+  let key = "a".repeat(64);
+  const { host, send, events } = hostFixture(undefined, {
+    profile: async () => ({ key }),
+  });
+  await next();
+  send({ kind: "state", enabled: true, analysis: true });
+  const stopped = host.answer(material);
+  host.pause();
+  await stopped;
+  send({ kind: "state", enabled: true, analysis: true });
+  key = "b".repeat(64);
+  await host.answer(material);
+  await next();
+  assert(!events.join("").includes(material));
+  assert.equal(JSON.parse(events.at(-1)).version, 2);
+  send({ kind: "state", version: 2, enabled: true, analysis: true });
+  await host.answer(material);
+  assert.equal(JSON.parse(events.at(-1)).text, material);
 });

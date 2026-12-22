@@ -92,6 +92,15 @@ internal static class JourneyChecks
     follow.Observe(host,null);
     check(follow.Current!.Input.Hint == TaskKind.Slides && follow.Current.Sources == 1,
       "Kurze Folgefrage übernimmt Ziel ohne doppelte Quelle");
+    var revise = Make();
+    Hold(revise,read);
+    revise.Answer("Projektbericht Nordlicht. Die Eröffnung ist am 8. Mai. Die alte Zahl war 900.",TaskKind.Slides);
+    revise.Observe(host,null);
+    revise.Answer("Projektbericht Nordlicht. Die Eröffnung ist am 8. Mai.",carry:TaskKind.Slides);
+    revise.Observe(slides,null);
+    var revised = revise.Current!.Options.Single(d => d.Kind == TaskKind.Combine);
+    check(revise.Current.Sources == 2 && revised.Body.Contains("15 Prozent") && revised.Body.Contains("8. Mai") &&
+      !revised.Body.Contains("900") && revise.Current.Input.Hint == TaskKind.Slides,"Kürzen ersetzt nur die alte Antwort");
     var fromWord = Make();
     Hold(fromWord,read);
     Hold(fromWord,new Sample(word,notes.Text));

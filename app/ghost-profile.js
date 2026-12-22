@@ -7,7 +7,8 @@ const { join } = require("node:path");
 const { tmpdir } = require("node:os");
 
 function namespace(directory, account) {
-  const identity = account.accountId || account.email;
+  // A workspace account may be shared. Require a person-specific identifier.
+  const identity = account.userId || account.email;
   if (typeof identity !== "string" || !identity.trim()) return null;
   const file = join(directory, "ghost-profile-v1.salt");
   try {
@@ -20,7 +21,8 @@ function namespace(directory, account) {
   return createHmac("sha256", salt)
     .update(
       JSON.stringify([
-        identity.trim().toLowerCase(),
+        account.userId ? identity.trim() : identity.trim().toLowerCase(),
+        account.accountId ?? null,
         account.workspaceId ?? null,
       ]),
     )

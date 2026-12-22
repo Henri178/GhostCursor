@@ -17,7 +17,9 @@ internal static class Drafts
     if (input.Paths != null) return Files(input.Paths);
     if (!Allowed(input.Text)) return [];
     var source = input.Source.Tool;
-    var lines = Regex.Split(input.Text, @"(?:[\r\n]+|(?<=[.!?])\s+(?=[\p{Lu}]))")
+    // A German date like “8. Mai” must survive sentence extraction intact.
+    var lines = Regex.Split(input.Text,
+      @"(?:[\r\n]+|(?<=[.!?])(?!(?<=\d\.)[ \t]+(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b)[ \t]+(?=\p{Lu}))")
       .Select(s => Regex.Replace(s.Trim(' ', '\t', '•'), @"\s+", " ")).Where(s => s.Length >= 4)
       .Distinct(StringComparer.OrdinalIgnoreCase).Take(64).ToArray();
     if (lines.Length == 0) return [];

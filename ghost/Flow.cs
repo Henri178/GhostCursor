@@ -32,9 +32,9 @@ internal sealed class Flow
   internal bool MayLink => join;
   internal bool LinkedWord => history.Length != 0 && input?.Source.Tool == Tool.Word && !dismissed;
   internal bool AlreadyKnown(Sample sample) => history.Any(x => x.Input.Same(sample));
-  private void Begin(Sample next,long now)
+  private void Begin(Sample next,long now,bool followUp = false)
   {
-    var keep = join && !dismissed && input != null && Ready && now - seen <= 45000 && Context.Related(input,next)
+    var keep = join && !dismissed && input != null && Ready && now - seen <= 45000 && Context.Related(input,next,followUp)
       ? history.Append((Input: input,Stamp: seen))
         .Where(x => now - x.Stamp <= 45000 && Context.Related(x.Input,next)).TakeLast(2).ToArray()
       : [];
@@ -58,11 +58,14 @@ internal sealed class Flow
   {
     if (!Drafts.Allowed(text)) { Clear(); return; }
     var answer = new Sample(new(0,0,0,Tool.Opensky),text,Hint:hint);
-    if (hint == null && carry != null && join && IsAnswer && Ready && !dismissed &&
-        clock() - seen <= 45000 && Context.Related(input!,answer,true))
-      answer = answer with { Hint = carry };
-    Begin(answer,clock());
-    if (hint == null && carry != null && history.Length > 0) input = input! with { Hint = carry };
+    var now = clock();
+    // In a follow-up, replace the previous answer. Re-test each older,
+    // non-Opensky source without refreshing its expiry time.
+    var followUp = hint == null && carry != null && join && IsAnswer && Ready &&
+      !dismissed && now - seen <= 45000 && Context.Related(input!,answer,true);
+    Begin(answer,now,followUp);
+    if (hint == null && carry != null && (followUp || history.Length > 0))
+      input = input! with { Hint = carry };
     first -= 1000;
   }
 

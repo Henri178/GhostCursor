@@ -39,6 +39,7 @@ function ghostHost(
   let analysis = false;
   let pending;
   let shared = false;
+  let useStyle = false;
   let profileKey,
     lookup = 0;
   let frame;
@@ -62,19 +63,10 @@ function ghostHost(
         "Fix",
         "Polish",
         "Calendar",
-      ].includes(m.goal) ||
-      !["Native", "Editorial", "Studio"].includes(m.look) ||
-      ![3, 4, 5].includes(m.points) ||
-      typeof m.formal !== "boolean"
+      ].includes(m.goal)
     )
       return;
-    frame = {
-      id: m.id,
-      goal: m.goal,
-      look: m.look,
-      points: m.points,
-      formal: m.formal,
-    };
+    frame = { id: m.id, goal: m.goal };
     expiry = setTimeout(forgetFrame, 45000);
     expiry.unref();
   }
@@ -86,7 +78,7 @@ function ghostHost(
   }
   function reset() {
     forgetFrame();
-    shared = false;
+    shared = useStyle = false;
     profileKey = undefined;
     lookup++;
     cancel();
@@ -173,6 +165,7 @@ function ghostHost(
       active = m.enabled === true;
       analysis = active && m.analysis === true;
       shared = analysis && m.shared === true;
+      useStyle = active && m.useStyle === true;
       return;
     }
     if (!active) return;
@@ -195,6 +188,18 @@ function ghostHost(
       (!frame || m.frame !== frame.id || m.task !== frame.goal)
     )
       return reject();
+    let style;
+    if (m.style != null) {
+      const { look, points, formal } = m.style;
+      if (
+        !useStyle ||
+        !["Native", "Editorial", "Studio"].includes(look) ||
+        ![3, 4, 5].includes(points) ||
+        typeof formal !== "boolean"
+      )
+        return reject();
+      style = { look, points, formal };
+    }
     cancel();
     const request = new AbortController();
     pending = request;
@@ -208,6 +213,14 @@ function ghostHost(
       if (!connection || !supported(connection.provider))
         throw Error("unavailable");
       const expected = profileKey;
+      if (
+        connection.provider === "chatgpt" &&
+        options.profile &&
+        (!expected || !options.accountKey)
+      ) {
+        settings();
+        return;
+      }
       const result = await (options.generate ?? generate)(
         connection.provider === "chatgpt" && options.accountKey && expected
           ? {
@@ -222,7 +235,7 @@ function ghostHost(
         {
           task: m.task,
           text: m.text,
-          ...(m.frame !== undefined ? { style: frame } : {}),
+          ...(style ? { style } : {}),
         },
         signal,
       );
@@ -243,8 +256,22 @@ function ghostHost(
   }
   return {
     settings,
-    answer(text, question) {
+    async answer(text, question) {
       if (analysis && safe(text)) {
+        const previous = frame;
+        if (options.profile && options.describe().provider === "chatgpt") {
+          const check = ++lookup;
+          const current = await Promise.resolve()
+            .then(() => options.profile(false))
+            .catch(() => null);
+          if (!analysis || check !== lookup || !child) return;
+          if (!profileKey || current?.key !== profileKey) {
+            settings();
+            return;
+          }
+          // A new selection while resolving the account supersedes this answer.
+          if (frame !== previous) return;
+        }
         const intent = intentHint(question);
         // Only narrow follow-ups may borrow the active goal. The companion
         // must independently confirm topical overlap before using it.
@@ -271,7 +298,7 @@ function ghostHost(
     pause: () => {
       forgetFrame();
       lookup++;
-      shared = false;
+      shared = useStyle = false;
       active = analysis = false;
       cancel();
       send("pause");

@@ -101,6 +101,7 @@ async function check() {
     undefined,
     {
       describe: () => ({ provider: "chatgpt" }),
+      accountKey: () => "a".repeat(64),
       profile: async (scan) => ({
         key: "a".repeat(64),
         ...(scan
@@ -110,6 +111,7 @@ async function check() {
       connect: () => ({ provider: "chatgpt" }),
       generate: async (account, q, signal) => {
         assert.equal(q.text, text);
+        assert.deepEqual(q.style, { look: "Native", points: 5, formal: false });
         calls++;
         if (live)
           return require("../app/ghost-model").generate(account, q, signal);
@@ -134,9 +136,11 @@ async function check() {
       "if($el){" +
         (click === "expand"
           ? "$el.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand();"
-          : click
-            ? "$el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke();"
-            : "") +
+          : click === "toggle"
+            ? "$el.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle();"
+            : click
+              ? "$el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke();"
+              : "") +
         "exit 0}}; Start-Sleep -Milliseconds 180}; $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object {$_.Current.Name} | Where-Object {$_ -match '^(GhostCursor|Bereit|Opensky|Entwurf|Auswahl|Notiz|ChatGPT|KI nicht|Original|Mit ChatGPT|Vorschläge|Aus Opensky|Verwerfen|Lokal|Fenster)'};exit 1",
     ].join(";");
     await promisify(execFile)(
@@ -151,13 +155,15 @@ async function check() {
     await ui("Gestaltung und Ton", "expand");
     await ui("Meine Codex-Skills prüfen", true);
     await ui("Vorschlag übernehmen");
+    // Checking a suggested style must not apply it without confirmation.
+    await ui("Stil bei KI-Entwürfen verwenden", "toggle");
     surface.focus();
     await ui("Vorschläge aktivieren", true);
     await wait(750);
     surface.focus();
     await wait(550);
     assert(surface.isFocused());
-    host.answer(text, "Erstelle eine Präsentation");
+    await host.answer(text, "Erstelle eine Präsentation");
     await ui("Folie mit Stichpunkten");
     await ui("Aus Opensky");
     assert.equal(calls, 0);
