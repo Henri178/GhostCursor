@@ -5,6 +5,15 @@ internal static class StudioChecks
 {
   internal static void Run(Action<bool,string> check,Selection time,Selection comparison)
   {
+    bool loaded=false;
+    System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeAsync(()=>loaded=true);
+    Writer.VerifyChart(()=>loaded,1500);
+    check(loaded && Writer.MatchesValues(new double[]{13,27,21,33},time,0),
+      "Verzögerte Diagrammdaten auf dem Office-Thread bestätigt");
+    bool rejected=false;
+    try { Writer.VerifyChart(()=>Writer.MatchesValues(new double[]{13,27,21,34},time,0),0); }
+    catch(InvalidOperationException) { rejected=true; }
+    check(rejected && !Writer.MatchesValues(Array.Empty<double>(),time,0),"Falsche Werte und leere Serien abgewiesen");
     var file = Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
     try
     {

@@ -23,9 +23,9 @@ internal sealed class Preview(Selection data, Idea style, Design? design = null)
     image.Freeze();
     return image;
   }
-  private readonly Brush[] Colors = [Ink(design?.Look switch
-    { Look.Editorial => "#7EE3D1", Look.Studio => "#BCAAFF", _ => "#66D7FF" }), Ink("#FFC861"), Ink("#4FE0B0"), Ink("#DF9CFF"), Ink("#FF8D85")];
-  private static readonly Brush Soft = Ink("#B9CCE8"), Line = Ink("#30466C");
+  private readonly Brush[] Colors = (design ?? Design.Default).Palette.Select(c=>
+    (Brush)new SolidColorBrush(Color.FromRgb((byte)c,(byte)(c>>8),(byte)(c>>16)))).ToArray();
+  private static readonly Brush Soft = Ink("#555E74"), Line = Ink("#DDE3F1");
   protected override void OnRender(DrawingContext dc)
   {
     double w = ActualWidth, h = ActualHeight;
@@ -48,7 +48,7 @@ internal sealed class Preview(Selection data, Idea style, Design? design = null)
       for (int i = 0; i < Math.Min(5, data.Count); i++)
       {
         dc.DrawEllipse(Colors[0], null, new(6, 14 + 27 * i), 3, 3);
-        Text(data.Labels[i], 20, 4 + 27 * i, w - 24, Brushes.White, false, 13);
+        Text(data.Labels[i], 20, 4 + 27 * i, w - 24, Ink("#141A2D"), false, 13);
       }
       return;
     }
@@ -60,7 +60,7 @@ internal sealed class Preview(Selection data, Idea style, Design? design = null)
         Text(j == 0 ? "Kategorie" : data.Keys[j - 1], width * j, 0, width - 4, Colors[0], j > 0, 12);
         for (int i = 0; i < Math.Min(data.Count, 5); i++)
         {
-          Text(j == 0 ? data.Labels[i] : data.Format(data.Values[i, j - 1]), width * j, 27 + 23 * i, width - 4, Brushes.White, j > 0, 12);
+          Text(j == 0 ? data.Labels[i] : data.Format(data.Values[i, j - 1]), width * j, 27 + 23 * i, width - 4, Ink("#141A2D"), j > 0, 12);
         }
       }
       dc.DrawLine(rule, new(0, 22), new(w, 22));

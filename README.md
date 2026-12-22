@@ -6,6 +6,12 @@ GhostCursor bereitet Entwürfe aus Markierungen und den Antworten von Opensky vo
 
 Die portable Testversion ist unsigniert und benötigt Windows x64 mit der .NET 10 Desktop Runtime. Für die Office-Integration brauchst du die jeweiligen Desktopprogramme. Beende eine bereits laufende Opensky-Instanz über das Tray. Starte die EXE und wähle in der pausierten Leiste deine Quellen.
 
+[Anleitung für 0.5.0](ghost/README.md) · [Datenquellen und Gedächtnis](ghost/Quellen.png)
+
+<img src="ghost/Start.png" width="340" alt="GhostCursor mit Einstellungen"> <img src="ghost/Vorschlag.png" width="340" alt="Vorschau eines Diagramms">
+
+Über das blaue Logo öffnest du den Assistenten. **Quellen und Gedächtnis → Datenquellen** enthält auch **KI und Sprache**. Zusätzliche Chat-, Notiz- und Design-Apps kannst du mit **Weitere Programme** lokal einbeziehen. Die automatische Übermittlung an den KI-Anbieter ist standardmäßig aus.
+
 Mit **Kontext verbinden** kannst du thematisch passende Markierungen und Opensky-Antworten zu einem Entwurf verbinden. Unter **Gestaltung und Ton** wählst du pro Projekt die Gestaltung für Folien, Tabellen und Mails. [Eigene Vorlieben aus ChatGPT und Codex übernehmen](ghost/Profil.md)
 
 Zum Start aus dem Quellcode führe nach der Einrichtung zuerst `npm run ghost:build` und dann `npm run ghost:start` aus.

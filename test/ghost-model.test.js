@@ -34,6 +34,28 @@ function hostFixture(generate, additional = {}) {
   return { host, events, send };
 }
 
+test("one Windows workspace only offers known pages and never parks an active observer", () => {
+  const pages = [];
+  const { host, events, send } = hostFixture(null, {
+    navigate: (page) => pages.push(page),
+  });
+  send({ kind: "navigate", page: "settings", version: 0 });
+  send({ kind: "navigate", page: "listen" });
+  send({ kind: "navigate", page: "https://example.invalid" });
+  send({ kind: "navigate", page: "settings" });
+  host.park();
+  assert.equal(events.at(-1), "park\n");
+  host.reveal();
+  assert.equal(events.at(-1), "reveal\n");
+  send({ kind: "state", enabled: true });
+  host.park();
+  assert.equal(events.at(-1), "reveal\n");
+  send({ kind: "navigate", page: "settings" });
+  send({ kind: "navigate", page: "assistant" });
+  send({ kind: "navigate", page: "quit" });
+  assert.deepEqual(pages, ["settings", "assistant", "quit"]);
+});
+
 test("Opensky answers require opt-in and stop at pause or settings changes", () => {
   const { host, events, send } = hostFixture();
   host.answer(material);

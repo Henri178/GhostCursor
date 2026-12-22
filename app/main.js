@@ -222,6 +222,7 @@ const startGhost =
   windows &&
   (process.argv.includes("--ghost") ||
     (ghostPortable && !process.argv.includes("--settings")));
+const unified = ghostPortable || startGhost;
 let bar,
   overlay,
   presence,
@@ -743,6 +744,7 @@ function settings() {
   const loginStatus = login.status();
   const connection = provider();
   return {
+    ...(unified ? { unified: true } : {}),
     version: app.getVersion(),
     packaged: app.isPackaged,
     automaticUpdates: config.automaticUpdates !== false,
@@ -1211,6 +1213,7 @@ function presenceState() {
     tr,
     keys: labels(shortcut),
     ghost: ghost?.status(),
+    unified,
     busy: busy || reviewing(),
     listening: waylandOnly || config.voice === false ? undefined : voice,
     updates: !waylandOnly,
@@ -1240,7 +1243,7 @@ function applyPresence() {
   presence.apply(config.show || "both");
 }
 function choose(id) {
-  if (id === "ghost") return ghost?.open();
+  if (id === "ghost") return workspace();
   if (id === "ghost-close") return ghost?.close();
   if (id === "stop") {
     ghost?.pause();
@@ -1258,6 +1261,24 @@ function choose(id) {
   show({ listen: false });
   if (id === "listen") ui("listen");
   if (id === "settings") ui("open", "main");
+}
+function workspace() {
+  if (!unified || !ghost?.status())
+    return ghost?.status() ? ghost.open() : open();
+  if (!busy && !voice && !reviewing() && !setup?.active && bar?.isVisible())
+    bar.hide();
+  ghost.open();
+}
+
+// The native Windows view can request these three actions only. In particular,
+// opening the assistant does not start a microphone or submit a prompt.
+function navigateWorkspace(page) {
+  if (page === "quit") return app.quit();
+  if (!barReady || !bar || bar.isDestroyed() || busy || reviewing() || voice)
+    return;
+  if (setup?.active) return setup.returnToWindow();
+  if (page === "settings") return choose("settings");
+  if (page === "assistant") void show({ listen: false });
 }
 // Opening the bar starts listening. Coming back to one that was only out of
 // the way, or opening it for something else, doesn't.
@@ -2674,9 +2695,11 @@ ipcMain.on("stop", (event, reason) => {
 ipcMain.on("quit", (event) => {
   if (event.sender === bar?.webContents) app.quit();
 });
-ipcMain.on("hide", () => {
+ipcMain.on("hide", (event) => {
+  if (event.sender !== bar?.webContents) return;
   stop();
   if (!bar.isDestroyed()) bar.hide();
+  if (unified && ghost?.status() === "ready") ghost.open();
 });
 ipcMain.on("audio", (_, bytes) => {
   if (setup?.trial) return setup.audio(bytes);
@@ -3441,6 +3464,10 @@ else
         previous = undefined;
       });
     bar.on("focus", barFocused);
+    if (unified) {
+      bar.on("show", () => ghost?.park());
+      bar.on("hide", () => ghost?.reveal());
+    }
     bar.webContents.on("before-input-event", (_, input) => barTyped(input));
     const initialDisplay = primary();
     bar.setBounds(
@@ -3527,6 +3554,7 @@ else
             undefined,
             undefined,
             {
+              navigate: unified ? navigateWorkspace : undefined,
               accountKey: (account) =>
                 require("./ghost-profile").namespace(
                   app.getPath("userData"),
@@ -3553,7 +3581,13 @@ else
             },
           )
         : null;
-    presence = new Presence({ state: presenceState, choose, open: show, tr });
+    presence = new Presence({
+      state: presenceState,
+      choose,
+      open: unified ? workspace : show,
+      tr,
+      unified,
+    });
     applyPresence();
     if (startGhost && !startedAtLogin) ghost?.open();
     if (!waylandOnly && !ghostPortable)
@@ -3569,10 +3603,11 @@ else
         argv.includes("--ghost") ||
         (ghostPortable &&
           !argv.includes("--settings") &&
+          !argv.includes("--show") &&
           !argv.includes("--stop") &&
           !argv.includes(LOGIN_FLAG))
       )
-        return ghost?.open();
+        return workspace();
       if (argv.includes("--stop")) {
         ghost?.pause();
         stop();

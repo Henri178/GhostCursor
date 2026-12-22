@@ -25,6 +25,7 @@ function entries({
   updates,
   updateReady,
   ghost,
+  unified,
   settings,
 }) {
   const list = [];
@@ -32,7 +33,9 @@ function entries({
   if (busy) list.push({ id: "stop", label: tr("Stop") });
   list.push({
     id: "show",
-    label: tr("Ask Opensky"),
+    label: unified
+      ? tr("Ask Opensky").replace("Opensky", "GhostCursor")
+      : tr("Ask Opensky"),
     hint: keys.join(mac ? " " : " + "),
   });
   if (!busy && listening !== undefined)
@@ -42,8 +45,9 @@ function entries({
         : { id: "listen", label: tr("Start listening") },
     );
   list.push({ line: true });
-  if (ghost === "ready") list.push({ id: "ghost", label: "GhostCursor" });
-  if (ghost === "open")
+  if (ghost === "ready" || (unified && ghost === "open"))
+    list.push({ id: "ghost", label: "GhostCursor" });
+  if (!unified && ghost === "open")
     list.push({
       id: "ghost-close",
       label: tr("Quit Opensky").replace("Opensky", "GhostCursor"),
@@ -60,15 +64,21 @@ function entries({
       label: tr(updateReady ? "Restart to update" : "Check for updates"),
     });
   if (!list.at(-1).line) list.push({ line: true });
-  list.push({ id: "quit", label: tr("Quit Opensky"), hint: mac ? "⌘ Q" : "" });
+  list.push({
+    id: "quit",
+    label: unified
+      ? tr("Quit Opensky").replace("Opensky", "GhostCursor")
+      : tr("Quit Opensky"),
+    hint: mac ? "⌘ Q" : "",
+  });
   return list;
 }
 
 // Where Opensky lives: the menu bar or tray, the Dock or taskbar, or both.
 class Presence {
-  constructor({ state, choose, open, tr }) {
-    Object.assign(this, { state, choose, open, tr });
-    this.tip = "Opensky";
+  constructor({ state, choose, open, tr, unified = false }) {
+    Object.assign(this, { state, choose, open, tr, unified });
+    this.tip = unified ? "GhostCursor" : "Opensky";
     ipcMain.on("menu:size", (event, height) => {
       if (event.sender !== this.menu?.webContents) return;
       if (Number.isFinite(height)) this.place(Math.ceil(height));
@@ -131,7 +141,7 @@ class Presence {
     }
     if (mac && !dock) app.dock.hide();
     if (win) {
-      this.taskbar(dock);
+      this.taskbar(dock && !(this.unified && bar));
       this.tasks();
     }
     this.refresh();
@@ -166,7 +176,7 @@ class Presence {
       transparent: true,
       resizable: true,
       show: false,
-      title: "Opensky",
+      title: this.unified ? "GhostCursor" : "Opensky",
       icon: path.join(__dirname, "../assets/icon.png"),
       webPreferences: { sandbox: true, contextIsolation: true },
     }));
@@ -185,6 +195,7 @@ class Presence {
     });
   }
   setToolTip(text) {
+    if (this.unified) text = text.replace("Opensky", "GhostCursor");
     this.tip = text;
     this.tray?.setToolTip(text);
     this.refresh();
@@ -206,7 +217,12 @@ class Presence {
       iconIndex: 0,
     });
     app.setUserTasks([
-      task("show", this.tr("Ask Opensky")),
+      task(
+        "show",
+        this.unified
+          ? this.tr("Ask Opensky").replace("Opensky", "GhostCursor")
+          : this.tr("Ask Opensky"),
+      ),
       task("settings", this.tr("Settings…")),
       task("stop", this.tr("Stop")),
     ]);

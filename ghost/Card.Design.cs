@@ -7,7 +7,7 @@ namespace GhostCursor;
 
 internal sealed partial class Card
 {
-  private Action? RefreshDesign;
+  private string? storageNotice;
   internal Action? ScanSkills;
   internal Action<string,Design?>? SuggestStyle;
   internal string? Account { get; private set; }
@@ -16,6 +16,8 @@ internal sealed partial class Card
   internal void SetAccount(string? key)
   {
     Account = key;
+    storageNotice=null;
+    page=0;
     Join = Automatic = ShareStyle = false;
     MoreApps = Fields = ReadMail = Availability = false;
     Project = 0;
@@ -24,115 +26,89 @@ internal sealed partial class Card
     StyleChoice = Design.Load(Design.FileFor(Project,Account));
     SuggestStyle = null;
   }
-  private FrameworkElement DesignSettings()
+  private void ChangeDesign(Design next)
   {
-    var panel = new StackPanel();
-    var caption = Label("",12,secondary);
-    caption.Margin = new(0,4,0,6);
-    panel.Children.Add(caption);
-    ComboBox Select(string name,string[] items)
+    StyleChoice=next;
+    storageNotice=next.Save(Design.FileFor(Project,Account)) ? "Lokal gespeichert" : "Nur für diese Sitzung";
+    Page(6);
+  }
+
+  private void StylePane(StackPanel pane)
+  {
+    var sample=new StackPanel();
+    var foreground=Ink(StyleChoice.Accent);
+    var face=new FontFamily(StyleChoice.Font);
+    var name=Label(StyleChoice.Look==Look.Native ? "Office   /   Diagramme in den Farben der Präsentation" :
+      StyleChoice.Name+"   /   "+StyleChoice.Font,12,foreground,true);
+    sample.Children.Add(name);
+    var lead=Label("Quartalsbericht",22,foreground,true);
+    lead.FontFamily=face; lead.Margin=new(0,5,0,6);
+    sample.Children.Add(lead);
+    var bars=new StackPanel { Orientation=Orientation.Horizontal };
+    foreach (var color in StyleChoice.Palette)
+      bars.Children.Add(new Border { Background=new SolidColorBrush(Color.FromRgb((byte)color,(byte)(color>>8),(byte)(color>>16))),
+        Width=43,Height=6,CornerRadius=new(3),Margin=new(0,0,4,0) });
+    sample.Children.Add(bars);
+    pane.Children.Add(new Border { Child=sample,Padding=new(16,12,16,14),CornerRadius=new(12),
+      Background=Ink("#F6FAFF"),Margin=new(0,5,0,4) });
+    pane.Children.Add(Segments("Gestaltung",["Office","Editorial","Studio"],(int)StyleChoice.Look,
+      i=>ChangeDesign(StyleChoice with {Look=(Look)i})));
+    pane.Children.Add(Section("Kernaussagen pro Entwurf"));
+    pane.Children.Add(Segments("Kernaussagen",["Bis zu 3","Bis zu 4","Bis zu 5"],StyleChoice.Points-3,
+      i=>ChangeDesign(StyleChoice with {Points=i+3})));
+    pane.Children.Add(Section("Anrede in Mails"));
+    pane.Children.Add(Segments("Ton der Mail",["Persönlich · Hallo","Förmlich · Guten Tag"],StyleChoice.Formal?1:0,
+      i=>ChangeDesign(StyleChoice with {Formal=i==1})));
+    if (CanUseModel) pane.Children.Add(Switch("Stil bei KI-Entwürfen verwenden",
+      "Stil, Umfang und Mailton an "+Provider+" senden.",ShareStyle,v=>ShareStyle=v));
+    if (storageNotice!=null) pane.Children.Add(Label(storageNotice,12,ice));
+  }
+
+  private void ProfilePane(StackPanel panel)
+  {
+    panel.Children.Add(Section("Arbeitsbereich"));
+    panel.Children.Add(Projects());
+    var info=Label("",13,ice);
+    info.Margin=new(0,6,0,6);
+    Design? suggested=null;
+    var confirm=Btn("Vorschlag übernehmen",()=>{ if (suggested!=null) ChangeDesign(suggested); },true);
+    confirm.Visibility=Visibility.Collapsed;
+    SuggestStyle=(message,candidate)=>
     {
-      var box = new ComboBox { ItemsSource = items, Margin = new(0,0,4,5), Padding = new(6,4,6,4) };
-      System.Windows.Automation.AutomationProperties.SetName(box,name);
-      panel.Children.Add(box);
-      return box;
-    }
-    var look = Select("Gestaltung",["Office · Standard","Editorial · Petrol und Georgia","Studio · Violett und Aptos"]);
-    var limit = Select("Kernaussagen",["Bis zu 3 Kernaussagen","Bis zu 4 Kernaussagen","Bis zu 5 Kernaussagen"]);
-    var tone = Select("Ton der Mail",["Persönlich · Hallo","Förmlich · Guten Tag"]);
-    var sample = Label("",17,null,true);
-    panel.Children.Add(new Border { Background = Brushes.White, CornerRadius = new(8),
-      Padding = new(10,6,10,6), Child = sample, Margin = new(0,0,4,6) });
-    bool loading = false;
-    void Display(bool ok)
-    {
-      caption.Text = (Account is { Length: 64 } ? "ChatGPT · " : "") + (Project == 0 ? "Standardprofil" : "Projekt " + Project) +
-        (ok ? " · lokal gespeichert" : " · nur für diese Sitzung");
-      sample.Text = StyleChoice.Greet + "  ·  " + StyleChoice.Points + " Kernaussagen";
-      sample.Foreground = Ink(StyleChoice.Accent);
-      sample.FontFamily = new FontFamily(StyleChoice.Font);
-    }
-    var info = Label("",12,secondary);
-    info.Margin = new(0,5,0,5);
-    Design? suggested = null;
-    var confirm = Btn("Vorschlag übernehmen", () =>
-    {
-      if (suggested == null) return;
-      StyleChoice = suggested;
-      RefreshDesign?.Invoke();
-      Display(StyleChoice.Save(Design.FileFor(Project,Account)));
-    },true);
-    confirm.Visibility = Visibility.Collapsed;
-    SuggestStyle = (message,candidate) =>
-    {
-      suggested = candidate;
-      info.Text = message + (candidate == null ? "" : $"\n{candidate.Name} · {candidate.Points} Punkte · {candidate.Greet}");
-      confirm.Visibility = candidate == null ? Visibility.Collapsed : Visibility.Visible;
-      if (message.Length > 0) Dispatcher.InvokeAsync(() => (candidate == null ? (FrameworkElement)info : confirm).BringIntoView());
+      suggested=candidate;
+      info.Text=message+(candidate==null ? "" : $"\n{candidate.Name} · {candidate.Points} Punkte · {candidate.Greet}");
+      confirm.Visibility=candidate==null?Visibility.Collapsed:Visibility.Visible;
+      if (message.Length>0) Dispatcher.InvokeAsync(()=>(candidate==null?(FrameworkElement)info:confirm).BringIntoView());
     };
-    RefreshDesign = () =>
+    if (Hosted && Provider=="ChatGPT" && Account!="")
     {
-      SuggestStyle("",null);
-      loading = true;
-      look.SelectedIndex = (int)StyleChoice.Look;
-      limit.SelectedIndex = StyleChoice.Points - 3;
-      tone.SelectedIndex = StyleChoice.Formal ? 1 : 0;
-      Display(LearningPath != null);
-      loading = false;
-    };
-    void Update(object sender,SelectionChangedEventArgs args)
-    {
-      if (loading) return;
-      SuggestStyle("",null);
-      StyleChoice = new((Look)look.SelectedIndex,limit.SelectedIndex + 3,tone.SelectedIndex == 1);
-      Display(StyleChoice.Save(Design.FileFor(Project,Account)));
-    }
-    look.SelectionChanged += Update;
-    limit.SelectionChanged += Update;
-    tone.SelectionChanged += Update;
-    if (CanUseModel)
-    {
-      var text = Label("Stil, Punktzahl und Mailton bei KI-Entwürfen an " + Provider + " senden",13);
-      text.MaxWidth = 294;
-      var send = new CheckBox { Content = text, IsChecked = ShareStyle, Margin = new(0,5,0,9) };
-      System.Windows.Automation.AutomationProperties.SetName(send,"Stil bei KI-Entwürfen verwenden");
-      send.Checked += (_,_) => ShareStyle = true;
-      send.Unchecked += (_,_) => ShareStyle = false;
-      panel.Children.Add(send);
-    }
-    if (Hosted && Provider == "ChatGPT")
-    {
-      var scan = Btn("Meine Codex-Skills prüfen", () =>
+      panel.Children.Add(Btn("Meine Codex-Skills prüfen",()=>
       {
         SuggestStyle("Aktive Skills werden geprüft …",null);
         ScanSkills?.Invoke();
-      });
-      panel.Children.Add(scan);
-      panel.Children.Add(Label("Liest Namen und Beschreibungen. Keine Chats oder Skill-Ausführung.",12,secondary));
+      }));
+      panel.Children.Add(Label("Nur Namen und Beschreibungen. Keine Chats oder Skill-Ausführung.",12,secondary));
     }
-    var input = new TextBox { MaxLength = 2048, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true,
-      MaxHeight = 82, MinHeight = 40, Padding = new(6), VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-      Margin = new(0,6,4,5), IsUndoEnabled = false };
+    panel.Children.Add(Section("Vorlieben aus ChatGPT"));
+    panel.Children.Add(Label("Beispiel · Stil = Studio, maximal 3 Punkte, Ton = Sie",12,secondary));
+    var input=new TextBox { MaxLength=2048, TextWrapping=TextWrapping.Wrap, AcceptsReturn=true,
+      MaxHeight=70, MinHeight=42, Padding=new(6), VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+      IsUndoEnabled=false, Foreground=TextInk, CaretBrush=TextInk, Background=Brushes.Transparent, BorderThickness=new(0) };
     System.Windows.Automation.AutomationProperties.SetName(input,"Eigene Gestaltungswünsche");
-    panel.Children.Add(Label("Oder Vorlieben aus ChatGPT einfügen, z. B. „Stil = Studio, maximal 3 Punkte, Ton = formal“.",12,secondary));
-    panel.Children.Add(input);
-    panel.Children.Add(Btn("Text lokal auswerten",() =>
+    panel.Children.Add(Well(input,new(0,6,0,6)));
+    panel.Children.Add(Btn("Text lokal auswerten",()=>
     {
-      var candidate = Design.Parse(input.Text,StyleChoice);
+      var candidate=Design.Parse(input.Text,StyleChoice);
       input.Clear();
-      SuggestStyle(candidate == null ? "Keine eindeutigen Vorgaben gefunden." : "Vorschau",candidate);
+      SuggestStyle(candidate==null?"Keine eindeutigen Vorgaben gefunden.":"Vorschau",candidate);
     }));
     panel.Children.Add(info);
     panel.Children.Add(confirm);
-    var clear = Btn("Gestaltung zurücksetzen", () =>
-    {
-      StyleChoice = Design.Default;
-      RefreshDesign();
-      Display(StyleChoice.Save(Design.FileFor(Project,Account)));
-    });
+    var clear=Btn("Gestaltung zurücksetzen",()=>ChangeDesign(Design.Default));
+    clear.Margin=new(0,6,0,6);
     panel.Children.Add(clear);
-    RefreshDesign();
-    return new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-      MaxHeight = Math.Clamp(SystemParameters.WorkArea.Height - 420, 85, 270) };
+    var reset=Btn("Lernprofil löschen",()=>{});
+    reset.Click+=(_,_)=>reset.Content=Preferences.Reset(Project,Account)?"Profil gelöscht":"Löschen fehlgeschlagen";
+    panel.Children.Add(reset);
   }
 }

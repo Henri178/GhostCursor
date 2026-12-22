@@ -181,7 +181,15 @@ const pages = {
     const off = accessRows().some((r) => r.off);
     const places =
       prefs.platform === "darwin" ? ["Menu bar", "Dock"] : ["Tray", "Taskbar"];
+    const showIn = prefs.unified
+      ? tr("Show Opensky in").replace("Opensky", "GhostCursor")
+      : tr("Show Opensky in");
     return [
+      prefs.unified &&
+        opens("GhostCursor", "", () => {
+          closeSettings();
+          sky.send("hide");
+        }),
       section("ai", tr("Your AI"), aiLine()),
       section(
         "voice",
@@ -209,10 +217,10 @@ const pages = {
       ),
       prefs.platform !== "linux" &&
         row(
-          tr("Show Opensky in"),
+          showIn,
           "",
           segments(
-            tr("Show Opensky in"),
+            showIn,
             [
               ["bar", tr(places[0])],
               ["dock", tr(places[1])],
@@ -891,6 +899,17 @@ function settingsBack() {
 // is being typed and the focused control.
 function applyPrefs(next) {
   prefs = next;
+  if (prefs.unified && !panel.classList.contains("ghost")) {
+    panel.classList.add("ghost");
+    document.title = "GhostCursor";
+    const mark = $("command").querySelector("img");
+    mark.src = "../assets/ghost-mark.svg";
+    mark.title = mark.title.replace("Opensky", "GhostCursor");
+    input.setAttribute(
+      "aria-label",
+      tr("Ask Opensky").replace("Opensky", "GhostCursor"),
+    );
+  }
   input.lang = prefs.language === "auto" ? "" : prefs.language;
   refresh();
   if (

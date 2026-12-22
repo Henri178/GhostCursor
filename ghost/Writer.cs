@@ -153,6 +153,42 @@ internal static class Writer
     if ((int)t.Rows.Count != data.Count + 1 || (int)t.Columns.Count != data.Series + 1) throw new InvalidOperationException("Tabelle prüfen");
   }
 
+  // COM posts completion messages to this STA. Sleeping here can leave the
+  // chart cache stuck at zero points while Excel already contains the values.
+  private static void PumpOffice()
+  {
+    var frame = new System.Windows.Threading.DispatcherFrame();
+    var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+    timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+    timer.Start();
+    try { System.Windows.Threading.Dispatcher.PushFrame(frame); }
+    finally { timer.Stop(); }
+  }
+
+  internal static bool MatchesValues(Array? actual, Selection data, int column)
+  {
+    if (actual == null || actual.Rank != 1 || actual.Length != data.Count) return false;
+    for (int i=0;i<data.Count;i++)
+    {
+      object? entry=actual.GetValue(i+actual.GetLowerBound(0));
+      if (entry is not (double or float or decimal or int or long or short) ||
+          Convert.ToDouble(entry)!=data.Values[i,column]) return false;
+    }
+    return true;
+  }
+
+  internal static void VerifyChart(Func<bool> ready,int timeout=15000)
+  {
+    var clock=System.Diagnostics.Stopwatch.StartNew();
+    for (;;)
+    {
+      try { if (ready()) return; }
+      catch (COMException e) when (e.HResult is unchecked((int)0x80010001) or unchecked((int)0x8001010A)) { }
+      if (clock.ElapsedMilliseconds>=timeout) throw new InvalidOperationException("Diagrammdaten nicht bestätigt");
+      PumpOffice();
+    }
+  }
+
   private static object Embedded(object source)
   {
     dynamic data = source;
@@ -160,10 +196,7 @@ internal static class Writer
     bool activated = false;
     for (; ; )
     {
-      var frame = new System.Windows.Threading.DispatcherFrame();
-      var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
-      timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
-      timer.Start(); System.Windows.Threading.Dispatcher.PushFrame(frame);
+      PumpOffice();
       if (!activated && clock.ElapsedMilliseconds > 1800) { data.Activate(); activated = true; }
       try { if (data.Workbook is object book) return book; }
       catch (COMException) when (clock.ElapsedMilliseconds < 18000) { }
@@ -211,28 +244,29 @@ internal static class Writer
         chart.ChartTitle.Font.Bold = true;
         chart.ChartTitle.Font.Color = palette[0];
       }
-      if ((int)chart.SeriesCollection().Count != m || (int)chart.ChartType != type)
-        throw new InvalidOperationException("Reihen oder Typ falsch");
-      for (int j = 0; j < m; j++)
+      // Reacquire the series on each read. PowerPoint can replace a temporary
+      // series object while updating the embedded workbook. Never retry writes.
+      VerifyChart(() =>
       {
-        dynamic series = chart.SeriesCollection(j + 1);
-        if (type == 65) series.Format.Line.ForeColor.RGB = palette[j];
-        else series.Format.Fill.ForeColor.RGB = palette[j];
-        // Office updates the chart cache asynchronously on a busy desktop.
-        // Wait only on reads, never apply or insert the chart twice.
-        var wait = System.Diagnostics.Stopwatch.StartNew();
-        while ((int)series.Points().Count != n && wait.ElapsedMilliseconds < 6000)
-          Thread.Sleep(100);
-        int count = (int)series.Points().Count;
-        if (count != n) throw new InvalidOperationException($"Datenpunkte {count} statt {n}");
-        Array actual = series.Values;
-        if (actual.Length != n) throw new InvalidOperationException("Datenreihe unvollständig");
-        for (int i = 0; i < n; i++)
-          if (Convert.ToDouble(actual.GetValue(i + actual.GetLowerBound(0))) != data.Values[i, j])
-            throw new InvalidOperationException("Diagrammwerte weichen ab");
-      }
+        if ((int)chart.SeriesCollection().Count != m || (int)chart.ChartType != type) return false;
+        for (int j=0;j<m;j++)
+        {
+          dynamic series=chart.SeriesCollection(j+1);
+          if ((int)series.Points().Count != n || !MatchesValues(series.Values as Array,data,j)) return false;
+        }
+        return true;
+      });
     }
     finally { book.Close(true); }
+    // Closing the embedded workbook can replace series and reset formatting.
+    // Use the live chart's accent slots only after the workbook has closed.
+    for (int j = 0; j < data.Series; j++)
+    {
+      dynamic series = chart.SeriesCollection(j + 1);
+      dynamic foreground = type == 65 ? series.Format.Line.ForeColor : series.Format.Fill.ForeColor;
+      if (style.Look == Look.Native) foreground.ObjectThemeColor = 5+j;
+      else foreground.RGB = style.Palette[j];
+    }
   }
   private static string Literal(string value) => value.Length > 0 && "=+-@'".Contains(value[0]) ? "'" + value : value;
 }

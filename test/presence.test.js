@@ -20,6 +20,15 @@ const ids = (state) =>
     .filter((item) => !item.line)
     .map((item) => item.id);
 
+test("the unified Windows menu has one exit and a way back to drafts", () => {
+  const list = entries({ tr, keys: [], ghost: "open", unified: true });
+  assert.deepEqual(
+    list.filter((x) => x.id).map((x) => x.id),
+    ["show", "ghost", "quit"],
+  );
+  assert.equal(list.at(-1).label, "Quit GhostCursor");
+});
+
 test("the menu offers what makes sense now, and always a way out", () => {
   assert.deepEqual(ids(), ["show", "listen", "settings", "updates", "quit"]);
   // Stop comes first while something happens, and once.

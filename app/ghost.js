@@ -108,6 +108,7 @@ function ghostHost(
     }
     publish({
       kind: "hello",
+      ...(options.navigate ? { unified: true } : {}),
       resolving: provider === "chatgpt" && !!options.profile,
       version,
       pid: process.pid,
@@ -128,6 +129,15 @@ function ghostHost(
       return;
     }
     if (m?.version !== version) return;
+    if (m.kind === "navigate") {
+      if (
+        m.page === "assistant" ||
+        m.page === "quit" ||
+        (m.page === "settings" && !active)
+      )
+        options?.navigate?.(m.page);
+      return;
+    }
     if (
       m.kind === "skills" &&
       !active &&
@@ -295,6 +305,12 @@ function ghostHost(
       }
     },
     status: () => (child ? "open" : exists(exe) ? "ready" : null),
+    park: () => {
+      if (!active && options?.navigate) send("park");
+    },
+    reveal: () => {
+      if (options?.navigate) send("reveal");
+    },
     pause: () => {
       forgetFrame();
       lookup++;
@@ -308,7 +324,11 @@ function ghostHost(
       send("close");
     },
     open() {
-      if (child || !exists(exe)) return;
+      if (child) {
+        if (options?.navigate) send("reveal");
+        return;
+      }
+      if (!exists(exe)) return;
       const env = {};
       for (const key of [
         "SystemRoot",

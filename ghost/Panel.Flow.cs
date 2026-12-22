@@ -62,6 +62,7 @@ internal sealed partial class Panel
         host = m.GetProperty("pid").GetInt32();
         version = v;
         card.Hosted = true;
+        card.Unified = m.TryGetProperty("unified",out var joined) && joined.ValueKind==JsonValueKind.True;
         card.Provider = m.GetProperty("service").GetString() ?? "";
         card.Automatic = false;
         card.SetAccount(card.Provider == "ChatGPT" ? "" : null);

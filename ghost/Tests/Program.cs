@@ -165,8 +165,10 @@ internal static class Check
     SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
     var panel = new GhostCursor.Panel();
     var w = panel.Window;
+    w.SetAccount("");
+    w.Welcome();
     w.Show();
-    var container = (System.Windows.Controls.StackPanel)((System.Windows.Controls.Border)w.Content).Child;
+    var container = w.Body;
     IEnumerable<T> Elements<T>(DependencyObject root) where T : DependencyObject
     {
       if (root is T item) yield return item;
@@ -201,6 +203,13 @@ internal static class Check
       w.Activate(); Click("Übernehmen");
       WaitFor("Eingefügt", 60);
       Expect((int)slide.Shapes.Count == 1 && (int)slide.Shapes[1].Chart.ChartType == 51, "Timer und UI erzeugen genau ein Säulendiagramm");
+      // Some chart versions report a zero theme index even for an accent.
+      // Test its effect against a deliberately non-default presentation.
+      int accent = (int)deck.SlideMaster.Theme.ThemeColorScheme.Colors(5).RGB;
+      int actual = (int)slide.Shapes[1].Chart.SeriesCollection(1).Format.Fill.ForeColor.RGB;
+      Console.WriteLine($"Template {accent:X6}, chart {actual:X6}");
+      Expect(accent == 0x7C309B && actual == accent,
+        "Diagramm übernimmt die erste Akzentfarbe der PowerPoint-Vorlage");
       Click("Pause"); WaitFor("pausiert");
     }
     finally { w.Close(); application.Shutdown(); }
@@ -224,6 +233,7 @@ internal static class Check
       dynamic slide = deck.Slides.Add(1, 12);
       if (timer)
       {
+        deck.SlideMaster.Theme.ThemeColorScheme.Colors(5).RGB = 0x7C309B;
         Automatic((object)excel, (object)sheet, (object)ppt, (object)deck, (object)slide);
         return;
       }

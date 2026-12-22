@@ -90,6 +90,7 @@ async function check() {
   const text =
     "Zur Auswahl stehen 23 Vorschläge. Bitte prüfe die drei Entwürfe.";
   let calls = 0;
+  const pages = [];
   const host = ghostHost(
     path.resolve(
       process.argv[2] && !process.argv[2].startsWith("--")
@@ -101,6 +102,7 @@ async function check() {
     undefined,
     {
       describe: () => ({ provider: "chatgpt" }),
+      navigate: (page) => pages.push(page),
       accountKey: () => "a".repeat(64),
       profile: async (scan) => ({
         key: "a".repeat(64),
@@ -151,12 +153,23 @@ async function check() {
     console.log("OK", name);
   }
   try {
-    await ui("Opensky  ·  ChatGPT");
-    await ui("Gestaltung und Ton", "expand");
+    await ui("An ChatGPT senden");
+    await ui("Quellen und Gedächtnis", true);
+    await ui("Datenquellen", true);
+    await ui("Assistent öffnen", true);
+    await ui("KI und Sprache", true);
+    await ui("Zurück", true);
+    assert.deepEqual(pages, ["assistant", "settings"]);
+    await ui("Gestaltung und Ton", true);
+    await ui("Profil und Skills", true);
     await ui("Meine Codex-Skills prüfen", true);
     await ui("Vorschlag übernehmen");
     // Checking a suggested style must not apply it without confirmation.
+    await ui("Zurück", true);
+    await ui("Darstellung", true);
     await ui("Stil bei KI-Entwürfen verwenden", "toggle");
+    await ui("Zurück", true);
+    await ui("Gestaltung und Ton", true);
     surface.focus();
     await ui("Vorschläge aktivieren", true);
     await wait(750);
@@ -172,6 +185,8 @@ async function check() {
     assert.equal(calls, 1);
     host.pause();
     await ui("Vorschläge pausiert");
+    await ui("GhostCursor beenden", true);
+    assert.equal(pages.at(-1), "quit");
   } finally {
     host.close();
     const [code] = await exited;

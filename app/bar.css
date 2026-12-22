@@ -1,4 +1,40 @@
 /* The bar and the sheet that opens below it. See design/COMPONENTS.md. */
+#bar.ghost {
+  color-scheme: light;
+  --surface: linear-gradient(
+    135deg,
+    var(--color-on-light),
+    color-mix(in srgb, var(--color-daylight) 68%, var(--color-key-face))
+  );
+  --color-on-light: white;
+  --color-text: color-mix(in srgb, var(--color-surface-bottom) 55%, black);
+  --color-text-2: var(--color-on-light-2);
+  --color-text-3: color-mix(in srgb, var(--color-on-light-2) 85%, white);
+  --color-line: color-mix(in srgb, var(--color-on-light-2) 16%, transparent);
+  --color-fill: color-mix(in srgb, var(--color-on-light-2) 8%, transparent);
+  --color-fill-hover: var(--color-key-face);
+  --color-well: color-mix(in srgb, white 80%, transparent);
+  --color-primary: var(--color-accent);
+  --color-ice: var(--color-accent);
+  --color-outline: var(--color-off);
+  --color-ok: color-mix(in srgb, seagreen 80%, black);
+  --color-warn: color-mix(in srgb, darkorange 55%, black);
+  --color-stop: color-mix(in srgb, crimson 80%, black);
+  color: var(--color-text);
+  border-radius: var(--radius-sheet);
+}
+#bar.ghost .sw::after {
+  background: var(--color-on-light);
+}
+#bar.ghost .btn.pri:hover {
+  background: var(--color-indigo);
+}
+#bar.ghost .rnd.mic {
+  color: var(--color-on-light);
+}
+#bar.ghost #settings {
+  scrollbar-color: var(--color-line) transparent;
+}
 #bar {
   --command-height: 42px;
   border-radius: var(--radius-sheet);

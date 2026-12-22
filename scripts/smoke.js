@@ -1721,6 +1721,17 @@ app
       await run("closeSettings()");
     }
     console.log("Korean and Chinese bar and settings passed");
+    await run(
+      'setUiLanguage("de-DE"); applyPrefs({...prefs,locale:"de-DE", unified:true}); openSettings("main")',
+    );
+    await check(
+      'document.title==="GhostCursor" && panel.classList.contains("ghost") && panel.scrollWidth<=panel.clientWidth',
+    );
+    await check(
+      '$("settings").querySelector("button.ln").innerText.includes("GhostCursor") && input.placeholder.includes("GhostCursor")',
+    );
+    await run("closeSettings()");
+    console.log("GhostCursor workspace and assistant settings passed");
     // Quit is in the menu. Only an entry the menu offers can do something.
     const { Presence, entries } = require("../app/presence");
     assert.equal(

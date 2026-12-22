@@ -490,7 +490,22 @@ test("the private model only starts when all of it is here", async (t) => {
   device.close();
 });
 
+test("low disk space stops the model before a network request", async (t) => {
+  t.mock.method(fs, "statfsSync", () => ({ bavail: 1, bsize: 4096 }));
+  const request = t.mock.fn();
+  const device = new OnDevice({
+    folder: folder(t),
+    server: { available: () => true, close() {} },
+    request,
+  });
+  await device.download();
+  assert.equal(device.state().state, "space");
+  assert.equal(request.mock.callCount(), 0);
+  device.close();
+});
+
 test("a stopped model download says so and keeps its place", async (t) => {
+  t.mock.method(fs, "statfsSync", () => ({ bavail: 10_000_000, bsize: 4096 }));
   const states = [];
   const device = new OnDevice({
     folder: folder(t),
@@ -509,6 +524,7 @@ test("a stopped model download says so and keeps its place", async (t) => {
 });
 
 test("cancelling the local model waits for cleanup and resumes the same file", async (t) => {
+  t.mock.method(fs, "statfsSync", () => ({ bavail: 10_000_000, bsize: 4096 }));
   const ranges = [];
   const received = Promise.withResolvers();
   const device = new OnDevice({
@@ -530,8 +546,11 @@ test("cancelling the local model waits for cleanup and resumes the same file", a
       };
     },
   });
-  device.download();
-  await received.promise;
+  const attempt = device.download();
+  await Promise.race([
+    received.promise,
+    attempt.then(() => assert.fail("Download ended before receiving data")),
+  ]);
   await device.cancel();
   assert.equal(device.state().state, "idle");
   assert.equal(device.state().done, 50);

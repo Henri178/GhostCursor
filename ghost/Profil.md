@@ -16,8 +16,8 @@ Für die Gestaltung gilt „Stil = Office“ für die gewohnte Darstellung, „S
 
 ## In GhostCursor
 
-1. Pausiere die Leiste. Prüfe in Opensky das angemeldete Konto und wähle unter **Quellen und Gedächtnis** das richtige Projekt.
-2. Kopiere **nur die Antwortzeile** in das Textfeld unter **Gestaltung und Ton**. Wähle **Text lokal auswerten**.
+1. Pausiere die Leiste. Prüfe in Opensky das angemeldete Konto und wähle unter **Quellen und Gedächtnis → Gedächtnis** das richtige Projekt.
+2. Kopiere **nur die Antwortzeile** in das Textfeld unter **Gestaltung und Ton → Profil und Skills**. Wähle **Text lokal auswerten**.
 3. Vergleiche die Vorschau mit deinem Wunsch und wähle **Vorschlag übernehmen**. Ausgelassene Felder behalten ihren bisherigen Wert. **Gestaltung zurücksetzen** stellt die Standardwerte für dieses Profil wieder her.
 
 Bei der Vorgabe „Kundenmails bitte siezen“ genügt zum Beispiel `Ton = Sie`. Folien und Tabellen behalten ihre Gestaltung. Wenn du für ein anderes Projekt Violett mit Aptos und höchstens vier Aussagen möchtest, genügt dort `Stil = Studio, maximal 4 Punkte`.

@@ -14,10 +14,15 @@ internal sealed partial class Card : Window
 {
   private readonly StackPanel root = new();
   private readonly Border frame;
-  private readonly Brush secondary = Ink("#49617B"), ice = Ink("#225CEE");
+  private readonly Grid canvas = new();
+  internal StackPanel Body => root;
+  private readonly Brush secondary = Ink("#606477"), ice = Ink("#1953E6");
+  private static readonly Brush TextInk=Ink("#0A0B13");
+  private static readonly Brush Primary=new LinearGradientBrush(Ink("#4787FF").Color,Ink("#1452F2").Color,74);
   private readonly Action pause, skip;
   private readonly Action<Suggestion, Idea> accept;
   private bool anchored = true;
+  internal bool Unified { get; set; }
   internal Card(Action pause, Action skip, Action<Suggestion, Idea> accept)
   {
     this.pause = pause; this.skip = skip; this.accept = accept;
@@ -27,20 +32,27 @@ internal sealed partial class Card : Window
     Topmost = true; ShowActivated = false; ShowInTaskbar = true;
     ResizeMode = ResizeMode.NoResize;
     Title = "GhostCursor"; FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
-    Width = 388; UseLayoutRounding = true;
+    Width = 402; UseLayoutRounding = true;
     TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
     frame = new Border
     {
       Child = root,
-      Background = new LinearGradientBrush(Color.FromArgb(251, 250, 253, 255), Color.FromArgb(246, 226, 238, 253), 90),
-      CornerRadius = new(19),
+      Background = new LinearGradientBrush(Color.FromRgb(249,249,252), Color.FromRgb(234,238,249), 34),
+      CornerRadius = new(20),
       Padding = new(16, 12, 16, 16),
-      BorderBrush = Ink("#BACFE9"),
+      BorderBrush = Brushes.White,
+      Margin = new(9),
       BorderThickness = new(1)
     };
-    Content = frame;
+    canvas.Children.Add(new Border
+    {
+      CornerRadius=frame.CornerRadius, Margin=frame.Margin, Background=Brushes.White,
+      Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius=13,ShadowDepth=3,Direction=270,Color=Ink("#5A699C").Color,Opacity=0.24 }
+    });
+    canvas.Children.Add(frame);
+    Content = canvas;
     SizeChanged += (_, _) => Place();
-    KeyDown += (_, e) => { if (e.Key == Key.Escape) skip(); };
+    KeyDown += (_, e) => { if (e.Key == Key.Escape) { if (inSettings && page!=0) Page(ParentPage()); else skip(); } };
     Welcome();
   }
   private void Place()
@@ -52,7 +64,7 @@ internal sealed partial class Card : Window
   private TextBlock Label(string text, double size = 13, Brush? color = null, bool bold = false) => new()
   {
     Text = text,
-    Foreground = color ?? Ink("#102947"),
+    Foreground = color ?? TextInk,
     FontSize = size,
     FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
     TextWrapping = TextWrapping.Wrap,
@@ -63,8 +75,9 @@ internal sealed partial class Card : Window
     var b = new Button
     {
       Content = caption,
-      Foreground = primary ? Brushes.White : Ink("#173555"),
-      Background = primary ? ice : Ink("#D3E4F9"),
+      HorizontalContentAlignment=HorizontalAlignment.Center,
+      Foreground = primary ? Brushes.White : Ink("#343748"),
+      Background = primary ? Primary : Ink("#E2E6F2"),
       BorderThickness = new(0),
       FontSize = 13,
       FontWeight = FontWeights.SemiBold,
@@ -74,28 +87,33 @@ internal sealed partial class Card : Window
       ToolTip = hint ?? caption
     };
     var border = new FrameworkElementFactory(typeof(Border));
-    border.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
+    border.SetValue(Border.CornerRadiusProperty, new CornerRadius(12));
     border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(BackgroundProperty));
     border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(PaddingProperty));
     var content = new FrameworkElementFactory(typeof(ContentPresenter));
-    content.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+    content.SetValue(HorizontalAlignmentProperty, new TemplateBindingExtension(HorizontalContentAlignmentProperty));
     content.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
     border.AppendChild(content);
     b.Template = new ControlTemplate(typeof(Button)) { VisualTree = border };
     var fill = b.Background;
-    b.MouseEnter += (_, _) => b.Background = primary ? Ink("#1348C9") : Ink("#BCD7FF");
+    b.MouseEnter += (_, _) => b.Background = primary ? Ink("#164FE1") : Ink("#D7DFF1");
     b.MouseLeave += (_, _) => b.Background = fill;
     AutomationProperties.SetName(b, hint ?? caption);
+    b.GotKeyboardFocus += (_, _) => b.Background = primary ? Ink("#1049C5") : Ink("#CCD9F6");
+    b.LostKeyboardFocus += (_, _) => b.Background = fill;
     b.Click += (_, _) => handler();
     return b;
   }
   private void Header(bool running, bool mini = false)
   {
-    Width = mini ? 316 : 388;
-    frame.Padding = new Thickness(16, mini ? 8 : 12, 12, mini ? 8 : 16);
+    inSettings=false;
+    Width = mini ? 354 : 448;
+    frame.Padding = new Thickness(16, mini ? 9 : 18, 16, mini ? 10 : 19);
     root.Children.Clear();
-    var row = new DockPanel();
-    var quit = Btn("×", Close, false, "GhostCursor beenden");
+    var row = new DockPanel { Margin=new(5,0,1,0) };
+    var quit = Btn("×", () => { if (Unified && Navigate!=null) Navigate("quit"); else Close(); }, false, "GhostCursor beenden");
+    quit.Content=Glyph("close",14);
+    quit.MinHeight=26;quit.Height=26;quit.Width=26;quit.Padding=new(0);
     DockPanel.SetDock(quit, Dock.Right); row.Children.Add(quit);
     if (running)
     {
@@ -103,8 +121,21 @@ internal sealed partial class Card : Window
       stop.Margin = new(0, 0, 6, 0);
       DockPanel.SetDock(stop, Dock.Right); row.Children.Add(stop);
     }
-    var mark = Label("◈", 23, ice, true); mark.Margin = new(0, 0, 8, 2); row.Children.Add(mark);
-    var title = Label("GhostCursor", 15, null, true);
+    if (Unified && mini && running)
+    {
+      var ask = Btn("Fragen", () => Navigate?.Invoke("assistant"), false, "Assistent öffnen");
+      ask.Margin = new(0,0,6,0);
+      DockPanel.SetDock(ask,Dock.Right); row.Children.Add(ask);
+    }
+    var mark=Glyph("brand",24);
+    mark.Margin=new(0,0,11,0);
+    if (Unified)
+    {
+      mark.Cursor=Cursors.Hand;mark.ToolTip="Assistent öffnen";
+      mark.MouseLeftButtonUp+=(_,_)=>Navigate?.Invoke("assistant");
+    }
+    row.Children.Add(mark);
+    var title = Label("GhostCursor", 16, null, true);
     title.Cursor = Cursors.SizeAll;
     title.MouseLeftButtonDown += (_, e) => { if (e.LeftButton == MouseButtonState.Pressed) { anchored = false; DragMove(); } };
     row.Children.Add(title);
@@ -113,6 +144,7 @@ internal sealed partial class Card : Window
   internal void Welcome(bool paused = false)
   {
     Header(false);
+    inSettings=true;
     Settings(paused);
   }
   internal void Idle(string hint, bool running = true)
@@ -133,19 +165,21 @@ internal sealed partial class Card : Window
         ? new Image { Source = prepared, Height = 151, Stretch = Stretch.Fill }
         : new Preview(data, chosen, proposal.Style) { Height = 151, ClipToBounds = true };
     AutomationProperties.SetName(graph, "Vorschau " + NameFor(chosen) + " · " + data.Title);
-    root.Children.Add(new Border { Background = Ink("#101F41"), CornerRadius = new(12), Padding = new(9, 12, 9, 8), Child = graph });
+    root.Children.Add(new Border { Background = Ink("#FAFBFF"), CornerRadius = new(12), Padding = new(9, 12, 9, 8), Child = graph });
     if (proposal.Options.Length > 1)
     {
-      var choices = new UniformGrid { Rows = 1, Margin = new(0, 9, -4, 0) };
+      var choices = new UniformGrid { Rows = 1, Margin = new(0, 3, 0, 3) };
       foreach (var kind in proposal.Options.OrderBy(i => i))
       {
-        var button = Btn(NameFor(kind), () => Offer(proposal, kind), chosen == kind);
+        var button = Segment(NameFor(kind), () => Offer(proposal, kind), chosen == kind);
         button.Padding = new(1, 6, 1, 6); button.Margin = new(0, 0, 4, 0); choices.Children.Add(button);
       }
-      root.Children.Add(choices);
+      root.Children.Add(Well(choices,new(0,10,0,0)));
     }
     string detail = chosen is Idea.Table or Idea.Points && data.Count > 5 ? $" · Vorschau 5 von {data.Count}" : "";
-    var target = Label(proposal.To.Label + detail + (proposal.Style is { Look: not Look.Native } s ? " · " + s.Name : ""), 13, secondary);
+    string look = proposal.Style is { Look: not Look.Native } s ? " · " + s.Name :
+      chosen is Idea.Line or Idea.Bar or Idea.Column ? " · Farben der Präsentation" : "";
+    var target = Label(proposal.To.Label + detail + look, 13, secondary);
     target.Margin = new(1, 14, 0, 12); root.Children.Add(target);
     var actions = new DockPanel();
     var discard = Btn("Verwerfen", skip); discard.Margin = new(0, 0, 8, 0);
@@ -163,11 +197,11 @@ internal sealed partial class Card : Window
   };
   internal void Export(string path)
   {
-    frame.Measure(new Size(Width, double.PositiveInfinity));
-    frame.Arrange(new Rect(0, 0, Width, frame.DesiredSize.Height));
-    frame.UpdateLayout();
-    var p = new RenderTargetBitmap((int)Width * 2, (int)Math.Ceiling(frame.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
-    p.Render(frame);
+    canvas.Measure(new Size(Width, double.PositiveInfinity));
+    canvas.Arrange(new Rect(0, 0, Width, canvas.DesiredSize.Height));
+    canvas.UpdateLayout();
+    var p = new RenderTargetBitmap((int)Width * 2, (int)Math.Ceiling(canvas.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
+    p.Render(canvas);
     var file = new PngBitmapEncoder(); file.Frames.Add(BitmapFrame.Create(p));
     using var output = File.Create(path); file.Save(output);
   }

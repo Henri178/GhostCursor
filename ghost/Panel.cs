@@ -49,6 +49,11 @@ internal sealed partial class Panel
     thread.Start();
     worker = started.Task.GetAwaiter().GetResult();
     card = new Card(Toggle, Skip, Accept);
+    card.Navigate = page =>
+    {
+      if (!writing && !connecting && card.Hosted && (!enabled || page is "assistant" or "quit"))
+        Send(new { kind = "navigate", version, page });
+    };
     card.ScanSkills = () => Send(new { kind = "skills", version });
     card.ActionRequested = ActOnDraft;
     card.Selected = SelectDraft;
@@ -72,6 +77,16 @@ internal sealed partial class Panel
       while (await reader.ReadLineAsync().ConfigureAwait(false) is string command)
       {
         if (command == "close") break;
+        if (command == "reveal" || command=="park")
+        {
+          await card.Dispatcher.InvokeAsync(() =>
+          {
+            if (command=="park") { if (!enabled && !writing) card.Hide(); }
+            else if (!card.IsVisible) card.Show();
+            else if (card.WindowState == WindowState.Minimized) card.WindowState=WindowState.Normal;
+          });
+          continue;
+        }
         if (command.StartsWith('{')) { await card.Dispatcher.InvokeAsync(() => Receive(command)); continue; }
         if (command == "pause") await card.Dispatcher.InvokeAsync(() => { if (enabled && !writing) Toggle(); });
       }
@@ -101,6 +116,7 @@ internal sealed partial class Panel
     Send(new { kind = "state", version, enabled, analysis = useAnswers, shared, useStyle });
     if (enabled)
     {
+      card.ResetNavigation();
       bool save = card.SaveChoices, calendar = card.Availability, join = card.Join;
       var path = save ? card.LearningPath : null;
       worker.InvokeAsync(() =>
@@ -207,10 +223,21 @@ internal sealed partial class Panel
     var w = new OfficeWindow(0, 0, 0, "POWERPNT", "");
     var dest = new Destination(w, "", 0, 3, 0, false);
     var fake = new Source(w, "", "", x);
-    demo.Hosted=true; demo.Provider="ChatGPT"; demo.Welcome();
+    demo.Hosted=demo.Unified=true; demo.Provider="ChatGPT"; demo.Welcome();
     demo.Export("../work/ghost-start.png");
-    var settings = (System.Windows.Controls.StackPanel)((System.Windows.Controls.Border)demo.Content).Child;
-    settings.Children.OfType<System.Windows.Controls.Expander>().Last().IsExpanded=true;
+    demo.Automatic = true;
+    demo.Welcome();
+    demo.Export("../work/ghost-enabled.png");
+    demo.Automatic=false;
+    demo.Page(1);
+    demo.Export("../work/ghost-sources.png");
+    demo.Page(3);
+    demo.Export("../work/ghost-profile.png");
+    demo.Page(4);
+    demo.Export("../work/ghost-data.png");
+    demo.Page(5);
+    demo.Export("../work/ghost-memory.png");
+    demo.Page(6);
     demo.Export("../work/ghost-design.png");
     var browser = new Surface(1,1,1, Tool.Browser);
     var sample = new Sample(browser, "Bitte prüfe bis Freitag die neuen Zahlen. Der Umsatz stieg im vierten Quartal um 12 Prozent. Die erste Filiale soll im Mai öffnen.");
