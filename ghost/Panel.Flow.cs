@@ -150,7 +150,8 @@ internal sealed partial class Panel
   }
 
   internal static bool Assisted(Proposal p, Draft d) =>
-    p.Input.Source.Tool != Tool.Other && p.Input.Paths == null && d.Kind is TaskKind.Brief or TaskKind.Reply or TaskKind.Slides or TaskKind.Tasks or TaskKind.Fix or TaskKind.Notes or TaskKind.Polish;
+    !Foreground.LocalOnly(p.Input.Source.Tool) && !Foreground.LocalOnly(p.Target.Tool) &&
+    p.Input.Paths == null && d.Kind is TaskKind.Brief or TaskKind.Reply or TaskKind.Slides or TaskKind.Tasks or TaskKind.Fix or TaskKind.Notes or TaskKind.Polish;
 
   private void SelectDraft(Draft item)
   {
@@ -300,7 +301,7 @@ internal sealed partial class Panel
       if (watchApps || watchMail || useAnswers || moreApps)
       {
         Sample? sample = null;
-        if ((!flow.IsAnswer || flow.MayLink && surface.Tool is Tool.Notes or Tool.Word or Tool.Browser) && (surface.Tool == Tool.Other ? moreApps : watchApps || watchMail && surface.Tool == Tool.Mail))
+        if ((!flow.IsAnswer || flow.MayLink && surface.Tool is Tool.Notes or Tool.Word or Tool.Browser) && (Foreground.LocalOnly(surface.Tool) ? moreApps : watchApps || watchMail && surface.Tool == Tool.Mail))
         {
           sample = Foreground.Capture(surface, window, watchMail);
           if (flow.IsAnswer && sample != null && flow.AlreadyKnown(sample)) sample = null;

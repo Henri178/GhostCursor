@@ -29,7 +29,7 @@ internal sealed class Preferences
             (!c.Path.Via.HasValue || Enum.IsDefined(c.Path.Via.Value)) && Enum.IsDefined(c.Path.Kind) && Enum.IsDefined(c.Path.Topic) &&
             c.Yes is >= 0 and <= 100 && c.No is >= 0 and <= 100) counts[c.Path] = c;
     }
-    catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
     { StorageError = true; }
   }
 
@@ -73,10 +73,44 @@ internal sealed class Preferences
     return Math.Clamp(total, -8, 8);
   }
 
+  internal bool Avoid(IReadOnlyList<Tool> route,TaskKind kind,Topic topic)
+  {
+    var key = Keys(route,kind,topic).Last();
+    return counts.TryGetValue(key,out var c) && c.No >= 3 && c.No >= 3 * (c.Yes + 1);
+  }
+
+  private static Topic Shape(Selection x) => (x.Temporal,x.Series > 1) switch
+  {
+    (true,true)=>Topic.MultiTimeSeries, (true,false)=>Topic.TimeSeries,
+    (false,true)=>Topic.MultiCategories, _=>Topic.Categories
+  };
+  private static TaskKind ChartKind(Idea i) => i switch
+  {
+    Idea.Bar=>TaskKind.ChartBar, Idea.Line=>TaskKind.ChartLine,
+    Idea.Column=>TaskKind.ChartColumn, Idea.Table=>TaskKind.ChartTable,
+    _=>throw new ArgumentOutOfRangeException(nameof(i))
+  };
+  internal void ChartChoice(Selection data, Idea idea, bool accepted)
+  {
+    if (!data.Prose && idea != Idea.Points)
+      Learn([Tool.Excel,Tool.Slides],ChartKind(idea),accepted,Shape(data));
+  }
+  internal Idea[] Order(Selection data,Idea[] eligible)
+  {
+    if (data.Prose || eligible.Length < 2) return eligible;
+    int Votes(Idea idea) => counts.TryGetValue(new(Tool.Excel,null,Tool.Slides,ChartKind(idea),Shape(data)),out var c)
+      ? c.Yes-c.No : 0;
+    var ranked = eligible.OrderByDescending(Votes).ToArray();
+    return Votes(ranked[0]) >= 2 && Votes(ranked[0]) > Votes(ranked[1]) ? ranked : eligible;
+  }
+
   internal Tool? Next(Tool from, Draft[] available, Topic topic = Topic.General)
+    => NextKind(from,available.Select(d=>d.Kind).ToArray(),topic);
+
+  internal Tool? NextKind(Tool from, IReadOnlyCollection<TaskKind> available, Topic topic)
   {
     var eligible = counts.Values.Where(c => c.Path.Source == from && c.Path.Target != from &&
-        c.Path.Via == null && available.Any(a => a.Kind == c.Path.Kind)).ToArray();
+        c.Path.Via == null && available.Contains(c.Path.Kind)).ToArray();
     var specific = eligible.Where(c => c.Path.Topic == topic).ToArray();
     var candidates = (specific.Length > 0 ? specific : eligible.Where(c => c.Path.Topic == Topic.General))
       .GroupBy(c => c.Path.Target)

@@ -3,6 +3,7 @@ namespace GhostCursor;
 internal sealed class Session
 {
   internal Design Style { get; set; } = Design.Default;
+  internal Preferences Choices { get; init; } = new();
   private Source? sampled;
   private OfficeWindow? sourceWindow;
   private long touched, quietUntil;
@@ -11,7 +12,7 @@ internal sealed class Session
   private void Prepare(Selection data)
   {
     if (prepared != null) return;
-    var options = intent.Rank(data);
+    var options = Choices.Order(data,intent.Rank(data));
     image = Preview.Prepare(data, options[0], Style);
     prepared = options;
   }
@@ -28,6 +29,7 @@ internal sealed class Session
   }
   internal void Skip()
   {
+    if (Current is { To.Word: false } plan) Choices.ChartChoice(plan.From.Data,plan.Options[0],false);
     dismissed = Current?.To;
     Current = null;
     quietUntil = time() + 900;
@@ -76,6 +78,10 @@ internal sealed class Session
     if (!focused() || !plan.From.Matches(plan.From.Window.Capture()) || plan.To != plan.To.Window.Target() || !focused())
       throw new InvalidOperationException("Auswahl oder Ziel geändert");
     Writer.Apply(plan, chosen, focused);
-    if (!plan.To.Word) intent.Learn(plan.From.Data, chosen);
+    if (!plan.To.Word)
+    {
+      intent.Learn(plan.From.Data, chosen);
+      Choices.ChartChoice(plan.From.Data,chosen,true);
+    }
   }
 }

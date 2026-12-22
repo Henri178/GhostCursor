@@ -70,6 +70,7 @@ internal static class Check
       Simulate(x, y);
       FlowChecks.Run(Expect);
       JourneyChecks.Run(Expect);
+      StudioChecks.Run(Expect,x,y);
       if (args.Contains("--preview")) Panel.RenderSample(x, y);
       if (args.Contains("--office")) Real(args.Contains("--timer"));
       return 0;

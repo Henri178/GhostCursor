@@ -105,8 +105,8 @@ internal sealed partial class Panel
       var path = save ? card.LearningPath : null;
       worker.InvokeAsync(() =>
       {
-        session = new Session { Style = design };
         profile = new Preferences(path);
+        session = new Session { Style = design, Choices = profile };
         flow = new Flow(profile, calendar ? Outlook.Availability : null, join: join, design: design);
       });
       Status("Bereit · Auswahl markieren"); poll.Start();

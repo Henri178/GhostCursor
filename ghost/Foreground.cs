@@ -28,12 +28,20 @@ internal static class Foreground
       "BLENDER" => Tool.Blender,
       "PHOTOSHOP" => Tool.Photoshop,
       "WINWORD" or "POWERPNT" or "EXCEL" or "EXPLORER" => null,
-      _ when extended && pid != Environment.ProcessId && Additional(p.ProcessName) => Tool.Other,
+      _ when extended && pid != Environment.ProcessId && Additional(p.ProcessName) => Category(p.ProcessName),
       _ => null
     };
     return kind.HasValue ? new(handle, pid, p.StartTime.Ticks, kind.Value) : null;
   }
 
+  internal static Tool Category(string process) => process.ToUpperInvariant() switch
+  {
+    "TEAMS" or "MS-TEAMS" or "SLACK" or "DISCORD" or "SIGNAL" or "WHATSAPP" or "TELEGRAM" => Tool.Chat,
+    "NOTION" or "OBSIDIAN" or "ONENOTE" or "EVERNOTE" or "JOPLIN" or "LOGSEQ" => Tool.Notebook,
+    "FIGMA" or "CANVA" or "ILLUSTRATOR" or "INDESIGN" or "INKSCAPE" or "AFFINITYDESIGNER" => Tool.Canvas,
+    _ => Tool.Other
+  };
+  internal static bool LocalOnly(Tool tool) => tool is Tool.Other or Tool.Chat or Tool.Notebook or Tool.Canvas;
   internal static bool Additional(string name) =>
     !System.Text.RegularExpressions.Regex.IsMatch(name,
       @"password|vault|bitwarden|keepass|lastpass|dashlane|authenticat|credential|logon|consent|terminal|powershell|pwsh|conhost|^cmd$|^wsl|^ssh|putty|mstsc|remotedesktop|^lockapp|ghostcursor",
@@ -47,7 +55,8 @@ internal static class Foreground
     {
       Tool.Word => SelectedWord(office!),
       Tool.Mail when mail => Outlook.ReadMail(active) ?? SelectedText(active),
-      Tool.Mail or Tool.Notes or Tool.Code or Tool.Browser or Tool.Other => SelectedText(active),
+      Tool.Mail or Tool.Notes or Tool.Code or Tool.Browser => SelectedText(active),
+      _ when LocalOnly(active.Tool) => SelectedText(active),
       _ => null
     };
     if (string.IsNullOrWhiteSpace(text)) return null;

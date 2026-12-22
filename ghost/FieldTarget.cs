@@ -12,7 +12,7 @@ internal record FieldTarget(Surface Window, string Identity)
 
   private static (FieldTarget? Target, ValuePattern? Value) Resolve(Surface active)
   {
-    if (active.Tool is not (Tool.Browser or Tool.Other or Tool.Notes) ||
+    if (active.Tool is not (Tool.Browser or Tool.Notes) && !Foreground.LocalOnly(active.Tool) ||
         OfficeWindow.GetForegroundWindow() != active.Handle) return default;
     var edit = AutomationElement.FocusedElement;
     if (edit == null) return default;

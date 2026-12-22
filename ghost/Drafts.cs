@@ -11,6 +11,33 @@ internal static class Drafts
     !Secret.IsMatch(text) && !text.Any(c => char.IsControl(c) && c is not '\n' and not '\r' and not '\t');
   internal static string Short(string text, int limit) => text.Length <= limit ? text : text[..(limit - 1)].TrimEnd() + "…";
 
+  // Only from a previously validated text selection. Keep the requested format
+  // separate from the user's project defaults, even when they conflict.
+  internal static Draft ForDestination(Sample input, Tool target, Design design)
+  {
+    if (!Allowed(input.Text) || input.Paths != null) throw new InvalidOperationException();
+    var lines = Regex.Split(input.Text.Trim(), @"[\r\n]+|(?<=[!?])\s+|(?<=\D\.)\s+(?=\p{Lu})")
+      .Where(x=>x.Trim().Length>0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    if (lines.Length == 0) throw new InvalidOperationException();
+    if (target == Tool.Chat)
+    {
+      var priorities = lines.Where(x=>Action.IsMatch(x) || x.EndsWith('?'));
+      var message = new[] { lines[0] }.Concat(priorities).Concat(lines).Distinct().Take(3);
+      return new(TaskKind.Message,"Kurze Nachricht",Short(string.Join("\n",message),480));
+    }
+    if (target != Tool.Canvas) throw new InvalidOperationException();
+    string Find(string pattern) => string.Join(" · ",Regex.Matches(input.Text, pattern,RegexOptions.IgnoreCase)
+      .Select(m=>m.Value).Distinct(StringComparer.OrdinalIgnoreCase).Take(4));
+    var format = Find(@"\b(?:\d{2,5}\s*[×x]\s*\d{2,5}(?:\s*(?:px|mm|cm))?|(?:16:9|9:16|4:5|1:1)|A[0-6])\b");
+    var ink = Find(@"(?<!\w)#(?:[0-9a-f]{6}|[0-9a-f]{3})\b");
+    List<string> parts = [Short(lines[0],160)];
+    if (format.Length>0) parts.Add("Format   " + format);
+    if (ink.Length>0) parts.Add("Farben im Text   " + ink);
+    parts.Add($"Projektstil   {design.Name} · {design.Font} · {design.Accent}");
+    parts.AddRange(lines.Skip(1).Where(x=>Action.IsMatch(x)).Take(design.Points).Select(x=>"☐ "+Short(x,160)));
+    return new(TaskKind.Creative,"Designbriefing",string.Join("\n\n",parts));
+  }
+
   internal static Draft[] Build(Sample input, DateTime now, Func<Slot, Slot>? calendar, Design? design = null)
   {
     var style = design ?? Design.Default;

@@ -3,7 +3,8 @@ using System.Text.RegularExpressions;
 namespace GhostCursor;
 
 // Stable enum values are used as anonymous categories in the learning file.
-internal enum Topic { General, Error, Appointment, Assignment, Research, Pictures, Documents, Question, Presentation, Correspondence }
+internal enum Topic { General, Error, Appointment, Assignment, Research, Pictures, Documents, Question, Presentation, Correspondence,
+  TimeSeries, Categories, MultiTimeSeries, MultiCategories }
 
 internal static class Context
 {

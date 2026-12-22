@@ -1,7 +1,8 @@
 namespace GhostCursor;
 
-internal enum Tool { Browser, Mail, Files, Code, Word, Slides, Blender, Photoshop, Notes, Excel, Opensky, Other }
-internal enum TaskKind { Brief, Slides, Reply, Calendar, Fix, Polish, Organize, Render, Layers, Notes, Tasks, Combine }
+internal enum Tool { Browser, Mail, Files, Code, Word, Slides, Blender, Photoshop, Notes, Excel, Opensky, Other, Chat, Notebook, Canvas }
+internal enum TaskKind { Brief, Slides, Reply, Calendar, Fix, Polish, Organize, Render, Layers, Notes, Tasks, Combine,
+  Message, Creative, ChartColumn, ChartLine, ChartBar, ChartTable }
 internal record Surface(nint Handle, int Pid, long Born, Tool Tool);
 internal record Sample(Surface Source, string Text, string[]? Paths = null, TaskKind? Hint = null)
 {
@@ -50,6 +51,8 @@ internal sealed class Flow
   private long first, seen;
   private bool dismissed;
   private Draft[] prepared = [];
+  private Draft? anticipated;
+  internal Draft? Anticipated => anticipated;
   private readonly List<Tool> route = [];
   internal Proposal? Current { get; private set; }
   internal bool HasInput => input != null;
@@ -74,7 +77,8 @@ internal sealed class Flow
   internal static string Name(Tool tool) => tool switch
   {
     Tool.Other => "Weitere App", Tool.Files => "Explorer", Tool.Slides => "PowerPoint", Tool.Mail => "Outlook",
-    Tool.Notes => "Editor", Tool.Code => "VS Code", _ => tool.ToString()
+    Tool.Notes => "Editor", Tool.Code => "VS Code", Tool.Notebook => "Notizen", Tool.Canvas => "Design",
+    Tool.Opensky => "Assistent", _ => tool.ToString()
   };
 
   internal Flow(Preferences preferences, Func<Slot, Slot>? calendar = null, Func<long>? clock = null, Func<DateTime>? date = null, bool join = false, Design? design = null)
@@ -95,6 +99,7 @@ internal sealed class Flow
     dismissed = false;
     route.Clear();
     prepared = [];
+    anticipated = null;
     Prediction = null;
   }
 
@@ -124,7 +129,12 @@ internal sealed class Flow
       prepared = Drafts.Build(input, date(), calendar, design);
       if (!Ready) { dismissed = true; return; }
       topic = Context.Classify(input, prepared);
-      var likely = preferences.Next(input.Source.Tool, prepared, topic);
+      var possible = prepared.Select(d => d.Kind).ToList();
+      if (input.Paths == null && input.Source.Tool != Tool.Code)
+        possible.AddRange([TaskKind.Creative,TaskKind.Message]);
+      var likely = preferences.NextKind(input.Source.Tool, possible, topic);
+      if (likely is Tool.Chat or Tool.Canvas && possible.Contains(TaskKind.Message))
+        anticipated = Drafts.ForDestination(input,likely.Value,design);
       Prediction = likely.HasValue ? "Oft danach · " + Name(likely.Value) : null;
     }
     if (route[^1] != active.Tool)
@@ -149,10 +159,13 @@ internal sealed class Flow
       if (draft.Kind == TaskKind.Combine && weight > 0 && active.Tool is Tool.Word or Tool.Slides or Tool.Mail &&
           (IsAnswer || history.Any(x => x.Input.Source.Tool == Tool.Opensky))) weight += 6;
       if (draft.Kind == input.Hint && (weight > 0 || active.Tool == Tool.Opensky)) weight += 14;
-      if (topic == Topic.Assignment && draft.Kind == TaskKind.Tasks && active.Tool is Tool.Notes or Tool.Other) weight += 3;
+      if (topic == Topic.Assignment && draft.Kind == TaskKind.Tasks && active.Tool is Tool.Notes or Tool.Other or Tool.Notebook) weight += 3;
       return weight;
     }
     var candidates = prepared;
+    if (input.Paths == null && input.Source.Tool != Tool.Code && active.Tool is Tool.Canvas or Tool.Chat)
+      candidates = [..prepared, anticipated != null && Weight(anticipated.Kind,active.Tool,input.Source.Tool) > 0
+        ? anticipated : Drafts.ForDestination(input,active.Tool,design)];
     if (history.Length > 0 && Weight(TaskKind.Combine,active.Tool,input.Source.Tool) > 0)
     {
       var sources = history.Select(x => x.Input).Append(input).ToArray();
@@ -160,7 +173,8 @@ internal sealed class Flow
     }
     var ranked = candidates.Select(d => (draft: d, weight: Score(d)))
       .Where(x => x.weight > 0)
-      .OrderByDescending(x => x.weight + preferences.Bonus(route, x.draft.Kind, topic))
+      .OrderBy(x => input.Hint != x.draft.Kind && preferences.Avoid(route,x.draft.Kind,topic))
+      .ThenByDescending(x => x.weight + preferences.Bonus(route, x.draft.Kind, topic))
       .Select(x => x.draft).ToArray();
     if (ranked.Length > 0)
       Current = new(input, active, office, ranked, route.ToArray(), Prediction, field, history.Length + 1,
@@ -178,6 +192,7 @@ internal sealed class Flow
     if (IsAnswer) { Clear(); return; }
     dismissed = true;
     history = [];
+    anticipated = null;
     Current = null;
     prepared = [];
     Prediction = null;
@@ -185,6 +200,13 @@ internal sealed class Flow
 
   internal static int Weight(TaskKind k, Tool to, Tool from) => (to, k) switch
   {
+    (Tool.Chat, TaskKind.Message) => 13,
+    (Tool.Canvas, TaskKind.Creative) => 13,
+    (Tool.Chat or Tool.Canvas or Tool.Notebook, TaskKind.Tasks) => 8,
+    (Tool.Chat or Tool.Canvas or Tool.Notebook, TaskKind.Brief) => 9,
+    (Tool.Chat or Tool.Canvas or Tool.Notebook, TaskKind.Notes) => 6,
+    (Tool.Notebook, TaskKind.Fix or TaskKind.Organize) => 12,
+    (Tool.Canvas, TaskKind.Layers) => 12,
     (Tool.Opensky, TaskKind.Notes) when from == Tool.Opensky => 10,
     (Tool.Opensky, TaskKind.Tasks or TaskKind.Brief) when from == Tool.Opensky => 8,
     (Tool.Slides, TaskKind.Slides) => 12,

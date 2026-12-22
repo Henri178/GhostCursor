@@ -164,6 +164,7 @@ internal sealed partial class Card
 
   private static string ShortName(TaskKind kind) => kind switch
   {
+    TaskKind.Creative => "Briefing", TaskKind.Message => "Chat",
     TaskKind.Combine => "Quellen", TaskKind.Brief => "Kurzfassung", TaskKind.Reply => "Mail", TaskKind.Tasks => "Aufgaben",
     TaskKind.Polish => "Korrektur", TaskKind.Fix => "Diagnose", TaskKind.Calendar => "Termin",
     TaskKind.Organize => "Ordner", TaskKind.Layers => "Ebenen", TaskKind.Render => "Bilder",
