@@ -131,7 +131,7 @@ internal sealed partial class Card : Window
     heading.MaxHeight = 56; heading.Margin = new(0, 1, 0, 11); root.Children.Add(heading);
     FrameworkElement graph = chosen == proposal.Options[0] && proposal.Image is { } prepared
         ? new Image { Source = prepared, Height = 151, Stretch = Stretch.Fill }
-        : new Preview(data, chosen) { Height = 151, ClipToBounds = true };
+        : new Preview(data, chosen, proposal.Style) { Height = 151, ClipToBounds = true };
     AutomationProperties.SetName(graph, "Vorschau " + NameFor(chosen) + " · " + data.Title);
     root.Children.Add(new Border { Background = Ink("#101F41"), CornerRadius = new(12), Padding = new(9, 12, 9, 8), Child = graph });
     if (proposal.Options.Length > 1)
@@ -145,7 +145,7 @@ internal sealed partial class Card : Window
       root.Children.Add(choices);
     }
     string detail = chosen is Idea.Table or Idea.Points && data.Count > 5 ? $" · Vorschau 5 von {data.Count}" : "";
-    var target = Label(proposal.To.Label + detail, 13, secondary);
+    var target = Label(proposal.To.Label + detail + (proposal.Style is { Look: not Look.Native } s ? " · " + s.Name : ""), 13, secondary);
     target.Margin = new(1, 14, 0, 12); root.Children.Add(target);
     var actions = new DockPanel();
     var discard = Btn("Verwerfen", skip); discard.Margin = new(0, 0, 8, 0);

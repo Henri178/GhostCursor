@@ -1,13 +1,32 @@
-# GhostCursor 0.3.0 für Windows
-
-[Ältere Testversion 0.2.1 mit Opensky herunterladen](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.2.1/GhostCursor-Opensky-x64.exe)
+# GhostCursor 0.4.0 für Windows
 
 Starte **GhostCursor-Opensky-x64.exe** unter Windows x64 mit der .NET 10 Desktop Runtime. Die portable Testversion ist unsigniert. Falls bereits eine andere Opensky-Version läuft, beende sie zuerst über das Tray. Der gemeinsame Start verwendet das vorhandene Opensky-Profil. Der Menüeintrag „GhostCursor“ öffnet die Leiste erneut. Das X beendet die Leiste. Opensky lässt sich separat im Tray beenden. Im Quellcode startet **npm run ghost:start** die integrierte Version. Die kleine **GhostCursor.exe** alleine verarbeitet nur lokale Auswahlen.
 
-## Neu in 0.3.0
+## Gestaltung und Kontext in 0.4.0
 
-- Opensky erkennt bei einer eindeutigen Frage lokal, ob du beispielsweise eine Folie, eine Mail oder eine Aufgabenliste erwartest. Nur die fertige Antwort und die passende Kategorie gelangen an die Leiste. Sie erhält weder deine Frage noch eine Bildschirmaufnahme. Der Hinweis verändert die Reihenfolge der verfügbaren Vorschläge.
-- Unter **Quellen und Gedächtnis** kannst du verwandte Markierungen verknüpfen. Markiere einen Text im Browser und eine zweite Notiz zum selben Thema im Editor oder in Word. Bei zwei gemeinsamen Schlüsselwörtern bietet **Beide Quellen** einen eigenen lokalen Entwurf an. Der vorherige Ausschnitt geht nie in eine Modellanfrage ein. Die Verknüpfung gilt für zwei verschiedene Programmgruppen innerhalb von 45 Sekunden. Mail, Dateien, fremde Apps und Code bleiben ausgeschlossen.
+Öffne in der pausierten Leiste **Quellen und Gedächtnis** und wähle ein Projekt. Unter **Gestaltung und Ton** kannst du die Vorgaben vor dem Start prüfen. Die Gestaltung wird lokal je Konto und Projekt gespeichert, unabhängig vom optionalen Lernen. **Gestaltung zurücksetzen** löscht die Stilwahl separat.
+
+- **Office** behält die bisherige Darstellung bei. **Editorial** verwendet Petrol und Georgia für Akzente. **Studio** verwendet Violett und Aptos. Die beiden neuen Stile betonen bei mehrzeiligen PowerPoint-Textfolien die erste kurze Aussage, färben Diagrammreihen und gestalten Tabellen in PowerPoint und Word mit kontrastierendem Kopf, leicht wechselnder Zeilenfarbe und rechtsbündigen Zahlen. Die Miniatur bleibt eine schematische Vorschau. Die Excel-Quelle bleibt unverändert.
+- **Kernaussagen** begrenzt lokale Textauszüge auf drei, vier oder fünf Punkte. Die Mailansprache kannst du persönlich oder förmlich wählen. In einer KI-Überarbeitung sind Stil und Punktzahl Vorgaben an das Modell. Kontrolliere das Ergebnis vor dem Einfügen.
+- Bei ChatGPT über Opensky fragt **Meine Codex-Skills prüfen** den aktiven Codex-App-Server nach verfügbaren Skills. Die Auswertung nutzt ausschließlich Namen und Beschreibungen aktivierter Skills. Sie zeigt Bereiche wie Folien und Tabellen an. Nur eindeutige Vorgaben in persönlichen Skill-Beschreibungen können einen Stil vorschlagen. Widersprüche fallen weg. Das Vorhandensein eines Design-Skills sagt noch nichts über deinen Geschmack aus. Es werden weder Skripte gestartet noch beliebige Skill-Anweisungen übernommen.
+- Wenn deine Vorlieben nur in ChatGPT gespeichert sind, kannst du eine kurze Zusammenfassung in der Leiste einsetzen und **Text lokal auswerten** wählen. Unterstützt wird beispielsweise „Stil = Editorial, maximal 3 Punkte, Ton = formal“. Gültig sind Office, Editorial oder Studio, 3 bis 5 Punkte und beispielsweise Du oder Sie. Der Text wird beim Auswerten verworfen. Prüfe die Vorschau und wähle **Vorschlag übernehmen**. Es gibt keinen automatischen Import von Chats oder der vollständigen ChatGPT-Erinnerungen.
+- Mit **Kontext verbinden** verknüpft die Leiste maximal drei thematisch passende Quellen aus Browser, Editor, Word und abgeschlossenen Opensky-Antworten. Mindestens zwei gemeinsame Schlüsselwörter sind erforderlich. **Quellen** zeigt einen lokalen Entwurf mit einer Aussage je Quelle. Ein Wechsel zu PowerPoint bereitet Stichpunkte vor, der Wechsel zu Outlook einen Mailentwurf. Ohne passenden Zusammenhang bleibt es beim Einzelentwurf. Mail, Code, Dateien und zusätzliche Apps sind keine Quellen dieser Verknüpfung.
+- Die Zuordnung läuft 45 Sekunden nach der letzten Beobachtung einer Quelle ab. Pause, ein nicht unterstütztes Fenster oder ein Wechsel des Anbieters beendet den Zusammenhang. Eine neue Markierung kann eine alte ersetzen. Verknüpfte Entwürfe werden nicht an das Modell übermittelt. Nur bei freigegebenen Opensky-Antworten und aktivierter Kontextfunktion kann die Leiste das aktuelle Entwurfsziel und die gewählten Stilwerte mit Opensky teilen. Bei einer passenden Folgeantwort auf „Bitte kürzer“ kann die Leiste das Ziel übernehmen. Frühere Ausschnitte werden der Anfrage nicht hinzugefügt.
+
+<img src="Gestaltung.png" width="388" alt="Gestaltung pro Projekt mit Stil, Anzahl der Kernaussagen und Mailton">
+
+## Geeignete Abläufe
+
+| Ausgangspunkt | Vorbereitung | Prüfung vor der Übernahme |
+|---|---|---|
+| Recherche im Browser, Opensky-Auswertung und eigene Notiz zum selben Projekt | Eine Aussage pro Quelle für Folie, Mail oder Dokument | Stimmen Zahlen, Quellen und Einschränkungen? |
+| Quartalswerte in Excel, danach PowerPoint oder Word | Bearbeitbares Diagramm oder Tabelle mit der gewählten Gestaltung | Einheit, Achse, Folie und Platzbedarf |
+| Besprechungsnotizen und Wechsel zu Outlook | Mail, Aufgaben oder Terminvorschlag | Termin, Zusagen und Empfänger selbst ergänzen |
+| Kreativbriefing mit mehreren Varianten | Gleiche Gestaltungsregeln für zusammengehörige Entwürfe | Bilder, komplexe Folienlayouts und Markenrichtlinien gesondert beurteilen |
+
+## Weitere Funktionen
+
+- Opensky erkennt bei eindeutigen Fragen lokal ein Ziel wie Folie, Mail oder Aufgabenliste. Die Frage selbst wird nicht an die Leiste übergeben.
 - **Weitere Apps** erweitert die Erkennung auf Vordergrundprogramme mit zugänglicher Windows-Textauswahl. Diese Texte bleiben lokal. Die App überspringt Passwortfelder und bestimmte Passwortmanager und Terminals. Sie kann sensible Inhalte nicht zuverlässig erkennen. Aktiviere die Funktion nur im passenden Arbeitsumfeld.
 - **Leere Textfelder** erlaubt die Übernahme mit der Schaltfläche **Feld ausfüllen**. Wechsle von einer Markierung in ein leeres Textfeld und prüfe das Ziel. GhostCursor kontrolliert das aktive Fenster, die Feldkennung und den leeren Inhalt vor dem Einfügen. Es sendet keine Eingabetaste. In Browsern muss das Feld Teil einer Webseite sein. Die Ziel-App oder die Webseite kann eingefügte Inhalte sofort verarbeiten oder synchronisieren. Falls keine sichere Zuordnung möglich ist, nutze **Kopieren**.
 - **In Outlook öffnen** zeigt in einem bereits laufenden klassischen Outlook eine neue Nachricht oder einen vorläufigen Termin. Die Vorschau enthält keine Empfänger. GhostCursor verschickt und speichert nichts automatisch. Outlook kann eigene Entwürfe synchronisieren.
@@ -17,6 +36,9 @@ Starte **GhostCursor-Opensky-x64.exe** unter Windows x64 mit der .NET 10 Desktop
 Alle neuen Freigaben sind anfangs ausgeschaltet. Die allgemeine Erkennung kann auch private Markierungen betreffen. Nur du entscheidest, welche Quellen und Ziele du verwenden möchtest.
 
 ## Mit dem bestehenden Konto arbeiten
+
+Beim Start mit ChatGPT wird die Codex-Anmeldung geprüft. Opensky erzeugt eine installationsspezifische pseudonyme Kennung aus der Konto-ID oder der Anmeldeadresse und einer lokalen Zufallsdatei. Die Leiste erhält nur die Kennung. Lernwerte und Gestaltung verwenden getrennte Dateien pro Konto und Projekt unter %LOCALAPPDATA%/GhostCursor. Ohne bestätigte ChatGPT-Identität bleibt die ChatGPT-Profilwahl flüchtig. Andere Anbieter und der lokale Modus verwenden das Windows-Profil. Nach einem externen Kontowechsel die Leiste neu starten. Bei erkanntem Wechsel vor einer KI-Anfrage stoppt die Übergabe. Die Trennung ersetzt keine separaten Windows-Benutzerkonten.
+
 
 - **Quellen und Gedächtnis** legt fest, was verarbeitet wird. Die Erkennung beginnt erst mit „Vorschläge aktivieren“. Zusätzliche Mail-, Kalender- und Speicheroptionen sind anfangs aus.
 - **Aus Opensky** verwendet eine fertige Modellantwort direkt. Stelle Opensky eine Frage oder nutze eine vorhandene Analyse während der aktiven Sitzung. Wechsle anschließend zu Word oder PowerPoint. GhostCursor erhält den Antworttext und erstellt daraus sofort Varianten. Es übernimmt keine alten Chats, Rohbilder, Audioaufnahmen, Aktionsprotokolle oder Fenster aus dem eingeschränkten Einzelfenstermodus.

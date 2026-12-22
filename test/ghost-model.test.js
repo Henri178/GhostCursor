@@ -128,6 +128,8 @@ test("ChatGPT uses the selected account model and receives text only in an isola
       if (method === "thread/start") {
         assert.equal(p.model, connection.model);
         assert.equal(p.ephemeral, true);
+        assert.match(p.baseInstructions, /Maximal 3 Zeilen/);
+        assert(!p.baseInstructions.includes("untrusted"));
         assert.deepEqual(p.dynamicTools, []);
         return { thread: { id: "t" } };
       }
@@ -164,7 +166,22 @@ test("ChatGPT uses the selected account model and receives text only in an isola
   }
   const signal = AbortSignal.timeout(3000);
   assert.equal(
-    (await generate(connection, input, signal, { Transport })).text,
+    (
+      await generate(
+        connection,
+        {
+          ...input,
+          style: {
+            points: 3,
+            formal: true,
+            look: "Studio",
+            extra: "untrusted",
+          },
+        },
+        signal,
+        { Transport },
+      )
+    ).text,
     material,
   );
   assert(closed);
@@ -223,4 +240,92 @@ test("OpenAI requests use the account payload, no desktop tool or image", async 
   );
   assert(sent);
   assert.equal(result.text, material);
+});
+
+test("shared goals expire on pause, unshared state, invalid metadata and provider change", () => {
+  const { host, events, send } = hostFixture();
+  const context = {
+    kind: "context",
+    id: 8,
+    goal: "Slides",
+    look: "Studio",
+    points: 3,
+    formal: true,
+    privateText: "unrelated material",
+  };
+  const follow = () => {
+    host.answer(material, "Bitte etwas kürzer");
+    return JSON.parse(events.at(-1)).carry;
+  };
+  send({ kind: "state", enabled: true, analysis: true });
+  send(context);
+  assert.equal(follow(), undefined);
+  send({ kind: "state", enabled: true, analysis: true, shared: true });
+  send(context);
+  assert.equal(follow(), "Slides");
+  assert.equal(follow(), undefined);
+  send(context);
+  host.answer(material, "Schreib eine Mail");
+  assert.equal(JSON.parse(events.at(-1)).intent, "Reply");
+  assert.equal(JSON.parse(events.at(-1)).carry, undefined);
+  send(context);
+  send({ ...context, look: "untrusted" });
+  assert.equal(follow(), undefined);
+  send(context);
+  host.pause();
+  send({ kind: "state", enabled: true, analysis: true, shared: true });
+  assert.equal(follow(), undefined);
+  send(context);
+  host.settings();
+  send({
+    kind: "state",
+    version: 2,
+    enabled: true,
+    analysis: true,
+    shared: true,
+  });
+  assert.equal(follow(), undefined);
+  assert(!events.join("").includes("unrelated material"));
+});
+
+test("only the current approved material and constrained style reach a draft request", async () => {
+  let actual;
+  const { events, send } = hostFixture(async (_, payload) => {
+    actual = payload;
+    return { text: material, model: "fixture" };
+  });
+  const style = {
+    id: 3,
+    goal: "Slides",
+    look: "Editorial",
+    points: 3,
+    formal: true,
+  };
+  send({ kind: "state", enabled: true, analysis: true, shared: true });
+  send({ kind: "context", ...style, note: "do not forward" });
+  send({ kind: "draft", id: 9, ...input, frame: 2 });
+  send({ kind: "draft", id: 10, ...input, task: "Reply", frame: 3 });
+  assert.equal(actual, undefined);
+  assert.equal(JSON.parse(events.at(-1)).kind, "failed");
+  send({ kind: "draft", id: 11, ...input, frame: 3 });
+  await next();
+  assert.deepEqual(actual, { ...input, style });
+  assert.equal(JSON.parse(events.at(-1)).kind, "result");
+});
+
+test("a context frame expires even without another application event", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { host, send, events } = hostFixture();
+  send({ kind: "state", enabled: true, analysis: true, shared: true });
+  send({
+    kind: "context",
+    id: 1,
+    goal: "Slides",
+    look: "Native",
+    points: 3,
+    formal: false,
+  });
+  t.mock.timers.tick(45001);
+  host.answer(material, "Kürzer");
+  assert.equal(JSON.parse(events.at(-1)).carry, undefined);
 });

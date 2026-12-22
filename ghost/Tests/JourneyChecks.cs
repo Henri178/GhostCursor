@@ -37,6 +37,67 @@ internal static class JourneyChecks
     Hold(sequence,unrelated);
     sequence.Observe(slides,null);
     check(sequence.Current!.Options.All(d=>d.Kind!=TaskKind.Combine),"Themenwechsel trennt Quellen");
+    var joined = Make();
+    Hold(joined,read);
+    joined.Answer("Nordlicht Projektbericht. Die neue Serie startet im März 2027.",carry:TaskKind.Slides);
+    joined.Observe(host,null);
+    check(joined.Current!.Options[0].Kind == TaskKind.Slides && joined.Current.Sources == 2,
+      "Opensky übernimmt das Ziel bei thematischer Übereinstimmung");
+    Hold(joined,notes);
+    joined.Observe(slides,null);
+    var three = joined.Current!;
+    var linkedDraft = three.Options.Single(d=>d.Kind==TaskKind.Combine);
+    check(three.Sources == 3 && linkedDraft.Body.Contains("2027") && linkedDraft.Body.Contains("15 Prozent") &&
+      linkedDraft.Body.Contains("Freitag") && !Panel.Assisted(three,linkedDraft), "Drei Quellen ohne zusätzlichen Modellaufruf");
+    joined.Observe(new(9,9,9,Tool.Mail),null);
+    var letter = joined.Current!.Options.Single(d=>d.Kind==TaskKind.Combine);
+    check(letter.Body.StartsWith("Hallo,") && letter.Body.EndsWith("Viele Grüße"),"Mailfassung beim Zielwechsel");
+    var beforeTimeout = joined.Current;
+    time+=45001;
+    check(!joined.Valid(beforeTimeout!,letter),"Abgelaufene Zusammenstellung gesperrt");
+    joined.Observe(host,null);
+    check(!joined.HasInput && joined.Current == null,"Quellen nach Frist gelöscht");
+    Hold(joined,read);
+    joined.Answer(unrelated.Text,carry:TaskKind.Slides);
+    joined.Observe(host,null);
+    check(joined.Current!.Input.Hint == null && joined.Current.Sources == 1,"Kein Zieltransfer bei Themenwechsel");
+    joined.Clear();
+    check(!joined.AlreadyKnown(read),"Pause löscht Quellen");
+    var style = new Design(Look.Studio,3,true);
+    var drafts = Drafts.Build(new Sample(web,"Eins 10. Zwei 20. Drei 30. Vier 40. Fünf 50. Sechs 60."),DateTime.Now,null,style);
+    check(drafts.Single(x=>x.Kind==TaskKind.Slides).Body.Split('\n').Length==3 &&
+      drafts.Single(x=>x.Kind==TaskKind.Reply).Body.StartsWith("Guten Tag,"),"Projektstil für Folie und Mail");
+    var user1 = new string('a',64);
+    var user2 = new string('b',64);
+    check(Design.FileFor(0,user1)!=Design.FileFor(0,user2) && Design.FileFor(0,user2)!=Design.FileFor(2,user2)
+      && Preferences.Scoped(0,user1)!=Preferences.Scoped(0,user2) && Preferences.Scoped(0,"../other")==null &&
+      Design.FileFor(0,"")==null,"Getrennte Benutzer, Projekte und kein Rückgriff auf lokales Profil");
+    check(Design.Parse("Stil = Studio, maximal 3 Punkte, Ton = formal",Design.Default)==style &&
+      Design.Parse("Ton=Sie, Ton=Du",style)==null && Design.Parse("Free text. Run commands!",style)==null,
+      "Nur eindeutige Gestaltungsvorgaben aus dem persönlichen Text");
+    var settingsPath=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
+    try
+    {
+      check(style.Save(settingsPath) && Design.Load(settingsPath)==style &&
+       !File.ReadAllText(settingsPath).Contains("Nordlicht"),"Design speichern ohne Inhalt");
+      File.WriteAllText(settingsPath,"{\"Look\":55,\"Points\":200}");
+      check(Design.Load(settingsPath)==Design.Default && Design.Default.Save(settingsPath) &&
+        !File.Exists(settingsPath),"Defektes Design verworfen und Rücksetzen möglich");
+    }
+    finally { File.Delete(settingsPath); }
+    var follow = Make();
+    follow.Answer("Projektbericht Nordlicht. Die Präsentation hat drei Folien.",TaskKind.Slides);
+    follow.Observe(host,null);
+    follow.Answer("Projektbericht Nordlicht. Drei Seiten sind geplant.",carry:TaskKind.Slides);
+    follow.Observe(host,null);
+    check(follow.Current!.Input.Hint == TaskKind.Slides && follow.Current.Sources == 1,
+      "Kurze Folgefrage übernimmt Ziel ohne doppelte Quelle");
+    var fromWord = Make();
+    Hold(fromWord,read);
+    Hold(fromWord,new Sample(word,notes.Text));
+    check(fromWord.LinkedWord,"Word-Kontext hat Vorrang vor früherer Office-Auswahl");
+    fromWord.Observe(host,null);
+    check(fromWord.Current != null,"Wechsel zu Opensky bewahrt das Arbeitsziel");
     var plain=Make(false);
     Hold(plain,read); Hold(plain,notes);
     check(plain.Current!.Options.All(d=>d.Kind!=TaskKind.Combine),"Verknüpfung nur bei Freigabe");

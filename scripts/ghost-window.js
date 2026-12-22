@@ -101,6 +101,12 @@ async function check() {
     undefined,
     {
       describe: () => ({ provider: "chatgpt" }),
+      profile: async (scan) => ({
+        key: "a".repeat(64),
+        ...(scan
+          ? { areas: ["Slides", "Table"], look: 1, points: 3, formal: true }
+          : {}),
+      }),
       connect: () => ({ provider: "chatgpt" }),
       generate: async (account, q, signal) => {
         assert.equal(q.text, text);
@@ -126,9 +132,11 @@ async function check() {
       "$root=[System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)",
       "$el=$root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$match)",
       "if($el){" +
-        (click
-          ? "$el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke();"
-          : "") +
+        (click === "expand"
+          ? "$el.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand();"
+          : click
+            ? "$el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke();"
+            : "") +
         "exit 0}}; Start-Sleep -Milliseconds 180}; $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object {$_.Current.Name} | Where-Object {$_ -match '^(GhostCursor|Bereit|Opensky|Entwurf|Auswahl|Notiz|ChatGPT|KI nicht|Original|Mit ChatGPT|Vorschläge|Aus Opensky|Verwerfen|Lokal|Fenster)'};exit 1",
     ].join(";");
     await promisify(execFile)(
@@ -140,6 +148,9 @@ async function check() {
   }
   try {
     await ui("Opensky  ·  ChatGPT");
+    await ui("Gestaltung und Ton", "expand");
+    await ui("Meine Codex-Skills prüfen", true);
+    await ui("Vorschlag übernehmen");
     surface.focus();
     await ui("Vorschläge aktivieren", true);
     await wait(750);

@@ -2,9 +2,9 @@
 
 GhostCursor bereitet Entwürfe aus Markierungen und den Antworten von Opensky vor. Wechsle vom Browser zu Word, von Excel zu PowerPoint oder von einer Mail zum Terminentwurf. Starte die integrierte Version nach dem Build mit **npm run ghost:start**. Sie nutzt auf Wunsch dieselbe KI-Verbindung wie Opensky.
 
-**[GhostCursor 0.2.1 mit Opensky herunterladen](https://github.com/Henri178/GhostCursor/releases/download/ghostcursor-v0.2.1/GhostCursor-Opensky-x64.exe)** · Portable, unsignierte Windows-x64-Testversion mit .NET 10 Desktop Runtime als Voraussetzung. Die Office-Funktionen benötigen die jeweiligen Desktop-Programme.
+Windows x64 mit .NET 10 Desktop Runtime und den jeweiligen Office-Desktopprogrammen. Die früheren GitHub-Downloads enthalten die neuen Funktionen noch nicht.
 
-**Im Quellcode von 0.3.0** kannst du zwei verwandte Markierungen zusammenführen, drei Lernprofile verwenden und Entwürfe nach Bestätigung in leere Textfelder oder ins klassische Outlook übernehmen. Die neuen Quellen und die Feldübergabe aktivierst du einzeln. Für die integrierte Version führe nach der Einrichtung zuerst `npm run ghost:build` und dann `npm run ghost:start` aus.
+**Im Quellcode von 0.4.0** kannst du thematisch passende Markierungen und Opensky-Antworten zu einem Entwurf verbinden. Wähle je Projekt die Gestaltung für Folien, Tabellen und Mails. Die Leiste kann persönliche Stilvorgaben aus aktivierten Codex-Skillbeschreibungen zur Prüfung vorschlagen. Führe nach der Einrichtung zuerst `npm run ghost:build` und dann `npm run ghost:start` aus.
 
 [Anleitung, Datenverarbeitung und Tests](ghost/README.md) · [Quellcode](ghost/)
 

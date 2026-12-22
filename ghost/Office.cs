@@ -138,4 +138,4 @@ internal sealed record Destination(OfficeWindow Window, string Document, int Id,
   internal string Label => Word ? "Word · Dokumentende" : NewSlide ? "Neue Folie nach Folie " + Index : "PowerPoint · Folie " + Index;
 }
 internal sealed record Suggestion(Source From, Destination To, Idea[] Options,
-    System.Windows.Media.Imaging.BitmapSource? Image = null);
+    System.Windows.Media.Imaging.BitmapSource? Image = null, Design? Style = null);

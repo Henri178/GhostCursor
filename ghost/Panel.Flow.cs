@@ -16,7 +16,27 @@ internal sealed partial class Panel
   private StreamWriter? channel;
   private int host, version, job;
   private long due;
-  private bool pending;
+  private bool pending, shared;
+  private int frame;
+  private long frameSince;
+  private Design design = Design.Default;
+
+  private void Share()
+  {
+    if (!shared) return;
+    if (proposal == null || choice == null || (!Assisted(proposal,choice) && choice.Kind != TaskKind.Combine) ||
+        proposal.Input.Source.Tool is not (Tool.Browser or Tool.Word or Tool.Opensky or Tool.Notes))
+    {
+      Send(new { kind = "context", version });
+      frameSince = 0;
+      return;
+    }
+    frameSince = Environment.TickCount64;
+    var goal = choice.Kind == TaskKind.Combine ? proposal.Target.Tool switch
+      { Tool.Slides => TaskKind.Slides, Tool.Mail => TaskKind.Reply, _ => TaskKind.Brief } : choice.Kind;
+    Send(new { kind = "context", version, id = ++frame, goal = goal.ToString(),
+      look = design.Look.ToString(), points = design.Points, formal = design.Formal });
+  }
   private WeakReference<Sample>? requested;
   private volatile bool watchApps, watchMail, useAnswers, moreApps, fields;
 
@@ -38,16 +58,51 @@ internal sealed partial class Panel
       if (kind == "hello")
       {
         if (v <= version) return;
-        if (enabled && !writing) Toggle();
+        if (writing) { enabled = false; poll.Stop(); return; }
+        if (enabled) Toggle();
         host = m.GetProperty("pid").GetInt32();
         version = v;
         card.Hosted = true;
         card.Provider = m.GetProperty("service").GetString() ?? "";
         card.Automatic = false;
-        if (!writing) card.Welcome();
+        card.SetAccount(card.Provider == "ChatGPT" ? "" : null);
+        if (m.TryGetProperty("resolving",out var pendingProfile) && pendingProfile.GetBoolean())
+          card.Idle("ChatGPT-Profil wird geprüft …");
+        else card.Welcome();
         return;
       }
-      if (!enabled || version != v || writing && kind == "answer") return;
+      if (v != version) return;
+      if (kind == "identity" && card.Provider == "ChatGPT" && !writing)
+      {
+        var key = m.TryGetProperty("key",out var k) ? k.GetString() ?? "" : "";
+        if (enabled) Toggle();
+        card.SetAccount(key);
+        card.Welcome();
+        return;
+      }
+      if (kind == "skills" && !enabled && !writing && card.Provider == "ChatGPT")
+      {
+        if (!m.GetProperty("available").GetBoolean())
+        {
+          card.SuggestStyle?.Invoke("Anmeldung oder Skills nicht verfügbar.", null);
+          return;
+        }
+        var areas = m.GetProperty("areas").EnumerateArray().Select(a => a.GetString() switch
+          { "Slides" => "Folien", "Table" => "Tabellen", "Reply" => "Mail", "Design" => "Design", _ => "" })
+          .Where(s => s != "").ToArray();
+        string status = areas.Length == 0 ? "Keine passenden Skills." : "Skills · " + string.Join(", ",areas);
+        var candidate = card.StyleChoice;
+        bool found = false;
+        if (m.TryGetProperty("look",out var look) && look.GetInt32() is >= 0 and <= 2)
+          { candidate = candidate with { Look = (Look)look.GetInt32() }; found = true; }
+        if (m.TryGetProperty("points",out var points) && points.GetInt32() is >= 3 and <= 5)
+          { candidate = candidate with { Points = points.GetInt32() }; found = true; }
+        if (m.TryGetProperty("formal",out var formal))
+          { candidate = candidate with { Formal = formal.GetBoolean() }; found = true; }
+        card.SuggestStyle?.Invoke(status + (found ? "" : "\nKeine eindeutige persönliche Stilvorgabe."), found ? candidate : null);
+        return;
+      }
+      if (!enabled || writing && kind == "answer") return;
       if (kind == "answer" && useAnswers)
       {
         var answer = m.GetProperty("text").GetString();
@@ -55,14 +110,16 @@ internal sealed partial class Panel
         {
           revision++; notice = 0;
           Status("Opensky · Entwurf bereit");
-          TaskKind? hint = m.TryGetProperty("intent", out var intent) && intent.ValueKind == JsonValueKind.String
+          TaskKind? Hint(string name) => m.TryGetProperty(name, out var intent) && intent.ValueKind == JsonValueKind.String
             ? intent.GetString() switch
             {
               "Tasks" => TaskKind.Tasks, "Slides" => TaskKind.Slides, "Brief" => TaskKind.Brief,
               "Reply" => TaskKind.Reply, "Fix" => TaskKind.Fix, "Calendar" => TaskKind.Calendar,
-              _ => null
+              "Polish" => TaskKind.Polish, "Notes" => TaskKind.Notes, _ => null
             } : null;
-          worker.InvokeAsync(() => { session.Clear(); flow.Answer(answer, hint); });
+          var hint = Hint("intent");
+          var carry = shared ? Hint("carry") : null;
+          worker.InvokeAsync(() => { session.Clear(); flow.Answer(answer, hint, carry); });
         }
         return;
       }
@@ -89,7 +146,7 @@ internal sealed partial class Panel
   private void DropProposal()
   {
     if (proposal == null) return;
-    CancelModel(); choice = null; proposal = null;
+    CancelModel(); choice = null; proposal = null; Share();
   }
 
   internal static bool Assisted(Proposal p, Draft d) =>
@@ -100,6 +157,7 @@ internal sealed partial class Panel
     if (proposal == null || !proposal.Options.Contains(item)) return;
     CancelModel();
     choice = item;
+    Share();
     due = Environment.TickCount64 + 1600;
     ShowDraft();
   }
@@ -111,7 +169,7 @@ internal sealed partial class Panel
       (proposal.Input.Source.Tool == Tool.Opensky ? "Aus Opensky" : "Lokal vorbereitet");
     if (proposal.CanInsert(choice)) status += "\n" + proposal.Office!.Label;
     if (proposal.CanFill(choice)) status += "\nLeeres Feld · " + Flow.Name(proposal.Target.Tool);
-    if (choice.Kind == TaskKind.Combine) status = "Zwei Markierungen · nur lokal";
+    if (choice.Kind == TaskKind.Combine) status = proposal.Sources + " Quellen · nur lokal";
     if (choice.Manifest != null) status = "Importliste mit lokalen Dateipfaden";
     if (choice.Meeting != null) status = "Entwurf · keine Einladung";
     card.Present(proposal, choice, improved ?? choice.Body, status, pending, improved != null);
@@ -135,7 +193,10 @@ internal sealed partial class Panel
         card.Provider.Length == 0 || !Assisted(proposal, choice)) return;
     requested = new(proposal.Input);
     pending = true;
-    Send(new { kind = "draft", id = ++job, version, task = choice.Kind.ToString(), text = proposal.Input.Text });
+    if (frameSince != 0 && Environment.TickCount64 - frameSince >= 40000) Share();
+    if (frameSince != 0 && shared)
+      Send(new { kind = "draft", id = ++job, version, frame, task = choice.Kind.ToString(), text = proposal.Input.Text });
+    else Send(new { kind = "draft", id = ++job, version, task = choice.Kind.ToString(), text = proposal.Input.Text });
     ShowDraft();
   }
 
@@ -183,7 +244,7 @@ internal sealed partial class Panel
       }
       else if (action == "insert" && p.CanInsert(selected))
       {
-        await worker.InvokeAsync(() => Writer.InsertText(p.Office!, selected with { Body = body }, Focused));
+        await worker.InvokeAsync(() => Writer.InsertText(p.Office!, selected with { Body = body }, () => Focused() && flow.Valid(p,selected), design));
         outcome = "Eingefügt · " + p.Office!.Label;
       }
       else if (action == "ics" && selected.Meeting != null || action == "manifest" && selected.Manifest != null)
@@ -227,7 +288,9 @@ internal sealed partial class Panel
       if (hwnd == self && flow.IsAnswer)
         surface = new Surface(self, Environment.ProcessId, 0, Tool.Opensky);
       if (window?.App == "EXCEL") flow.Clear();
-      session.Observe(window);
+      // A linked Word excerpt must not be hidden by the simpler Office-only suggestion.
+      if (flow.LinkedWord && window?.App == "POWERPNT") session.Clear();
+      else session.Observe(window);
       if (session.Current != null || surface == null || surface.Tool == Tool.Excel)
       {
         flow.Clear();
@@ -236,8 +299,11 @@ internal sealed partial class Panel
       if (watchApps || watchMail || useAnswers || moreApps)
       {
         Sample? sample = null;
-        if (!flow.IsAnswer && (surface.Tool == Tool.Other ? moreApps : watchApps || watchMail && surface.Tool == Tool.Mail))
+        if ((!flow.IsAnswer || flow.MayLink && surface.Tool is Tool.Notes or Tool.Word or Tool.Browser) && (surface.Tool == Tool.Other ? moreApps : watchApps || watchMail && surface.Tool == Tool.Mail))
+        {
           sample = Foreground.Capture(surface, window, watchMail);
+          if (flow.IsAnswer && sample != null && flow.AlreadyKnown(sample)) sample = null;
+        }
         if (OfficeWindow.GetForegroundWindow() != hwnd) { flow.Clear(); session.Clear(); return default; }
         var dest = flow.HasInput && sample == null && window != null ? window.Target() : null;
         var field = fields && sample == null && flow.CanTarget(surface) ? FieldTarget.Inspect(surface) : null;

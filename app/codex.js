@@ -166,7 +166,7 @@ class Server {
       this.send({ id, method, params });
     });
   }
-  async account() {
+  async account(onAccount) {
     await this.request("initialize", {
       clientInfo: {
         name: "opensky",
@@ -179,7 +179,9 @@ class Server {
     const res = await this.request("account/read", {
       refreshToken: false,
     });
-    return res?.account?.type === "chatgpt";
+    if (res?.account?.type !== "chatgpt") return false;
+    if (typeof onAccount === "function") onAccount(res.account);
+    return true;
   }
   close(message) {
     if (this.closed) return;

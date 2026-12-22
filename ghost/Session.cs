@@ -2,6 +2,7 @@ namespace GhostCursor;
 
 internal sealed class Session
 {
+  internal Design Style { get; set; } = Design.Default;
   private Source? sampled;
   private OfficeWindow? sourceWindow;
   private long touched, quietUntil;
@@ -11,7 +12,7 @@ internal sealed class Session
   {
     if (prepared != null) return;
     var options = intent.Rank(data);
-    image = Preview.Prepare(data, options[0]);
+    image = Preview.Prepare(data, options[0], Style);
     prepared = options;
   }
   private Destination? dismissed;
@@ -65,7 +66,7 @@ internal sealed class Session
     if (dest == null || dest.Word && sampled.Data.Prose || dest == dismissed || time() < quietUntil) { Current = null; return; }
     if (Current?.To == dest) return;
     if (!sampled.Matches(sourceWindow.Capture())) { Clear(); return; }
-    Current = new(sampled, dest, dest.Word ? intent.Rank(sampled.Data, true) : prepared, dest.Word ? null : image);
+    Current = new(sampled, dest, dest.Word ? intent.Rank(sampled.Data, true) : prepared, dest.Word ? null : image, Style);
   }
 
   internal void Commit(Suggestion plan, Idea chosen, Func<bool> focused)

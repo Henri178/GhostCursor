@@ -94,9 +94,17 @@ internal sealed class Preferences
     _ => Location
   };
 
-  internal static bool Reset(int slot = 0)
+  internal static string? Scoped(int slot, string? key)
   {
-    try { File.Delete(Project(slot)); File.Delete(Project(slot) + ".tmp"); return true; }
+    if (key == null) return Project(slot); // Windows-local, no ChatGPT connection
+    if (key.Length != 64 || !key.All(char.IsAsciiHexDigit)) return null;
+    return Project(slot) + "." + key.ToLowerInvariant();
+  }
+
+  internal static bool Reset(int slot = 0, string? key = null)
+  {
+    if (Scoped(slot,key) is not string path) return false;
+    try { File.Delete(path); File.Delete(path + ".tmp"); return true; }
     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
   }
 }

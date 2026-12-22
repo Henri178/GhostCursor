@@ -13,7 +13,7 @@ function intentHint(question) {
     ["Slides", /\b(?:präsentation|folien?|slides?|powerpoint|presentation)\b/i],
     [
       "Reply",
-      /\b(?:antwortentwurf|antworten|antworte|e-?mail|reply|outlook)\b/i,
+      /\b(?:antwortentwurf|antworten|antworte|(?:e-?)?mail|reply|outlook)\b/i,
     ],
     [
       "Tasks",
@@ -38,6 +38,46 @@ function ghostHost(
   let active = false;
   let analysis = false;
   let pending;
+  let shared = false;
+  let profileKey,
+    lookup = 0;
+  let frame;
+  let expiry;
+  function forgetFrame() {
+    clearTimeout(expiry);
+    frame = undefined;
+  }
+  function remember(m) {
+    forgetFrame();
+    if (
+      !shared ||
+      !Number.isSafeInteger(m.id) ||
+      m.id < 1 ||
+      ![
+        "Brief",
+        "Slides",
+        "Reply",
+        "Tasks",
+        "Notes",
+        "Fix",
+        "Polish",
+        "Calendar",
+      ].includes(m.goal) ||
+      !["Native", "Editorial", "Studio"].includes(m.look) ||
+      ![3, 4, 5].includes(m.points) ||
+      typeof m.formal !== "boolean"
+    )
+      return;
+    frame = {
+      id: m.id,
+      goal: m.goal,
+      look: m.look,
+      points: m.points,
+      formal: m.formal,
+    };
+    expiry = setTimeout(forgetFrame, 45000);
+    expiry.unref();
+  }
   let version = 0;
   let last = -Infinity;
   function cancel() {
@@ -45,6 +85,10 @@ function ghostHost(
     pending = null;
   }
   function reset() {
+    forgetFrame();
+    shared = false;
+    profileKey = undefined;
+    lookup++;
     cancel();
     active = analysis = false;
     version++;
@@ -59,8 +103,20 @@ function ghostHost(
     if (!child || !options) return;
     reset();
     const { provider, model } = options.describe();
+    if (provider === "chatgpt" && options.profile) {
+      const current = version;
+      Promise.resolve()
+        .then(() => options.profile(false))
+        .catch(() => null)
+        .then((account) => {
+          if (version !== current || !child) return;
+          profileKey = account?.key;
+          publish({ kind: "identity", version, key: profileKey });
+        });
+    }
     publish({
       kind: "hello",
+      resolving: provider === "chatgpt" && !!options.profile,
       version,
       pid: process.pid,
       service: supported(provider)
@@ -80,13 +136,47 @@ function ghostHost(
       return;
     }
     if (m?.version !== version) return;
+    if (
+      m.kind === "skills" &&
+      !active &&
+      options.profile &&
+      options.describe().provider === "chatgpt"
+    ) {
+      const check = ++lookup;
+      const result = await Promise.resolve()
+        .then(() => options.profile(true))
+        .catch(() => null);
+      if (check !== lookup || active || !child) return;
+      if (!result) {
+        publish({ kind: "skills", version, available: false });
+        return;
+      }
+      if (result.key !== profileKey) {
+        settings();
+        return;
+      }
+      publish({
+        kind: "skills",
+        version,
+        available: true,
+        areas: result.areas,
+        look: result.look,
+        points: result.points,
+        formal: result.formal,
+      });
+      return;
+    }
     if (m.kind === "state") {
+      lookup++;
       cancel();
+      forgetFrame();
       active = m.enabled === true;
       analysis = active && m.analysis === true;
+      shared = analysis && m.shared === true;
       return;
     }
     if (!active) return;
+    if (m.kind === "context") return remember(m);
     if (m.kind === "cancel") {
       cancel();
       return;
@@ -98,6 +188,11 @@ function ghostHost(
       !safe(m.text) ||
       typeof m.task !== "string" ||
       performance.now() - last < 2500
+    )
+      return reject();
+    if (
+      m.frame !== undefined &&
+      (!frame || m.frame !== frame.id || m.task !== frame.goal)
     )
       return reject();
     cancel();
@@ -112,9 +207,23 @@ function ghostHost(
       const connection = options.connect();
       if (!connection || !supported(connection.provider))
         throw Error("unavailable");
+      const expected = profileKey;
       const result = await (options.generate ?? generate)(
-        connection,
-        { task: m.task, text: m.text },
+        connection.provider === "chatgpt" && options.accountKey && expected
+          ? {
+              ...connection,
+              matchesAccount(account) {
+                if (options.accountKey(account) === expected) return true;
+                if (pending === request) settings();
+                return false;
+              },
+            }
+          : connection,
+        {
+          task: m.task,
+          text: m.text,
+          ...(m.frame !== undefined ? { style: frame } : {}),
+        },
         signal,
       );
       if (pending !== request) return;
@@ -135,16 +244,34 @@ function ghostHost(
   return {
     settings,
     answer(text, question) {
-      if (analysis && safe(text))
+      if (analysis && safe(text)) {
+        const intent = intentHint(question);
+        // Only narrow follow-ups may borrow the active goal. The companion
+        // must independently confirm topical overlap before using it.
+        const carry =
+          !intent &&
+          frame &&
+          typeof question === "string" &&
+          /^(?:(?:bitte|mach|mache|formuliere|schreib[e]?|das|es|noch|etwas|etwas mehr|mal)\s+)*(?:kürzer|knapper|ausführlicher|präziser|formeller|lockerer|kürzen|shorter|more concise)[.!? ]*$/i.test(
+            question.trim(),
+          )
+            ? frame.goal
+            : undefined;
         publish({
           kind: "answer",
           version,
           text,
-          intent: intentHint(question),
+          intent,
+          carry,
         });
+        forgetFrame();
+      }
     },
     status: () => (child ? "open" : exists(exe) ? "ready" : null),
     pause: () => {
+      forgetFrame();
+      lookup++;
+      shared = false;
       active = analysis = false;
       cancel();
       send("pause");

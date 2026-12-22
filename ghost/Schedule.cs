@@ -135,7 +135,7 @@ internal static class Outlook
       item.Duration = time.Minutes;
       item.BusyStatus = 1;
     }
-    else if (draft.Kind == TaskKind.Reply && Drafts.Allowed(draft.Body))
+    else if (draft.Kind is TaskKind.Reply or TaskKind.Combine && Drafts.Allowed(draft.Body))
     {
       item = app.CreateItem(0);
       item.BodyFormat = 1;

@@ -4,7 +4,7 @@ using System.Windows.Media;
 
 namespace GhostCursor;
 
-internal sealed class Preview(Selection data, Idea style) : FrameworkElement
+internal sealed class Preview(Selection data, Idea style, Design? design = null) : FrameworkElement
 {
   internal static SolidColorBrush Ink(string hex)
   {
@@ -12,9 +12,9 @@ internal sealed class Preview(Selection data, Idea style) : FrameworkElement
     brush.Freeze();
     return brush;
   }
-  internal static System.Windows.Media.Imaging.BitmapSource Prepare(Selection data, Idea style)
+  internal static System.Windows.Media.Imaging.BitmapSource Prepare(Selection data, Idea style, Design? design = null)
   {
-    var graph = new Preview(data, style) { Width = 338, Height = 151, ClipToBounds = true };
+    var graph = new Preview(data, style, design) { Width = 338, Height = 151, ClipToBounds = true };
     graph.Measure(new Size(338, 151));
     graph.Arrange(new Rect(0, 0, 338, 151));
     graph.UpdateLayout();
@@ -23,7 +23,8 @@ internal sealed class Preview(Selection data, Idea style) : FrameworkElement
     image.Freeze();
     return image;
   }
-  private static readonly Brush[] Colors = [Ink("#66D7FF"), Ink("#FFC861"), Ink("#4FE0B0"), Ink("#DF9CFF"), Ink("#FF8D85")];
+  private readonly Brush[] Colors = [Ink(design?.Look switch
+    { Look.Editorial => "#7EE3D1", Look.Studio => "#BCAAFF", _ => "#66D7FF" }), Ink("#FFC861"), Ink("#4FE0B0"), Ink("#DF9CFF"), Ink("#FF8D85")];
   private static readonly Brush Soft = Ink("#B9CCE8"), Line = Ink("#30466C");
   protected override void OnRender(DrawingContext dc)
   {

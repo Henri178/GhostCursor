@@ -11,8 +11,9 @@ internal static class Drafts
     !Secret.IsMatch(text) && !text.Any(c => char.IsControl(c) && c is not '\n' and not '\r' and not '\t');
   internal static string Short(string text, int limit) => text.Length <= limit ? text : text[..(limit - 1)].TrimEnd() + "…";
 
-  internal static Draft[] Build(Sample input, DateTime now, Func<Slot, Slot>? calendar)
+  internal static Draft[] Build(Sample input, DateTime now, Func<Slot, Slot>? calendar, Design? design = null)
   {
+    var style = design ?? Design.Default;
     if (input.Paths != null) return Files(input.Paths);
     if (!Allowed(input.Text)) return [];
     var source = input.Source.Tool;
@@ -21,7 +22,7 @@ internal static class Drafts
       .Distinct(StringComparer.OrdinalIgnoreCase).Take(64).ToArray();
     if (lines.Length == 0) return [];
     var result = new List<Draft>();
-    var key = MainPoints(lines);
+    var key = MainPoints(lines,style.Points);
     var points = string.Join("\n", key.Select(s => "• " + Short(s, 136)));
     if (source != Tool.Code && Slot.Parse(input.Text, now) is { } time)
     {
@@ -52,17 +53,17 @@ internal static class Drafts
       if (polished != input.Text.Trim()) result.Add(new(TaskKind.Polish, "Text bereinigen", polished));
       var topic = tasks.FirstOrDefault() ?? key[0];
       var request = lines.FirstOrDefault(x => x.EndsWith('?'));
-      string message = source == Tool.Mail ?
-        $"vielen Dank für die Nachricht. Ich prüfe den folgenden Punkt und melde mich dazu.\n\n„{Short(request ?? topic, 180)}“" :
-        $"hier sind die wichtigsten Punkte aus {Flow.Name(source)}.\n\n{points}\n\nGibt es dazu noch Ergänzungen?";
-      result.Add(new(TaskKind.Reply, source == Tool.Mail ? "Antwortentwurf" : "Mailentwurf", $"Hallo,\n\n{message}\n\nViele Grüße"));
+      string message = source == Tool.Mail
+        ? $"{style.Greet}\n\nvielen Dank für die Nachricht. Im Mittelpunkt steht dieser Punkt.\n\n„{Short(request ?? topic, 180)}“\n\n{style.Sign}"
+        : style.Mail(points);
+      result.Add(new(TaskKind.Reply, source == Tool.Mail ? "Antwortentwurf" : "Mailentwurf", message));
     }
     result.Add(new(TaskKind.Notes, "Notiz", input.Text.Trim()));
     return result.ToArray();
   }
 
   // Extract complete sentences in source order using frequency, position and concrete evidence.
-  private static string[] MainPoints(string[] lines)
+  private static string[] MainPoints(string[] lines, int limit)
   {
     var words = lines.Select(x => Regex.Matches(x.ToLowerInvariant(), @"\p{L}{5,}")
       .Select(m => m.Value).Distinct().ToArray()).ToArray();
@@ -70,7 +71,7 @@ internal static class Drafts
     return lines.Select((s, i) => (s, i, score:
       (i == 0 ? 1.5 : 0) + (s.Any(char.IsDigit) ? 1 : 0) + (Action.IsMatch(s) ? 1 : 0) +
       words[i].Sum(w => Math.Log(freq[w])) / Math.Sqrt(words[i].Length + 1)))
-      .OrderByDescending(x => x.score).Take(Math.Min(5, (lines.Length + 3) / 2))
+      .OrderByDescending(x => x.score).Take(Math.Min(limit, (lines.Length + 3) / 2))
       .OrderBy(x => x.i).Select(x => x.s).ToArray();
   }
 

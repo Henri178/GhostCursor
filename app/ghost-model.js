@@ -49,12 +49,25 @@ const safe = (s) =>
     s,
   );
 
-async function chatGPT(model, messages, signal, Transport = Server) {
+async function chatGPT(
+  model,
+  messages,
+  signal,
+  Transport = Server,
+  matchesAccount,
+) {
   const server = new Transport();
   const close = () => server.close();
   signal.addEventListener("abort", close, { once: true });
   try {
-    if (!(await server.account())) throw Error("not signed in");
+    let current = !matchesAccount;
+    if (
+      !(await server.account((account) => {
+        current = matchesAccount?.(account) ?? true;
+      })) ||
+      !current
+    )
+      throw Error("account unavailable or changed");
     const models = codexModels((await server.request("model/list")).data);
     const selected = model ? models.find((m) => m.id === model) : models[0];
     if (!selected) throw Error("no matching model");
@@ -126,6 +139,34 @@ function supported(provider) {
   return provider === "chatgpt" || clients.has(provider);
 }
 
+function styleRules(task, style) {
+  if (
+    !style ||
+    !["Native", "Editorial", "Studio"].includes(style.look) ||
+    ![3, 4, 5].includes(style.points) ||
+    typeof style.formal !== "boolean"
+  )
+    return "";
+  const voice =
+    style.look === "Editorial"
+      ? "Ruhig, präzise und sachlich."
+      : style.look === "Studio"
+        ? "Anschaulich, knapp und aktiv. Keine Werbefloskeln."
+        : "";
+  const shape =
+    task === "Slides"
+      ? "Maximal " +
+        style.points +
+        " Zeilen. Eine Aussage pro Zeile. Zahlen mit Einheit übernehmen."
+      : task === "Reply"
+        ? (style.formal
+            ? "Sie-Form. Anrede Guten Tag und Abschluss Mit freundlichen Grüßen."
+            : "Persönlich. Anrede Hallo und Abschluss Viele Grüße.") +
+          " Nur eine konkrete Rückfrage, falls nötig."
+        : "";
+  return "\n" + voice + " " + shape;
+}
+
 async function generate(
   connection,
   request,
@@ -138,11 +179,20 @@ async function generate(
     throw Error("invalid input");
   signal.throwIfAborted();
   const messages = [
-    { role: "system", content: rules + "\n" + tasks.get(task) },
+    {
+      role: "system",
+      content: rules + "\n" + tasks.get(task) + styleRules(task, request.style),
+    },
     { role: "user", content: JSON.stringify({ material: text }) },
   ];
   if (provider === "chatgpt")
-    return chatGPT(model, messages, signal, Transport);
+    return chatGPT(
+      model,
+      messages,
+      signal,
+      Transport,
+      connection.matchesAccount,
+    );
   const Client = clients.get(provider);
   const client = new Client(key, { provider, model, server }, fetcher);
   try {

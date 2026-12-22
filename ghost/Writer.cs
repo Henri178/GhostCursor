@@ -7,6 +7,7 @@ internal static class Writer
   internal static void Apply(Suggestion plan, Idea chosen, Func<bool> focused)
   {
     var dest = plan.To;
+    var style = plan.Style ?? Design.Default;
     var data = plan.From.Data;
     dynamic view = dest.Window.Bind();
     object? createdSlide = null, createdShape = null;
@@ -18,7 +19,7 @@ internal static class Writer
         if (chosen != Idea.Table) throw new InvalidOperationException();
         dynamic wordTable = view.Document.Tables.Add(view.Selection.Range, data.Count + 1, data.Series + 1);
         createdShape = wordTable;
-        Populate((object)wordTable, data, true);
+        Populate((object)wordTable, data, true, style);
         return;
       }
       dynamic slide = view.View.Slide;
@@ -35,7 +36,7 @@ internal static class Writer
       {
         s = slide.Shapes.AddTable(data.Count + 1, data.Series + 1, left, top, width, height);
         createdShape = s;
-        Populate((object)s.Table, data, false);
+        Populate((object)s.Table, data, false, style);
       }
       else if (chosen == Idea.Points)
       {
@@ -46,6 +47,21 @@ internal static class Writer
         text.Font.Size = data.Labels.Sum(x => x.Length) > 300 ? 18 : 24;
         text.ParagraphFormat.Bullet.Visible = -1;
         text.ParagraphFormat.SpaceAfter = 9;
+        if (style.Look != Look.Native)
+        {
+          text.Font.Name = "Aptos";
+          text.ParagraphFormat.SpaceAfter = 14;
+          if (data.Count > 1 && data.Labels[0].Length <= 88)
+          {
+            dynamic lead = text.Paragraphs(1,1);
+            lead.ParagraphFormat.Bullet.Visible = 0;
+            lead.Font.Name = style.Font;
+            lead.Font.Bold = -1;
+            lead.Font.Size = data.Labels.Sum(x => x.Length) > 300 ? 24 : 32;
+            lead.Font.Color.RGB = style.Palette[0];
+            lead.ParagraphFormat.SpaceAfter = 24;
+          }
+        }
         s.TextFrame2.AutoSize = 2;
         if (!((string)text.Text).Contains(data.Labels[0])) throw new InvalidOperationException("Text fehlt");
       }
@@ -54,7 +70,7 @@ internal static class Writer
         int type = chosen == Idea.Line ? 65 : chosen == Idea.Bar ? 57 : 51;
         s = slide.Shapes.AddChart2(-1, type, left, top, width, height);
         createdShape = s;
-        PopulateChart((object)s.Chart, data, type);
+        PopulateChart((object)s.Chart, data, type, style);
       }
       if (createdSlide != null && (int)slide.SlideIndex == dest.Index + 1)
         view.View.GotoSlide(dest.Index + 1);
@@ -73,7 +89,7 @@ internal static class Writer
     finally { Marshal.ReleaseComObject(view); }
   }
 
-  internal static void InsertText(Destination dest, Draft draft, Func<bool> focused)
+  internal static void InsertText(Destination dest, Draft draft, Func<bool> focused, Design? style = null)
   {
     if (!focused() || dest != dest.Window.Target()) throw new InvalidOperationException();
     string text = draft.Body.Replace("\r\n", "\n").Replace('\r', '\n').Trim();
@@ -95,10 +111,10 @@ internal static class Writer
       .Select(s => s.Trim().TrimStart('•', '-', '*', ' ')).Where(s => s.Length > 0).ToArray();
     if (points.Length is < 1 or > 8 || points.Sum(p => p.Length) > 950) throw new InvalidOperationException();
     var data = new Selection(points, [], new double[points.Length, 0], false, false, "Entwurf");
-    Apply(new(new(dest.Window, "", "", data), dest, [Idea.Points]), Idea.Points, focused);
+    Apply(new(new(dest.Window, "", "", data), dest, [Idea.Points], Style: style), Idea.Points, focused);
   }
 
-  private static void Populate(object table, Selection data, bool word)
+  private static void Populate(object table, Selection data, bool word, Design style)
   {
     dynamic t = table;
     for (int i = 0; i <= data.Count; i++)
@@ -106,11 +122,31 @@ internal static class Writer
       {
         string value = i == 0 ? (j == 0 ? "Kategorie" : data.Keys[j - 1]) : j == 0 ? data.Labels[i - 1] : data.Format(data.Values[i - 1, j - 1]);
         dynamic cell = t.Cell(i + 1, j + 1);
-        if (word) cell.Range.Text = value;
+        if (word)
+        {
+          dynamic r = cell.Range;
+          r.Text = value;
+          if (style.Look != Look.Native)
+          {
+            r.ParagraphFormat.Alignment = j > 0 ? 2 : 0;
+            r.Font.Name = i == 0 ? style.Font : "Aptos";
+            r.Font.Color = i == 0 ? 0xFFFFFF : 0x362719;
+            cell.Shading.BackgroundPatternColor = i == 0 ? style.Palette[0] : i % 2 == 0 ? 0xF9F5F2 : 0xFFFFFF;
+          }
+        }
         else
         {
           dynamic range = cell.Shape.TextFrame.TextRange;
           range.Text = value; range.Font.Size = 14;
+          if (style.Look != Look.Native)
+          {
+            range.ParagraphFormat.Alignment = j > 0 ? 3 : 1;
+            range.Font.Name = i == 0 ? style.Font : "Aptos";
+            range.Font.Bold = i == 0 ? -1 : 0;
+            range.Font.Color.RGB = i == 0 ? 0xFFFFFF : 0x362719;
+            cell.Shape.Fill.Solid();
+            cell.Shape.Fill.ForeColor.RGB = i == 0 ? style.Palette[0] : i % 2 == 0 ? 0xF9F5F2 : 0xFFFFFF;
+          }
         }
       }
     if (word) { t.Rows[1].Range.Bold = -1; t.Borders.Enable = 1; }
@@ -135,7 +171,7 @@ internal static class Writer
     }
   }
 
-  private static void PopulateChart(object graph, Selection data, int type)
+  private static void PopulateChart(object graph, Selection data, int type, Design style)
   {
     dynamic chart = graph;
     dynamic chartData = chart.ChartData;
@@ -167,7 +203,14 @@ internal static class Writer
       if (m > 1) chart.Legend.Position = -4107;
       chart.HasTitle = true;
       chart.ChartTitle.Text = data.Title;
-      int[] palette = [0x836312, 0x337FEE, 0x966B59, 0x4F599A, 0x826770];
+      chart.Refresh();
+      var palette = style.Palette;
+      if (style.Look != Look.Native)
+      {
+        chart.ChartTitle.Font.Name = style.Font;
+        chart.ChartTitle.Font.Bold = true;
+        chart.ChartTitle.Font.Color = palette[0];
+      }
       if ((int)chart.SeriesCollection().Count != m || (int)chart.ChartType != type)
         throw new InvalidOperationException("Reihen oder Typ falsch");
       for (int j = 0; j < m; j++)
@@ -175,8 +218,15 @@ internal static class Writer
         dynamic series = chart.SeriesCollection(j + 1);
         if (type == 65) series.Format.Line.ForeColor.RGB = palette[j];
         else series.Format.Fill.ForeColor.RGB = palette[j];
-        if ((int)series.Points().Count != n) throw new InvalidOperationException("Datenpunkte fehlen");
+        // Office updates the chart cache asynchronously on a busy desktop.
+        // Wait only on reads, never apply or insert the chart twice.
+        var wait = System.Diagnostics.Stopwatch.StartNew();
+        while ((int)series.Points().Count != n && wait.ElapsedMilliseconds < 6000)
+          Thread.Sleep(100);
+        int count = (int)series.Points().Count;
+        if (count != n) throw new InvalidOperationException($"Datenpunkte {count} statt {n}");
         Array actual = series.Values;
+        if (actual.Length != n) throw new InvalidOperationException("Datenreihe unvollständig");
         for (int i = 0; i < n; i++)
           if (Convert.ToDouble(actual.GetValue(i + actual.GetLowerBound(0))) != data.Values[i, j])
             throw new InvalidOperationException("Diagrammwerte weichen ab");

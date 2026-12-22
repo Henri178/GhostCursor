@@ -3527,6 +3527,16 @@ else
             undefined,
             undefined,
             {
+              accountKey: (account) =>
+                require("./ghost-profile").namespace(
+                  app.getPath("userData"),
+                  account,
+                ),
+              profile: (scan) =>
+                require("./ghost-profile").profile(
+                  app.getPath("userData"),
+                  scan,
+                ),
               describe: () => ({
                 provider: provider(),
                 model: modelSettings(config, providerEnv)[provider()],

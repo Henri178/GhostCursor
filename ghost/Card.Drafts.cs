@@ -15,6 +15,7 @@ internal sealed partial class Card
   internal bool MoreApps { get; set; }
   internal bool Fields { get; set; }
   internal bool Join { get; set; }
+  internal Design StyleChoice { get; private set; } = Design.Load(Design.FileFor(0));
   internal int Project { get; set; }
   internal string? LastSession { get; set; }
   internal bool Automatic { get; set; }
@@ -51,7 +52,7 @@ internal sealed partial class Card
     }
     if (Hosted) Choice("Fertige Opensky-Antworten verwenden", Analyses, v => Analyses = v);
     Choice("Markierungen in Browser, Editor, VS Code, Outlook, Word und Explorer lesen", Extended, v => Extended = v);
-    Choice("Verwandte Markierungen aus Browser, Word und Editor lokal verbinden", Join, v => Join = v);
+    Choice("Kontext verbinden · bis zu 3 Quellen für 45 Sekunden. Opensky erhält Ziel und Stil, keine früheren Texte.", Join, v => Join = v);
     Choice("Markierungen aus weiteren Apps lokal lesen · auch private Texte möglich", MoreApps, v => MoreApps = v);
     Choice("Leere Textfelder nach Klick ausfüllen · Inhalte werden für die Ziel-App sichtbar", Fields, v => Fields = v);
     Choice("Ausgewählte Mails in Outlook Classic lesen", ReadMail, v => ReadMail = v);
@@ -62,8 +63,14 @@ internal sealed partial class Card
     System.Windows.Automation.AutomationProperties.SetName(profiles, "Lernprofil");
     box.Children.Add(profiles);
     var reset = Btn("Lernprofil löschen", () => { });
-    profiles.SelectionChanged += (_,_) => { Project = profiles.SelectedIndex; reset.Content = "Lernprofil löschen"; };
-    reset.Click += (_, _) => reset.Content = Preferences.Reset(Project) ? "Profil gelöscht" : "Löschen fehlgeschlagen";
+    profiles.SelectionChanged += (_,_) =>
+    {
+      Project = profiles.SelectedIndex;
+      StyleChoice = Design.Load(Design.FileFor(Project,Account));
+      reset.Content = "Lernprofil löschen";
+      RefreshDesign?.Invoke();
+    };
+    reset.Click += (_, _) => reset.Content = Preferences.Reset(Project,Account) ? "Profil gelöscht" : "Löschen fehlgeschlagen";
     box.Children.Add(reset);
     if (Provider.Length > 0)
     {
@@ -86,9 +93,15 @@ internal sealed partial class Card
     root.Children.Add(consent);
     var details = new Expander { Header = Label("Quellen und Gedächtnis", 13, null, true),
       Content = new ScrollViewer { Content=box, VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
-        MaxHeight=Math.Clamp(SystemParameters.WorkArea.Height-390,85,275) },
+        MaxHeight=Math.Clamp(SystemParameters.WorkArea.Height-445,85,275) },
       Margin = new(0,8,0,14) };
+    var styleSettings = new Expander { Header = Label("Gestaltung und Ton",13,null,true),
+      Content = DesignSettings(), Margin = new(0,0,0,12) };
+    System.Windows.Automation.AutomationProperties.SetName(styleSettings, "Gestaltung und Ton");
+    styleSettings.Expanded += (_,_) => details.IsExpanded = false;
+    details.Expanded += (_,_) => styleSettings.IsExpanded = false;
     root.Children.Add(details);
+    root.Children.Add(styleSettings);
     root.Children.Add(Btn(paused ? "Fortsetzen" : "Vorschläge aktivieren", pause, true));
   }
 
@@ -99,6 +112,11 @@ internal sealed partial class Card
     route.Margin = new(0, 12, 0, 3);
     root.Children.Add(route);
     var title = Label(choice.Title, 20, null, true);
+    if (choice.Kind is TaskKind.Slides or TaskKind.Combine && StyleChoice.Look != Look.Native)
+    {
+      title.FontFamily = new FontFamily(StyleChoice.Font);
+      title.Foreground = Ink(StyleChoice.Accent);
+    }
     title.Margin = new(0, 0, 0, 9);
     root.Children.Add(title);
     if (proposal.Options.Length > 1)
@@ -143,7 +161,7 @@ internal sealed partial class Card
 
   private static string ShortName(TaskKind kind) => kind switch
   {
-    TaskKind.Combine => "Beide Quellen", TaskKind.Brief => "Kurzfassung", TaskKind.Reply => "Mail", TaskKind.Tasks => "Aufgaben",
+    TaskKind.Combine => "Quellen", TaskKind.Brief => "Kurzfassung", TaskKind.Reply => "Mail", TaskKind.Tasks => "Aufgaben",
     TaskKind.Polish => "Korrektur", TaskKind.Fix => "Diagnose", TaskKind.Calendar => "Termin",
     TaskKind.Organize => "Ordner", TaskKind.Layers => "Ebenen", TaskKind.Render => "Bilder",
     TaskKind.Slides => "Folie", _=>"Notiz"

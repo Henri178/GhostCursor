@@ -30,25 +30,51 @@ internal static class Context
   private static IEnumerable<string> Terms(string body) =>
     Regex.Matches(body, @"\b[\p{L}][\p{L}\d-]{4,}\b").Select(m => m.Value).Where(t => !Common.Contains(t));
 
-  internal static Draft? Combine(Sample previous, Sample current, DateTime now)
+  internal static bool Related(Sample previous, Sample current, bool followUp = false)
   {
-    static bool Eligible(Sample sample) => sample.Source.Tool is Tool.Browser or Tool.Word or Tool.Notes
+    static bool Eligible(Sample sample) => sample.Source.Tool is Tool.Browser or Tool.Word or Tool.Notes or Tool.Opensky
       && sample.Paths == null && Drafts.Allowed(sample.Text);
-    if (!Eligible(previous) || !Eligible(current) || previous.Source.Tool == current.Source.Tool ||
-        previous.Text.Contains(current.Text, StringComparison.OrdinalIgnoreCase) ||
-        current.Text.Contains(previous.Text, StringComparison.OrdinalIgnoreCase) ||
-        Terms(previous.Text).Intersect(Terms(current.Text),StringComparer.OrdinalIgnoreCase).Take(2).Count() < 2)
-      return null;
+    return Eligible(previous) && Eligible(current) && (followUp || previous.Source.Tool != current.Source.Tool) &&
+      !previous.Text.Contains(current.Text, StringComparison.OrdinalIgnoreCase) &&
+      !current.Text.Contains(previous.Text, StringComparison.OrdinalIgnoreCase) &&
+      Terms(previous.Text).Intersect(Terms(current.Text),StringComparer.OrdinalIgnoreCase).Take(2).Count() == 2;
+  }
 
-    string Extract(Sample sample)
+  internal static Draft? Combine(Sample previous, Sample current, DateTime now) =>
+    Related(previous,current) ? Compose([previous,current],Tool.Word,Design.Default,now) : null;
+
+  // Keep the summary traceable. Select distinct evidence from each source,
+  // preferring a concrete fact or request to a shared opening sentence.
+  internal static Draft Compose(Sample[] sources, Tool target, Design design, DateTime now)
+  {
+    var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    var parts = new List<string>();
+    foreach (var s in sources)
     {
-      var text = Drafts.Build(sample, now, null).FirstOrDefault(d => d.Kind == TaskKind.Slides)?.Body;
-      var points = string.Join("\n", (text ?? sample.Text).Split('\n').Take(3));
-      return Flow.Name(sample.Source.Tool) + "\n" + Drafts.Short(points, 440);
+      var lines = (Drafts.Build(s,now,null).FirstOrDefault(d => d.Kind == TaskKind.Slides)?.Body ?? s.Text)
+        .Split('\n').Select(x => x.Trim('•',' ')).Where(x => !used.Contains(x))
+        .OrderByDescending(x => x.Any(char.IsDigit) || Regex.IsMatch(x,@"\b(bitte|bis|muss|please)\b",RegexOptions.IgnoreCase))
+        .ToArray();
+      string selected = lines.FirstOrDefault() ?? Drafts.Short(s.Text.ReplaceLineEndings(" "),136);
+      used.Add(selected);
+      parts.Add(target switch
+      {
+        Tool.Slides => "• " + selected,
+        Tool.Mail => "• " + selected,
+        _ => Flow.Name(s.Source.Tool) + "\n" + selected
+      });
     }
-    return new(TaskKind.Combine, "Zwei Quellen zusammenführen", Extract(previous) + "\n\n" + Extract(current));
+    var body = string.Join(target is Tool.Slides or Tool.Mail ? "\n" : "\n\n", parts);
+    var title = target switch
+    {
+      Tool.Slides => "Folie aus " + sources.Length + " Quellen",
+      Tool.Mail => "Mail aus " + sources.Length + " Quellen",
+      _ => sources.Length + " Quellen zusammenführen"
+    };
+    return new(TaskKind.Combine,title,target == Tool.Mail ? design.Mail(body) : body);
   }
 }
+
 
 internal sealed class Feedback
 {

@@ -227,7 +227,7 @@ internal static class Check
         return;
       }
       long now = 0;
-      var session = new Session(() => now);
+      var session = new Session(() => now) { Style = new(Look.Editorial,3,true) };
       void FromExcel()
       {
         book.Activate(); sheet.Range["A1:B5"].Select();
@@ -276,11 +276,17 @@ internal static class Check
       dynamic chart = slide.Shapes[1].Chart;
       Expect((int)chart.ChartType == 65 && (int)chart.SeriesCollection(1).Points().Count == 4, "Linie und vier Werte");
       Expect((string)chart.ChartTitle.Text == "Umsatz", "Originalüberschrift");
+      Expect((int)chart.SeriesCollection(1).Format.Line.ForeColor.RGB == session.Style.Palette[0],
+        "Editorial-Farbe im bearbeitbaren Diagramm");
       Expect((double)sheet.Range["B3"].Value2 == 27d && session.Current == null, "Quelle unverändert und Vorschlag verbraucht");
       FromExcel(); target = ToSlide();
       Expect(session.Current!.To.NewSlide, "Belegte Folie schützen");
       session.Commit(session.Current!, Idea.Table, () => OfficeWindow.GetForegroundWindow() == target.Handle);
       Expect((int)deck.Slides.Count == 2 && (string)deck.Slides[2].Shapes[1].Table.Cell(3, 2).Shape.TextFrame.TextRange.Text == "27", "Neue Folie mit Tabelle");
+      dynamic table = deck.Slides[2].Shapes[1].Table;
+      Expect((int)table.Cell(1,1).Shape.Fill.ForeColor.RGB == session.Style.Palette[0] &&
+        (int)table.Cell(3,2).Shape.TextFrame.TextRange.ParagraphFormat.Alignment == 3,
+        "PowerPoint-Kopfzeile und rechtsbündige Werte");
       word = Activator.CreateInstance(Type.GetTypeFromProgID("Word.Application", true)!)!;
       if ((int)word.Documents.Count != 0) throw new Exception("Anderes Dokument geöffnet");
       doc = word.Documents.Add();
@@ -291,6 +297,9 @@ internal static class Check
       Expect(session.Current?.Options[0] == Idea.Table, "Word erkennt Daten");
       session.Commit(session.Current!, Idea.Table, () => OfficeWindow.GetForegroundWindow() == destination.Handle);
       Expect((int)doc.Tables.Count == 1 && ((string)doc.Tables[1].Cell(3, 2).Range.Text).StartsWith("27"), "Editierbare Tabelle in Word");
+      Expect((int)doc.Tables[1].Cell(1,1).Shading.BackgroundPatternColor == session.Style.Palette[0] &&
+        (int)doc.Tables[1].Cell(3,2).Range.ParagraphFormat.Alignment == 2,
+        "Word-Kopfzeile und rechtsbündige Werte");
       doc.Close(0);
       doc = null;
       doc = word.Documents.Add();
@@ -310,8 +319,11 @@ internal static class Check
       string points = deck.Slides[3].Shapes[1].TextFrame.TextRange.Text;
       Expect(points.Contains("Umsatz steigt") && points.Contains("Kosten sinken"), "Word nach PowerPoint");
       var slideText = new Draft(TaskKind.Slides,"Entwurf","• Drei Vorschläge\n• Freigabe am Freitag");
-      Writer.InsertText(target.Target()!, slideText,()=>OfficeWindow.GetForegroundWindow()==target.Handle);
+      Writer.InsertText(target.Target()!, slideText,()=>OfficeWindow.GetForegroundWindow()==target.Handle, new Design(Look.Studio));
       Expect((int)deck.Slides.Count == 4 && ((string)deck.Slides[4].Shapes[1].TextFrame.TextRange.Text).Contains("Freitag"),"Mehrzeiliger KI-Entwurf als Folie");
+      dynamic lead = deck.Slides[4].Shapes[1].TextFrame.TextRange.Paragraphs(1,1);
+      Expect((int)lead.Font.Color.RGB == new Design(Look.Studio).Palette[0] && (int)lead.ParagraphFormat.Bullet.Visible == 0,
+        "Studio-Folie mit hervorgehobener erster Aussage");
     }
     finally
     {

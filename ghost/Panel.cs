@@ -6,7 +6,7 @@ namespace GhostCursor;
 
 internal sealed partial class Panel
 {
-  private readonly Session session = new();
+  private Session session = new();
   private readonly Dispatcher worker;
   private readonly DispatcherTimer poll = new() { Interval = TimeSpan.FromMilliseconds(280) };
   private readonly Card card;
@@ -25,7 +25,12 @@ internal sealed partial class Panel
     if (!fresh) return;
     var application = new Application();
     var panel = new Panel();
-    if (args is ["--opensky"]) _ = Task.Run(panel.Host);
+    if (args is ["--opensky"])
+    {
+      panel.card.SetAccount("");
+      panel.card.Idle("Opensky wird verbunden …");
+      _ = Task.Run(panel.Host);
+    }
     application.Run(panel.card);
     GC.KeepAlive(instance);
   }
@@ -43,6 +48,7 @@ internal sealed partial class Panel
     thread.Start();
     worker = started.Task.GetAwaiter().GetResult();
     card = new Card(Toggle, Skip, Accept);
+    card.ScanSkills = () => Send(new { kind = "skills", version });
     card.ActionRequested = ActOnDraft;
     card.Selected = SelectDraft;
     card.SourceInitialized += (_, _) => self = new WindowInteropHelper(card).Handle;
@@ -88,15 +94,18 @@ internal sealed partial class Panel
     watchApps = card.Extended;
     watchMail = card.ReadMail;
     useAnswers = card.Hosted && card.Analyses;
-    Send(new { kind = "state", version, enabled, analysis = useAnswers });
+    shared = enabled && card.Join && useAnswers;
+    design = card.StyleChoice;
+    Send(new { kind = "state", version, enabled, analysis = useAnswers, shared });
     if (enabled)
     {
       bool save = card.SaveChoices, calendar = card.Availability, join = card.Join;
-      int project = card.Project;
+      var path = save ? card.LearningPath : null;
       worker.InvokeAsync(() =>
       {
-        profile = new Preferences(save ? Preferences.Project(project) : null);
-        flow = new Flow(profile, calendar ? Outlook.Availability : null, join: join);
+        session = new Session { Style = design };
+        profile = new Preferences(path);
+        flow = new Flow(profile, calendar ? Outlook.Availability : null, join: join, design: design);
       });
       Status("Bereit · Auswahl markieren"); poll.Start();
     }
@@ -139,7 +148,7 @@ internal sealed partial class Panel
     var hwnd = OfficeWindow.GetForegroundWindow();
     if (hwnd == self && proposal != null)
     {
-      if (Environment.TickCount64 - due > 43500) { _ = worker.InvokeAsync(flow.Clear); Status("Entwurf abgelaufen"); }
+      if (Environment.TickCount64 > proposal.ValidUntil || Environment.TickCount64 - due > 43500) { _ = worker.InvokeAsync(flow.Clear); Status("Entwurf abgelaufen"); }
       return;
     }
     if (hwnd == self && displayed != null) hwnd = displayed.To.Window.Handle;
@@ -198,6 +207,9 @@ internal sealed partial class Panel
     var fake = new Source(w, "", "", x);
     demo.Hosted=true; demo.Provider="ChatGPT"; demo.Welcome();
     demo.Export("../work/ghost-start.png");
+    var settings = (System.Windows.Controls.StackPanel)((System.Windows.Controls.Border)demo.Content).Child;
+    settings.Children.OfType<System.Windows.Controls.Expander>().Last().IsExpanded=true;
+    demo.Export("../work/ghost-design.png");
     var browser = new Surface(1,1,1, Tool.Browser);
     var sample = new Sample(browser, "Bitte prüfe bis Freitag die neuen Zahlen. Der Umsatz stieg im vierten Quartal um 12 Prozent. Die erste Filiale soll im Mai öffnen.");
     var choice = Drafts.Build(sample, DateTime.Now, null).Where(d => d.Kind is TaskKind.Brief or TaskKind.Tasks or TaskKind.Notes).ToArray();
