@@ -255,6 +255,12 @@ internal sealed partial class Panel
     var series = Storyboard.Prepare([example],Design.Default)!;
     demo.Present(new(example,new Surface(2,2,2,Tool.Slides),dest,[choice[0],series],[Tool.Browser, Tool.Slides],null),series,series.Body,"PowerPoint · nach Folie 3",false,false);
     demo.Export("../work/ghost-pages.png");
+    var answers = new Flow(new());
+    answers.Answer("Quartal\tUmsatz\nQ1\t12,5\nQ2\t28\nQ3\t19\nQ4\t34");
+    answers.Observe(new(2,2,2,Tool.Slides),null,dest);
+    var chart = answers.Current!;
+    demo.Present(chart,chart.Options[0],chart.Options[0].Body,"4 Zeilen · 1 Datenreihe · nur lokal\n"+dest.Label,false,false);
+    demo.Export("../work/ghost-answer.png");
     demo.Offer(new(fake, dest, new Intent().Rank(x), Preview.Prepare(x, Idea.Line)));
     demo.Export("../work/ghost-line.png");
     demo.Offer(new(fake with { Data = y }, dest, new Intent().Rank(y)));

@@ -1,6 +1,30 @@
-# GhostCursor im aktuellen Quellcode
+# GhostCursor 0.6.0-preview.1 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
+
+Für den lokalen Test brauchst du Windows x64 und die .NET 10 Desktop Runtime. Beende eine bereits laufende Opensky- oder GhostCursor-Instanz und starte **GhostCursor-Opensky-x64.exe**. Die Vorschau ist unsigniert. Für bearbeitbare Office-Objekte brauchst du die entsprechenden Desktop-Apps, für Diagramme auch Excel. Teste zunächst in einer leeren Datei.
+
+Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
+
+<img src="Assistent.png" width="300" alt="Einstellungen des Assistenten mit einem lokalen Testmodell">
+
+## Aus einer Tabelle wird ein Diagramm
+
+Markiere die folgenden drei Spalten einschließlich Kopfzeile in einem unterstützten Editor. Die Spalten sind durch Tabulatoren getrennt. Alternativ kann eine fertige Antwort des Assistenten eine vollständige Markdown-Tabelle enthalten. Aktiviere dafür **Antworten des Assistenten** im verbundenen Profil. Für die Erkennung muss die Antwort ausschließlich aus der Tabelle bestehen.
+
+```text
+Quartal	Umsatz	Plan
+Q1	12,5	14
+Q2	28	26
+Q3	19	23
+Q4	34	32
+```
+
+Wechsle zu PowerPoint. Wähle eine Darstellung und prüfe unter **Original** die Werte. **Einfügen** erzeugt ein bearbeitbares Diagramm oder eine Tabelle. In Word erscheint die Tabelle als erste Möglichkeit. **Kopieren** übernimmt den Ausgangstext. Die Vorschau unten zeigt das Beispiel ohne die Spalte Plan.
+
+<img src="Tabellenantwort.png" width="344" alt="Ein lokaler Diagrammvorschlag aus einer Antwort des Assistenten">
+
+GhostCursor braucht eine Spalte mit eindeutigen Bezeichnungen, eine bis fünf Zahlenreihen und zwei bis elf Datenzeilen. Zulässig sind ganze Zahlen oder bis zu zwei Nachkommastellen mit einheitlichem Dezimalzeichen. Prozentzeichen müssen bei allen Zahlen stehen oder bei keiner. Prüfe selbst, ob die Einheiten der Spalten zusammenpassen. Die Umwandlung erfolgt lokal. Eine schon erzeugte Antwort erfordert keine weitere KI-Anfrage.
 
 ## Aus einer Recherche wird eine Folienserie
 

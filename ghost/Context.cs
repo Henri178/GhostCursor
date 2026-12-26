@@ -34,7 +34,7 @@ internal static class Context
   internal static bool Related(Sample previous, Sample current, bool followUp = false)
   {
     static bool Eligible(Sample sample) => sample.Source.Tool is Tool.Browser or Tool.Word or Tool.Notes or Tool.Opensky
-      && sample.Paths == null && Drafts.Allowed(sample.Text);
+      && sample.Paths == null && Drafts.Allowed(sample.Text) && !TextTable.LooksLikeTable(sample.Text);
     return Eligible(previous) && Eligible(current) && (followUp || previous.Source != current.Source) &&
       (followUp || !previous.Text.Contains(current.Text, StringComparison.OrdinalIgnoreCase) &&
        !current.Text.Contains(previous.Text, StringComparison.OrdinalIgnoreCase)) &&

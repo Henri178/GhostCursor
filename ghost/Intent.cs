@@ -7,13 +7,14 @@ internal enum Idea { Column, Line, Bar, Table, Points }
 
 internal sealed record Selection(string[] Labels, string[] Keys, double[,] Values, bool Temporal, bool Percent, string Range)
 {
+  internal string Category { get; init; } = "Kategorie";
   internal int Count => Labels.Length;
   internal int Series => Keys.Length;
   internal bool Prose => Series == 0;
   internal string Title => Prose ? "Kernaussagen" : Series == 1 ? Keys[0] : "Vergleich";
   internal string Format(double value) => (Percent ? value * 100 : value)
       .ToString("G15", CultureInfo.GetCultureInfo("de-DE")) + (Percent ? " %" : "");
-  internal bool Same(Selection other) => Range == other.Range && Percent == other.Percent && Temporal == other.Temporal &&
+  internal bool Same(Selection other) => Range == other.Range && Category == other.Category && Percent == other.Percent && Temporal == other.Temporal &&
       Labels.SequenceEqual(other.Labels) && Keys.SequenceEqual(other.Keys) && Values.Cast<double>().SequenceEqual(other.Values.Cast<double>());
 
   internal static Selection? Read(object?[,] grid, string address, bool percentage = false, bool dates = false)

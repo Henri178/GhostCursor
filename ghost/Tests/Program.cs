@@ -26,7 +26,9 @@ internal static class Check
         if (OfficeWindow.GetForegroundWindow() != sample.Handle)
         {
           SetForegroundWindow(sample.Handle);
-          Thread.Sleep(350);
+          // On a busy Windows desktop activation can complete asynchronously.
+          // Never inspect a different foreground window while waiting.
+          SpinWait.SpinUntil(()=>OfficeWindow.GetForegroundWindow()==sample.Handle,TimeSpan.FromSeconds(4));
         }
         Expect(OfficeWindow.GetForegroundWindow() == sample.Handle, "Testfenster aktiv");
         if (args[0] == "--items")
@@ -161,7 +163,10 @@ internal static class Check
       if (i == 3)
       {
         Console.WriteLine(label + " class " + System.Windows.Automation.AutomationElement.FromHandle(handle).Current.ClassName + " front " + (OfficeWindow.GetForegroundWindow() == handle));
-        try { System.Windows.Automation.AutomationElement.FromHandle(handle).SetFocus(); } catch (InvalidOperationException) { }
+        // Avoid redirecting keyboard input into a worksheet when Windows
+        // has kept a different application in the foreground.
+        if (OfficeWindow.GetForegroundWindow() != handle)
+          try { app.ActiveWindow.Activate(); } catch (COMException) { }
       }
       var view = OfficeWindow.Inspect(OfficeWindow.GetForegroundWindow());
       if (view?.Handle == handle && view.App == label) return view;
@@ -315,7 +320,7 @@ internal static class Check
       doc = word.Documents.Add();
       word.Visible = true;
       FromExcel(); doc.Activate();
-      OfficeWindow destination = Front(word.ActiveWindow, "WINWORD");
+      OfficeWindow destination = Front(word, "WINWORD");
       session.Observe(destination);
       Expect(session.Current?.Options[0] == Idea.Table, "Word erkennt Daten");
       session.Commit(session.Current!, Idea.Table, () => OfficeWindow.GetForegroundWindow() == destination.Handle);
@@ -366,15 +371,61 @@ internal static class Check
         ((string)deck.Slides[6].Shapes[5].TextFrame.TextRange.Text).Contains("8. Mai"),
         "Bearbeitbare Folienserie in der richtigen Reihenfolge");
       deck.Slides[5].Export(System.IO.Path.GetFullPath("../work/ghost-real-slide.png"),"PNG",960,540);
+      var reply = new Flow(new());
+      reply.Answer(PlanningChecks.Table);
+      reply.Observe(new(target.Handle,target.Pid,target.Started,Tool.Slides),null,target.Target());
+      var candidate = reply.Current!;
+      var draft = candidate.Options.Single(d=>d.Format==Idea.Line);
+      Expect(candidate.CanInsert(draft),"Tabelle aus Assistenten-Antwort für PowerPoint bereit");
+      Writer.ApplyData(candidate.Office!,draft.Grid!,Idea.Line,
+        ()=>reply.Valid(candidate,draft) && OfficeWindow.GetForegroundWindow()==target.Handle,Design.Default);
+      dynamic result = deck.Slides[candidate.Office!.Index+1].Shapes[1].Chart;
+      Expect((int)deck.Slides.Count==7 && Writer.MatchesValues((Array)result.SeriesCollection(1).Values,draft.Grid!,0) &&
+        (string)result.SeriesCollection(1).Name=="Umsatz","Antwort als bearbeitbares Diagramm mit allen Werten und Reihennamen");
+      doc.Close(0);
+      doc=null;
+      doc=word.Documents.Add();
+      doc.Activate();
+      OfficeWindow wordDest=Front(word,"WINWORD");
+      reply.Observe(new(wordDest.Handle,wordDest.Pid,wordDest.Started,Tool.Word),null,wordDest.Target());
+      var tablePlan=reply.Current!;
+      var tableDraft=tablePlan.Options[0];
+      Writer.ApplyData(tablePlan.Office!,tableDraft.Grid!,Idea.Table,
+        ()=>reply.Valid(tablePlan,tableDraft) && OfficeWindow.GetForegroundWindow()==wordDest.Handle,Design.Default);
+      Expect((int)doc.Tables[1].Rows.Count==5 &&
+        ((string)doc.Tables[1].Cell(1,1).Range.Text).StartsWith("Quartal") &&
+        ((string)doc.Tables[1].Cell(2,2).Range.Text).StartsWith("12,5"),"Antwort als Word-Tabelle mit Kategorie und Dezimalkomma");
+    }
+    catch (Exception failure)
+    {
+      Console.WriteLine("Office-Prüfung abgebrochen: " + failure.Message);
+      throw;
     }
     finally
     {
-      if (doc != null) doc.Close(0);
-      if (word is not null && (int)word.Documents.Count == 0) word.Quit();
-      if (deck != null) { deck.Saved = -1; deck.Close(); }
-      if (ppt is not null && (int)ppt.Presentations.Count == 0) ppt.Quit();
-      if (book != null) book.Close(false);
-      if ((int)excel.Workbooks.Count == 0) excel.Quit();
+      // A busy application must not prevent cleanup of independent fixtures.
+      var errors = new List<Exception>();
+      void CloseFixture(string name, Action close)
+      {
+        try { close(); }
+        catch (COMException ex)
+        {
+          errors.Add(new InvalidOperationException(name + " hat die Freigabe der Testdatei abgelehnt.",ex));
+        }
+      }
+      CloseFixture("Word", () => {
+        if (doc != null) doc.Close(0);
+        if (word is not null && (int)word.Documents.Count == 0) word.Quit();
+      });
+      CloseFixture("PowerPoint", () => {
+        if (deck != null) { deck.Saved = -1; deck.Close(); }
+        if (ppt is not null && (int)ppt.Presentations.Count == 0) ppt.Quit();
+      });
+      CloseFixture("Excel", () => {
+        if (book != null) book.Close(false);
+        if ((int)excel.Workbooks.Count == 0) excel.Quit();
+      });
+      if (errors.Count != 0) throw new AggregateException(errors);
     }
   }
 }

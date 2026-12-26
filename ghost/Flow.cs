@@ -9,12 +9,16 @@ internal record Sample(Surface Source, string Text, string[]? Paths = null, Task
   internal bool Same(Sample? b) => b != null && Source == b.Source && Text == b.Text && Hint == b.Hint &&
     (Paths ?? []).SequenceEqual(b.Paths ?? []);
 }
-internal record Draft(TaskKind Kind, string Title, string Body, Slot? Meeting = null, string? Manifest = null, SlidePage[]? Pages = null);
+internal record Draft(TaskKind Kind, string Title, string Body, Slot? Meeting = null, string? Manifest = null,
+  SlidePage[]? Pages = null, Selection? Grid = null, Idea? Format = null);
 internal record Proposal(Sample Input, Surface Target, Destination? Office, Draft[] Options, Tool[] Route, string? Prediction, FieldTarget? Field = null, int Sources = 1, long ValidUntil = long.MaxValue)
 {
   internal string RouteText => string.Join("  →  ", Route.Select(Flow.Name));
   internal Tool[] Evidence { get; init; } = [];
-  internal bool CanInsert(Draft d) => Office != null && (Office.Word || d.Kind is TaskKind.Slides or TaskKind.Combine);
+  internal bool Tabular => TextTable.LooksLikeTable(Input.Text);
+  internal bool CanInsert(Draft d) => Office != null && (d.Grid == null
+    ? Office.Word || d.Kind is TaskKind.Slides or TaskKind.Combine
+    : Office.Word ? d.Format == Idea.Table : Target.Tool == Tool.Slides && d.Format.HasValue);
   internal bool CanAddSlides(Draft d) => Office?.Window.App == "POWERPNT" && Target.Tool == Tool.Slides &&
     d is { Kind: TaskKind.Deck, Pages.Length: >= 2 and <= 5 };
   internal bool CanPreview(Draft d) => Target.Tool == Tool.Mail && Input.Paths == null &&
@@ -33,6 +37,9 @@ internal sealed class Flow
   private Sample? input;
   private (Sample Input,long Stamp)[] history = [];
   private readonly Design design;
+  private readonly Lazy<Intent> charts = new(()=>new Intent());
+  private Selection? grid;
+  internal bool HasGrid => grid != null;
   internal bool MayLink => join;
   internal bool LinkedWord => history.Length != 0 && input?.Source.Tool == Tool.Word && !dismissed;
   internal bool AlreadyKnown(Sample sample) => history.Any(x => x.Input.Same(sample));
@@ -107,6 +114,7 @@ internal sealed class Flow
     prepared = [];
     next.Clear();
     deck = null;
+    grid = null;
     Prediction = null;
   }
 
@@ -134,9 +142,10 @@ internal sealed class Flow
     bool refresh = !Ready;
     if (refresh)
     {
-      prepared = Drafts.Build(input, date(), calendar, design);
+      grid = TextTable.Read(input);
+      prepared = grid != null ? TextTable.Prepare(input,grid,charts.Value) : Drafts.Build(input, date(), calendar, design);
       if (!Ready) { dismissed = true; return; }
-      topic = Context.Classify(input, prepared);
+      topic = grid != null ? Preferences.Shape(grid) : Context.Classify(input, prepared);
     }
     if (route[^1] != active.Tool)
     {
@@ -156,7 +165,7 @@ internal sealed class Flow
     if (refresh)
     {
       var possible = prepared.Select(d=>d.Kind).ToList();
-      if (input.Paths == null && input.Source.Tool != Tool.Code)
+      if (grid == null && input.Paths == null && input.Source.Tool != Tool.Code)
       {
         possible.AddRange([TaskKind.Creative,TaskKind.Message]);
         deck ??= Storyboard.Prepare(Sources(), design);
@@ -189,6 +198,16 @@ internal sealed class Flow
     var input = this.input!;
     int Score(Draft draft)
     {
+      if (grid != null)
+      {
+        if (draft.Grid != null) return target switch
+        {
+          Tool.Slides => 12,
+          Tool.Word or Tool.Opensky when draft.Format == Idea.Table => 12,
+          _ => 0
+        };
+        return draft.Kind == TaskKind.Notes && target is Tool.Opensky or Tool.Word or Tool.Slides or Tool.Notes or Tool.Notebook or Tool.Chat ? 4 : 0;
+      }
       var weight = Weight(draft.Kind, target, input.Source.Tool);
       if (join && target == Tool.Opensky && input.Source.Tool is Tool.Notes or Tool.Word or Tool.Browser &&
           draft.Kind is TaskKind.Notes or TaskKind.Brief or TaskKind.Tasks)
@@ -204,7 +223,7 @@ internal sealed class Flow
     {
       TaskKind.Creative => Tool.Canvas, TaskKind.Message => Tool.Chat, _ => target
     } : target;
-    if (input.Paths == null && input.Source.Tool != Tool.Code && specific is Tool.Canvas or Tool.Chat)
+    if (grid == null && input.Paths == null && input.Source.Tool != Tool.Code && specific is Tool.Canvas or Tool.Chat)
       candidates = [..candidates, Drafts.ForDestination(input,specific,design)];
     if (history.Length > 0 && Weight(TaskKind.Combine,target,input.Source.Tool) > 0)
       candidates = [..candidates, Context.Compose(Sources(),target,design,date())];
@@ -237,6 +256,7 @@ internal sealed class Flow
     preferences.Learn(plan.Route, draft.Kind, accepted, topic);
     if (IsAnswer) { Clear(); return; }
     dismissed = true;
+    grid = null;
     history = [];
     next.Clear();
     deck = null;

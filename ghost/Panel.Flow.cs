@@ -153,7 +153,7 @@ internal sealed partial class Panel
   }
 
   internal static bool Assisted(Proposal p, Draft d) =>
-    !Foreground.LocalOnly(p.Input.Source.Tool) && !Foreground.LocalOnly(p.Target.Tool) &&
+    !p.Tabular && !Foreground.LocalOnly(p.Input.Source.Tool) && !Foreground.LocalOnly(p.Target.Tool) &&
     p.Input.Paths == null && d.Kind is TaskKind.Brief or TaskKind.Reply or TaskKind.Slides or TaskKind.Tasks or TaskKind.Fix or TaskKind.Notes or TaskKind.Polish;
 
   private void SelectDraft(Draft item)
@@ -172,6 +172,9 @@ internal sealed partial class Panel
     var status = pending ? card.Provider + " erstellt Entwurf …" : feedback ??
       (proposal.Input.Source.Tool == Tool.Opensky ? "Aus Opensky" : "Lokal vorbereitet");
     if (choice.Kind == TaskKind.Combine) status = proposal.Sources + " Quellen · nur lokal";
+    if (choice.Grid is { } grid)
+      status = $"{grid.Count} Zeilen · {grid.Series} {(grid.Series == 1 ? "Datenreihe" : "Datenreihen")} · nur lokal";
+    else if (proposal.Tabular) status = "Nur lokal";
     if (choice.Kind == TaskKind.Deck) status = proposal.CanAddSlides(choice)
       ? $"PowerPoint · nach Folie {proposal.Office!.Index}" : "Lokaler Entwurf";
     if (choice.Manifest != null) status = "Importliste mit lokalen Dateipfaden";
@@ -254,6 +257,11 @@ internal sealed partial class Panel
         await worker.InvokeAsync(() => Storyboard.Insert(p.Office!,selected,design,()=>Focused() && flow.Valid(p,selected)));
         outcome = $"{selected.Pages!.Length} Folien eingefügt";
       }
+      else if (action == "insert" && p.CanInsert(selected) && selected.Grid is { } grid && selected.Format is { } format)
+      {
+        await worker.InvokeAsync(() => Writer.ApplyData(p.Office!,grid,format,()=>Focused() && flow.Valid(p,selected),design));
+        outcome = "Eingefügt · " + p.Office!.Label;
+      }
       else if (action == "insert" && p.CanInsert(selected))
       {
         await worker.InvokeAsync(() => Writer.InsertText(p.Office!, selected with { Body = body }, () => Focused() && flow.Valid(p,selected), design));
@@ -301,7 +309,7 @@ internal sealed partial class Panel
         surface = new Surface(self, Environment.ProcessId, 0, Tool.Opensky);
       if (window?.App == "EXCEL") flow.Clear();
       // A linked Word excerpt must not be hidden by the simpler Office-only suggestion.
-      if ((flow.LinkedWord || flow.HasDeck) && window?.App == "POWERPNT") session.Clear();
+      if ((flow.LinkedWord || flow.HasDeck || flow.HasGrid) && window?.App == "POWERPNT") session.Clear();
       else session.Observe(window);
       if (session.Current != null || surface == null || surface.Tool == Tool.Excel)
       {

@@ -48,7 +48,8 @@ internal sealed partial class Card
       var next = new WrapPanel { Margin = new(1, 4, -4, -1) };
       foreach (var item in proposal.Options)
       {
-        var b = Segment(ShortName(item.Kind), () => Selected?.Invoke(item), item == choice);
+        var b = Segment(item.Format is { } kind ? NameFor(kind) :
+          proposal.Tabular && item.Kind == TaskKind.Notes ? "Original" : ShortName(item.Kind), () => Selected?.Invoke(item), item == choice);
         b.Padding = new(8, 4, 8, 4); b.Margin = new(0, 0, 5, 5); b.MinHeight = 27;
         next.Children.Add(b);
       }
@@ -59,7 +60,17 @@ internal sealed partial class Card
       VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = Math.Clamp(SystemParameters.WorkArea.Height-395, 100, 206) };
     TextBlock.SetLineHeight(content, 21);
     System.Windows.Automation.AutomationProperties.SetName(content, "Entwurf");
-    if (choice.Pages != null) root.Children.Add(PageList(choice.Pages));
+    if (choice.Grid is { } grid && choice.Format is { } format)
+    {
+      var graph = new Preview(grid,format,StyleChoice) { Height=151, ClipToBounds=true };
+      System.Windows.Automation.AutomationProperties.SetName(graph,"Vorschau " + NameFor(format) + " · " + grid.Title);
+      var stack = new StackPanel();
+      stack.Children.Add(graph);
+      if (format==Idea.Table && grid.Count>5)
+        stack.Children.Add(Label($"5 von {grid.Count} Zeilen · alle Werte unter Original",12,secondary));
+      root.Children.Add(new Border { Background=Ink("#FAFBFF"), Child=stack, CornerRadius=new(12), Padding=new(9,12,9,8) });
+    }
+    else if (choice.Pages != null) root.Children.Add(PageList(choice.Pages));
     else root.Children.Add(new Border { Background = Ink("#FCFCFF"), Child = content, CornerRadius = new(12), Padding = new(10, 9, 6, 9) });
     var row = new DockPanel { Margin = new(0, 9, 0, 11) };
     void Add(DockPanel parent, string label, string action, bool primary = false)

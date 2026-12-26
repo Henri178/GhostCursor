@@ -5,10 +5,11 @@ namespace GhostCursor;
 internal static class Writer
 {
   internal static void Apply(Suggestion plan, Idea chosen, Func<bool> focused)
+    => ApplyData(plan.To,plan.From.Data,chosen,focused,plan.Style ?? Design.Default);
+
+  internal static void ApplyData(Destination dest, Selection data, Idea chosen, Func<bool> focused, Design style)
   {
-    var dest = plan.To;
-    var style = plan.Style ?? Design.Default;
-    var data = plan.From.Data;
+    if (!focused()) throw new InvalidOperationException("Ziel geändert");
     dynamic view = dest.Window.Bind();
     object? createdSlide = null, createdShape = null;
     try
@@ -120,7 +121,7 @@ internal static class Writer
     for (int i = 0; i <= data.Count; i++)
       for (int j = 0; j <= data.Series; j++)
       {
-        string value = i == 0 ? (j == 0 ? "Kategorie" : data.Keys[j - 1]) : j == 0 ? data.Labels[i - 1] : data.Format(data.Values[i - 1, j - 1]);
+        string value = i == 0 ? (j == 0 ? data.Category : data.Keys[j - 1]) : j == 0 ? data.Labels[i - 1] : data.Format(data.Values[i - 1, j - 1]);
         dynamic cell = t.Cell(i + 1, j + 1);
         if (word)
         {
@@ -220,7 +221,7 @@ internal static class Writer
       sheet.Range["A1:A" + (n + 1)].NumberFormat = "@";
       sheet.Range["A1:" + ((char)('A' + m)) + "1"].NumberFormat = "@";
       var values = new object[n + 1, m + 1];
-      values[0, 0] = "Kategorie";
+      values[0, 0] = Literal(data.Category);
       for (int j = 0; j < m; j++) values[0, j + 1] = Literal(data.Keys[j]);
       for (int i = 0; i < n; i++)
       {

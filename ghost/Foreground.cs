@@ -62,7 +62,7 @@ internal static class Foreground
     if (text == null && items && LocalOnly(active.Tool)) text = SelectedItems(active);
     if (string.IsNullOrWhiteSpace(text)) return null;
     if (!Drafts.Allowed(text)) throw new InvalidOperationException();
-    return new(active, text.Trim());
+    return new(active, text.Trim(' ','\r','\n'));
   }
 
   private static string? SelectedWord(OfficeWindow window)

@@ -57,7 +57,7 @@ internal sealed class Preview(Selection data, Idea style, Design? design = null)
       double width = w / (data.Series + 1);
       for (int j = 0; j <= data.Series; j++)
       {
-        Text(j == 0 ? "Kategorie" : data.Keys[j - 1], width * j, 0, width - 4, Colors[0], j > 0, 12);
+        Text(j == 0 ? data.Category : data.Keys[j - 1], width * j, 0, width - 4, Colors[0], j > 0, 12);
         for (int i = 0; i < Math.Min(data.Count, 5); i++)
         {
           Text(j == 0 ? data.Labels[i] : data.Format(data.Values[i, j - 1]), width * j, 27 + 23 * i, width - 4, Ink("#141A2D"), j > 0, 12);

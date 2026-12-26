@@ -79,12 +79,12 @@ internal sealed class Preferences
     return counts.TryGetValue(key,out var c) && c.No >= 3 && c.No >= 3 * (c.Yes + 1);
   }
 
-  private static Topic Shape(Selection x) => (x.Temporal,x.Series > 1) switch
+  internal static Topic Shape(Selection x) => (x.Temporal,x.Series > 1) switch
   {
     (true,true)=>Topic.MultiTimeSeries, (true,false)=>Topic.TimeSeries,
     (false,true)=>Topic.MultiCategories, _=>Topic.Categories
   };
-  private static TaskKind ChartKind(Idea i) => i switch
+  internal static TaskKind ChartKind(Idea i) => i switch
   {
     Idea.Bar=>TaskKind.ChartBar, Idea.Line=>TaskKind.ChartLine,
     Idea.Column=>TaskKind.ChartColumn, Idea.Table=>TaskKind.ChartTable,

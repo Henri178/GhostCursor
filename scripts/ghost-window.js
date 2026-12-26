@@ -109,6 +109,9 @@ async function check() {
       { windowsHide: true, timeout: 18000 },
     );
     console.log(items.stdout.trim());
+    await surface.webContents.executeJavaScript(
+      "document.body.replaceChildren()",
+    );
   }
   let child;
   const text =
@@ -197,10 +200,19 @@ async function check() {
     await ui("Gestaltung und Ton", true);
     surface.focus();
     await ui("Vorschläge aktivieren", true);
-    await wait(750);
+    await ui("Bereit · Auswahl markieren");
     surface.focus();
     await wait(550);
     assert(surface.isFocused());
+    await host.answer(
+      "| Region | Umsatz |\n| --- | ---: |\n| Nord | 12,5 |\n| Süd | 28 |",
+      "Erstelle eine Präsentation",
+    );
+    await ui("2 Zeilen · 1 Datenreihe · nur lokal");
+    await ui("Original", true);
+    await ui("Nur lokal");
+    assert.equal(calls, 0);
+    surface.focus();
     await host.answer(text, "Erstelle eine Präsentation");
     await ui("Folie mit Stichpunkten");
     await ui("Aus Opensky");
