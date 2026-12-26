@@ -108,17 +108,23 @@ internal sealed class Preferences
     => NextKind(from,available.Select(d=>d.Kind).ToArray(),topic);
 
   internal Tool? NextKind(Tool from, IReadOnlyCollection<TaskKind> available, Topic topic)
+    => Forecast([from],available,topic).Cast<Tool?>().FirstOrDefault();
+
+  // Only rank destinations for which we have an eligible draft. Prefer the
+  // observed intermediate application when the route has enough evidence.
+  internal Tool[] Forecast(IReadOnlyList<Tool> route, IReadOnlyCollection<TaskKind> available, Topic topic)
   {
-    var eligible = counts.Values.Where(c => c.Path.Source == from && c.Path.Target != from &&
-        c.Path.Via == null && available.Contains(c.Path.Kind)).ToArray();
+    var eligible = counts.Values.Where(c => c.Path.Source == route[0] && !route.Contains(c.Path.Target) &&
+        available.Contains(c.Path.Kind)).ToArray();
     var specific = eligible.Where(c => c.Path.Topic == topic).ToArray();
-    var candidates = (specific.Length > 0 ? specific : eligible.Where(c => c.Path.Topic == Topic.General))
+    var relevant = specific.Length > 0 ? specific : eligible.Where(c => c.Path.Topic == Topic.General).ToArray();
+    var via = route.Count > 1 ? relevant.Where(c => c.Path.Via == route[^1]).ToArray() : [];
+    var candidates = (via.Length > 0 ? via : relevant.Where(c => c.Path.Via == null))
       .GroupBy(c => c.Path.Target)
       .Select(g => (target: g.Key, support: g.Sum(c => c.Yes - c.No)))
-      .OrderByDescending(x => x.support).ToArray();
-    if (candidates.Length == 0 || candidates[0].support < 2 ||
-      candidates.Length > 1 && candidates[0].support == candidates[1].support) return null;
-    return candidates[0].target;
+      .Where(x => x.support >= 2).OrderByDescending(x => x.support).ToArray();
+    if (candidates.Length > 1 && candidates[0].support == candidates[1].support) return [];
+    return candidates.Take(2).Select(x=>x.target).ToArray();
   }
 
   internal static string Project(int slot) => slot switch

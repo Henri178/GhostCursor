@@ -2,18 +2,21 @@ namespace GhostCursor;
 
 internal enum Tool { Browser, Mail, Files, Code, Word, Slides, Blender, Photoshop, Notes, Excel, Opensky, Other, Chat, Notebook, Canvas }
 internal enum TaskKind { Brief, Slides, Reply, Calendar, Fix, Polish, Organize, Render, Layers, Notes, Tasks, Combine,
-  Message, Creative, ChartColumn, ChartLine, ChartBar, ChartTable }
+  Message, Creative, ChartColumn, ChartLine, ChartBar, ChartTable, Deck }
 internal record Surface(nint Handle, int Pid, long Born, Tool Tool);
 internal record Sample(Surface Source, string Text, string[]? Paths = null, TaskKind? Hint = null)
 {
   internal bool Same(Sample? b) => b != null && Source == b.Source && Text == b.Text && Hint == b.Hint &&
     (Paths ?? []).SequenceEqual(b.Paths ?? []);
 }
-internal record Draft(TaskKind Kind, string Title, string Body, Slot? Meeting = null, string? Manifest = null);
+internal record Draft(TaskKind Kind, string Title, string Body, Slot? Meeting = null, string? Manifest = null, SlidePage[]? Pages = null);
 internal record Proposal(Sample Input, Surface Target, Destination? Office, Draft[] Options, Tool[] Route, string? Prediction, FieldTarget? Field = null, int Sources = 1, long ValidUntil = long.MaxValue)
 {
   internal string RouteText => string.Join("  →  ", Route.Select(Flow.Name));
+  internal Tool[] Evidence { get; init; } = [];
   internal bool CanInsert(Draft d) => Office != null && (Office.Word || d.Kind is TaskKind.Slides or TaskKind.Combine);
+  internal bool CanAddSlides(Draft d) => Office?.Window.App == "POWERPNT" && Target.Tool == Tool.Slides &&
+    d is { Kind: TaskKind.Deck, Pages.Length: >= 2 and <= 5 };
   internal bool CanPreview(Draft d) => Target.Tool == Tool.Mail && Input.Paths == null &&
     (d.Kind is TaskKind.Reply or TaskKind.Combine || d.Meeting != null) && Outlook.IsClassic(Target);
   internal bool CanFill(Draft d) => Field != null && Input.Paths == null && d.Meeting == null;
@@ -51,8 +54,11 @@ internal sealed class Flow
   private long first, seen;
   private bool dismissed;
   private Draft[] prepared = [];
-  private Draft? anticipated;
-  internal Draft? Anticipated => anticipated;
+  private readonly Dictionary<Tool,Draft[]> next = [];
+  internal Draft? Anticipated => next.Values.FirstOrDefault()?.FirstOrDefault();
+  internal IReadOnlyDictionary<Tool,Draft[]> PreparedTargets => next;
+  private Draft? deck;
+  internal bool HasDeck => deck != null && !dismissed;
   private readonly List<Tool> route = [];
   internal Proposal? Current { get; private set; }
   internal bool HasInput => input != null;
@@ -99,7 +105,8 @@ internal sealed class Flow
     dismissed = false;
     route.Clear();
     prepared = [];
-    anticipated = null;
+    next.Clear();
+    deck = null;
     Prediction = null;
   }
 
@@ -124,65 +131,104 @@ internal sealed class Flow
     }
     else if (input?.Source == active || now - seen > 45000) { Clear(); return; }
     if (input == null || dismissed || now - first < 420) return;
-    if (!Ready)
+    bool refresh = !Ready;
+    if (refresh)
     {
       prepared = Drafts.Build(input, date(), calendar, design);
       if (!Ready) { dismissed = true; return; }
       topic = Context.Classify(input, prepared);
-      var possible = prepared.Select(d => d.Kind).ToList();
-      if (input.Paths == null && input.Source.Tool != Tool.Code)
-        possible.AddRange([TaskKind.Creative,TaskKind.Message]);
-      var likely = preferences.NextKind(input.Source.Tool, possible, topic);
-      if (likely is Tool.Chat or Tool.Canvas && possible.Contains(TaskKind.Message))
-        anticipated = Drafts.ForDestination(input,likely.Value,design);
-      Prediction = likely.HasValue ? "Oft danach · " + Name(likely.Value) : null;
     }
     if (route[^1] != active.Tool)
     {
       if (route.Count == 5) { Clear(); return; }
       route.Add(active.Tool);
+      refresh = true;
     }
     if (history.Any(x => now - x.Stamp > 45000))
     {
       history = history.Where(x => now - x.Stamp <= 45000).ToArray();
+      next.Clear();
+      deck = null;
+      refresh = true;
       Current = null;
+    }
+    next.TryGetValue(active.Tool,out var precomputed);
+    if (refresh)
+    {
+      var possible = prepared.Select(d=>d.Kind).ToList();
+      if (input.Paths == null && input.Source.Tool != Tool.Code)
+      {
+        possible.AddRange([TaskKind.Creative,TaskKind.Message]);
+        deck ??= Storyboard.Prepare(Sources(), design);
+        if (deck != null) possible.Add(TaskKind.Deck);
+      }
+      if (history.Length > 0) possible.Add(TaskKind.Combine);
+      var forecast = preferences.Forecast(route,possible,topic);
+      next.Clear();
+      foreach (var target in forecast)
+      {
+        var options = Rank(target,[..route,target]);
+        if (options.Length > 0) next[target] = options;
+      }
+      Prediction = next.Count > 0 ? "Oft danach · " + string.Join(" oder ",next.Keys.Select(Name)) : null;
     }
     if (Current?.Target == active && Current.Office == office && Current.Field == field) return;
     Current = null;
     if (active == input.Source && now - first < 850) return;
+    var ranked = precomputed ?? Rank(active.Tool,route);
+    if (ranked.Length > 0)
+      Current = new(input, active, office, ranked, route.ToArray(), Prediction, field, history.Length + 1,
+        history.Length > 0 ? history.Min(x => x.Stamp) + 45000 : long.MaxValue)
+        { Evidence = Sources().Select(x=>x.Source.Tool).ToArray() };
+  }
+
+  private Sample[] Sources() => history.Select(x=>x.Input).Append(input!).ToArray();
+
+  private Draft[] Rank(Tool target, IReadOnlyList<Tool> path)
+  {
+    var input = this.input!;
     int Score(Draft draft)
     {
-      var weight = Weight(draft.Kind, active.Tool, input.Source.Tool);
-      if (join && active.Tool == Tool.Opensky && input.Source.Tool is Tool.Notes or Tool.Word or Tool.Browser &&
+      var weight = Weight(draft.Kind, target, input.Source.Tool);
+      if (join && target == Tool.Opensky && input.Source.Tool is Tool.Notes or Tool.Word or Tool.Browser &&
           draft.Kind is TaskKind.Notes or TaskKind.Brief or TaskKind.Tasks)
         weight = draft.Kind == TaskKind.Brief ? 9 : 6;
-      if (draft.Kind == TaskKind.Combine && weight > 0 && active.Tool is Tool.Word or Tool.Slides or Tool.Mail &&
+      if (draft.Kind == TaskKind.Combine && weight > 0 && target is Tool.Word or Tool.Slides or Tool.Mail &&
           (IsAnswer || history.Any(x => x.Input.Source.Tool == Tool.Opensky))) weight += 6;
-      if (draft.Kind == input.Hint && (weight > 0 || active.Tool == Tool.Opensky)) weight += 14;
-      if (topic == Topic.Assignment && draft.Kind == TaskKind.Tasks && active.Tool is Tool.Notes or Tool.Other or Tool.Notebook) weight += 3;
+      if (draft.Kind == input.Hint && (weight > 0 || target == Tool.Opensky)) weight += 14;
+      if (topic == Topic.Assignment && draft.Kind == TaskKind.Tasks && target is Tool.Notes or Tool.Other or Tool.Notebook) weight += 3;
       return weight;
     }
     var candidates = prepared;
-    if (input.Paths == null && input.Source.Tool != Tool.Code && active.Tool is Tool.Canvas or Tool.Chat)
-      candidates = [..prepared, anticipated != null && Weight(anticipated.Kind,active.Tool,input.Source.Tool) > 0
-        ? anticipated : Drafts.ForDestination(input,active.Tool,design)];
-    if (history.Length > 0 && Weight(TaskKind.Combine,active.Tool,input.Source.Tool) > 0)
+    var specific = target == Tool.Opensky && IsAnswer ? input.Hint switch
     {
-      var sources = history.Select(x => x.Input).Append(input).ToArray();
-      candidates = [..prepared, Context.Compose(sources, active.Tool, design, date())];
-    }
-    var ranked = candidates.Select(d => (draft: d, weight: Score(d)))
+      TaskKind.Creative => Tool.Canvas, TaskKind.Message => Tool.Chat, _ => target
+    } : target;
+    if (input.Paths == null && input.Source.Tool != Tool.Code && specific is Tool.Canvas or Tool.Chat)
+      candidates = [..candidates, Drafts.ForDestination(input,specific,design)];
+    if (history.Length > 0 && Weight(TaskKind.Combine,target,input.Source.Tool) > 0)
+      candidates = [..candidates, Context.Compose(Sources(),target,design,date())];
+    if (deck != null && (target == Tool.Slides || target == Tool.Opensky && IsAnswer && input.Hint == TaskKind.Deck))
+      candidates = [..candidates,deck];
+    return candidates.Select(d => (draft: d, weight: Score(d)))
       .Where(x => x.weight > 0)
-      .OrderBy(x => input.Hint != x.draft.Kind && preferences.Avoid(route,x.draft.Kind,topic))
-      .ThenByDescending(x => x.weight + preferences.Bonus(route, x.draft.Kind, topic))
+      .OrderBy(x => input.Hint != x.draft.Kind && preferences.Avoid(path,x.draft.Kind,topic))
+      .ThenByDescending(x => x.weight + preferences.Bonus(path, x.draft.Kind, topic))
       .Select(x => x.draft).ToArray();
-    if (ranked.Length > 0)
-      Current = new(input, active, office, ranked, route.ToArray(), Prediction, field, history.Length + 1,
-        history.Length > 0 ? history.Min(x => x.Stamp) + 45000 : long.MaxValue);
   }
 
   internal bool Valid(Proposal plan, Draft draft) =>
     ReferenceEquals(Current, plan) && clock() <= plan.ValidUntil && plan.Options.Any(o => ReferenceEquals(o, draft)) && clock() - seen <= 45000;
+
+  // Browsing alternatives must not extend the lifetime of the selection.
+  internal bool Expire(Proposal plan)
+  {
+    if (!ReferenceEquals(Current,plan)) return true;
+    long now = clock();
+    if (now <= plan.ValidUntil && now - seen <= 45000) return false;
+    Clear();
+    return true;
+  }
 
   internal void Finish(Proposal plan, Draft draft, bool accepted)
   {
@@ -192,7 +238,8 @@ internal sealed class Flow
     if (IsAnswer) { Clear(); return; }
     dismissed = true;
     history = [];
-    anticipated = null;
+    next.Clear();
+    deck = null;
     Current = null;
     prepared = [];
     Prediction = null;
@@ -210,6 +257,8 @@ internal sealed class Flow
     (Tool.Opensky, TaskKind.Notes) when from == Tool.Opensky => 10,
     (Tool.Opensky, TaskKind.Tasks or TaskKind.Brief) when from == Tool.Opensky => 8,
     (Tool.Slides, TaskKind.Slides) => 12,
+    (Tool.Slides, TaskKind.Deck) => 10,
+    (Tool.Chat or Tool.Notebook or Tool.Canvas, TaskKind.Combine) => 8,
     (Tool.Other, TaskKind.Notes) => 7,
     (Tool.Other, TaskKind.Brief or TaskKind.Organize) => 9,
     (Tool.Other, TaskKind.Tasks) => 8,

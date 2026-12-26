@@ -35,7 +35,7 @@ internal static class Context
   {
     static bool Eligible(Sample sample) => sample.Source.Tool is Tool.Browser or Tool.Word or Tool.Notes or Tool.Opensky
       && sample.Paths == null && Drafts.Allowed(sample.Text);
-    return Eligible(previous) && Eligible(current) && (followUp || previous.Source.Tool != current.Source.Tool) &&
+    return Eligible(previous) && Eligible(current) && (followUp || previous.Source != current.Source) &&
       (followUp || !previous.Text.Contains(current.Text, StringComparison.OrdinalIgnoreCase) &&
        !current.Text.Contains(previous.Text, StringComparison.OrdinalIgnoreCase)) &&
       Terms(previous.Text).Intersect(Terms(current.Text),StringComparer.OrdinalIgnoreCase).Take(2).Count() == 2;
@@ -60,16 +60,17 @@ internal static class Context
       used.Add(selected);
       parts.Add(target switch
       {
-        Tool.Slides => "• " + selected,
-        Tool.Mail => "• " + selected,
+        Tool.Slides or Tool.Mail or Tool.Chat => "• " + selected,
         _ => Flow.Name(s.Source.Tool) + "\n" + selected
       });
     }
-    var body = string.Join(target is Tool.Slides or Tool.Mail ? "\n" : "\n\n", parts);
+    var body = string.Join(target is Tool.Slides or Tool.Mail or Tool.Chat ? "\n" : "\n\n", parts);
     var title = target switch
     {
       Tool.Slides => "Folie aus " + sources.Length + " Quellen",
       Tool.Mail => "Mail aus " + sources.Length + " Quellen",
+      Tool.Chat => "Nachricht aus " + sources.Length + " Quellen",
+      Tool.Notebook => "Notiz aus " + sources.Length + " Quellen",
       _ => sources.Length + " Quellen zusammenführen"
     };
     return new(TaskKind.Combine,title,target == Tool.Mail ? design.Mail(body) : body);

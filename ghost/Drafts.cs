@@ -38,17 +38,19 @@ internal static class Drafts
     return new(TaskKind.Creative,"Designbriefing",string.Join("\n\n",parts));
   }
 
+  // A German date like “8. Mai” must survive sentence extraction intact.
+  internal static string[] Sentences(string text) => Regex.Split(text,
+      @"(?:[\r\n]+|(?<=[.!?])(?!(?<=\d\.)[ \t]+(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b)[ \t]+(?=\p{Lu}))")
+      .Select(s => Regex.Replace(s.Trim(' ', '\t', '•'), @"\s+", " ")).Where(s => s.Length >= 4)
+      .Distinct(StringComparer.OrdinalIgnoreCase).Take(64).ToArray();
+
   internal static Draft[] Build(Sample input, DateTime now, Func<Slot, Slot>? calendar, Design? design = null)
   {
     var style = design ?? Design.Default;
     if (input.Paths != null) return Files(input.Paths);
     if (!Allowed(input.Text)) return [];
     var source = input.Source.Tool;
-    // A German date like “8. Mai” must survive sentence extraction intact.
-    var lines = Regex.Split(input.Text,
-      @"(?:[\r\n]+|(?<=[.!?])(?!(?<=\d\.)[ \t]+(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b)[ \t]+(?=\p{Lu}))")
-      .Select(s => Regex.Replace(s.Trim(' ', '\t', '•'), @"\s+", " ")).Where(s => s.Length >= 4)
-      .Distinct(StringComparer.OrdinalIgnoreCase).Take(64).ToArray();
+    var lines = Sentences(input.Text);
     if (lines.Length == 0) return [];
     var result = new List<Draft>();
     var key = MainPoints(lines,style.Points);
@@ -92,7 +94,7 @@ internal static class Drafts
   }
 
   // Extract complete sentences in source order using frequency, position and concrete evidence.
-  private static string[] MainPoints(string[] lines, int limit)
+  internal static string[] MainPoints(string[] lines, int limit)
   {
     var words = lines.Select(x => Regex.Matches(x.ToLowerInvariant(), @"\p{L}{5,}")
       .Select(m => m.Value).Distinct().ToArray()).ToArray();

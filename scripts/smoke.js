@@ -1722,7 +1722,7 @@ app
     }
     console.log("Korean and Chinese bar and settings passed");
     await run(
-      'setUiLanguage("de-DE"); applyPrefs({...prefs,locale:"de-DE", unified:true}); openSettings("main")',
+      'setUiLanguage("de-DE",true); applyPrefs({...prefs,locale:"de-DE", unified:true}); openSettings("main")',
     );
     await check(
       'document.title==="GhostCursor" && panel.classList.contains("ghost") && panel.scrollWidth<=panel.clientWidth',
@@ -1730,6 +1730,43 @@ app
     await check(
       '$("settings").querySelector("button.ln").innerText.includes("GhostCursor") && input.placeholder.includes("GhostCursor")',
     );
+    await check(
+      '$("settings").querySelectorAll(".workspace-group").length === 3',
+    );
+    await check(
+      'document.documentElement.lang === "de" && panel.innerText.includes("KI und Konto") && panel.innerText.includes("Berechtigungen")',
+    );
+    for (const page of [
+      "main",
+      "ai",
+      "voice",
+      "ask",
+      "access",
+      "shortcut",
+      "more",
+    ]) {
+      await run(`go("${page}")`);
+      await check(
+        `page === "${page}" && innerWidth === 352 && panel.offsetWidth === 352`,
+      );
+      await check(
+        '$("command").querySelector("img").currentSrc.endsWith("/ghost-mark.svg") && $("command").querySelector("img").naturalWidth > 0',
+      );
+      await run(
+        "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))",
+      );
+      await check(
+        '$("settings").scrollWidth <= $("settings").clientWidth && [...$("settings").querySelectorAll("button")].every(b => b.scrollWidth <= b.clientWidth + 1)',
+      );
+      if (process.env.SKY_TEST_IMAGES)
+        fs.writeFileSync(
+          require("node:path").join(
+            process.env.SKY_TEST_IMAGES,
+            "ghost-" + page + ".png",
+          ),
+          (await bar.webContents.capturePage()).toPNG(),
+        );
+    }
     await run("closeSettings()");
     console.log("GhostCursor workspace and assistant settings passed");
     // Quit is in the menu. Only an entry the menu offers can do something.

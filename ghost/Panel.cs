@@ -106,6 +106,7 @@ internal sealed partial class Panel
     DropProposal();
     requested = null;
     moreApps = card.MoreApps;
+    readItems = card.MoreApps && card.ListItems;
     fields = card.Fields;
     watchApps = card.Extended;
     watchMail = card.ReadMail;
@@ -164,9 +165,15 @@ internal sealed partial class Panel
     if (!enabled || writing || reading || Environment.TickCount64 < notice) return;
     long start = revision;
     var hwnd = OfficeWindow.GetForegroundWindow();
-    if (hwnd == self && proposal != null)
+    if (hwnd == self && proposal is { } held)
     {
-      if (Environment.TickCount64 > proposal.ValidUntil || Environment.TickCount64 - due > 43500) { _ = worker.InvokeAsync(flow.Clear); Status("Entwurf abgelaufen"); }
+      reading = true;
+      try
+      {
+        if (await worker.InvokeAsync(() => flow.Expire(held)) && start == revision &&
+            enabled && ReferenceEquals(proposal,held)) Status("Entwurf abgelaufen");
+      }
+      finally { reading = false; }
       return;
     }
     if (hwnd == self && displayed != null) hwnd = displayed.To.Window.Handle;
@@ -244,6 +251,10 @@ internal sealed partial class Panel
     var choice = Drafts.Build(sample, DateTime.Now, null).Where(d => d.Kind is TaskKind.Brief or TaskKind.Tasks or TaskKind.Notes).ToArray();
     demo.Present(new(sample,new Surface(2,2,2,Tool.Word),null,choice,[Tool.Browser, Tool.Word],null), choice[1],choice[1].Body,"Lokal vorbereitet",false,false);
     demo.Export("../work/ghost-draft.png");
+    var example = new Sample(browser, "Der Pilot erreicht 12 Standorte. Die Auslastung liegt bei 72 Prozent. Im Mai folgt die zweite Runde. Die Schulung beginnt am 8. Mai.");
+    var series = Storyboard.Prepare([example],Design.Default)!;
+    demo.Present(new(example,new Surface(2,2,2,Tool.Slides),dest,[choice[0],series],[Tool.Browser, Tool.Slides],null),series,series.Body,"PowerPoint · nach Folie 3",false,false);
+    demo.Export("../work/ghost-pages.png");
     demo.Offer(new(fake, dest, new Intent().Rank(x), Preview.Prepare(x, Idea.Line)));
     demo.Export("../work/ghost-line.png");
     demo.Offer(new(fake with { Data = y }, dest, new Intent().Rank(y)));

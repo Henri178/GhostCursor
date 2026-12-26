@@ -210,10 +210,10 @@ internal static class Writer
     dynamic chartData = chart.ChartData;
     if ((bool)chartData.IsLinked) throw new InvalidOperationException("Externes Diagramm");
     dynamic book = Embedded(chartData);
+    int n = data.Count, m = data.Series;
     try
     {
       dynamic sheet = book.Worksheets[1];
-      int n = data.Count, m = data.Series;
       string end = ((char)('A' + m)).ToString() + (n + 1);
       sheet.UsedRange.ClearContents();
       dynamic range = sheet.Range["A1:" + end];
@@ -229,6 +229,11 @@ internal static class Writer
       }
       range.Value2 = values;
       if (range.HasFormula is not false) throw new InvalidOperationException("Unerwartete Formel");
+      Array written = range.Value2;
+      for (int i=0;i<n;i++)
+        for (int j=0;j<m;j++)
+          if (written.GetValue(i+1+written.GetLowerBound(0),j+1+written.GetLowerBound(1)) is not double number ||
+              number != data.Values[i,j]) throw new InvalidOperationException("Tabellenwerte nicht bestätigt");
       if (data.Percent) sheet.Range["B2:" + end].NumberFormat = "0.##%";
       chart.SetSourceData("='" + ((string)sheet.Name).Replace("'", "''") + "'!$A$1:$" + (char)('A' + m) + "$" + (n + 1), 2);
       chart.ChartType = type;
@@ -244,20 +249,20 @@ internal static class Writer
         chart.ChartTitle.Font.Bold = true;
         chart.ChartTitle.Font.Color = palette[0];
       }
-      // Reacquire the series on each read. PowerPoint can replace a temporary
-      // series object while updating the embedded workbook. Never retry writes.
-      VerifyChart(() =>
-      {
-        if ((int)chart.SeriesCollection().Count != m || (int)chart.ChartType != type) return false;
-        for (int j=0;j<m;j++)
-        {
-          dynamic series=chart.SeriesCollection(j+1);
-          if ((int)series.Points().Count != n || !MatchesValues(series.Values as Array,data,j)) return false;
-        }
-        return true;
-      });
     }
     finally { book.Close(true); }
+    // PowerPoint may not publish the final series until the workbook closes.
+    // Reacquire each series on every read. Never retry a write.
+    VerifyChart(() =>
+    {
+      if ((int)chart.SeriesCollection().Count != m || (int)chart.ChartType != type) return false;
+      for (int j=0;j<m;j++)
+      {
+        dynamic series=chart.SeriesCollection(j+1);
+        if ((int)series.Points().Count != n || !MatchesValues(series.Values as Array,data,j)) return false;
+      }
+      return true;
+    });
     // Closing the embedded workbook can replace series and reset formatting.
     // Use the live chart's accent slots only after the workbook has closed.
     for (int j = 0; j < data.Series; j++)

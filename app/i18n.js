@@ -2707,8 +2707,122 @@ const traditionalChinese = {
     "請從已安裝的 Ollama 模型中選擇能看懂螢幕內容的模型。",
 };
 
+// German copy for the integrated Windows workspace. Only the shared bar
+// opts in. Other windows continue to use their full application locale.
+const workspaceGerman = {
+  "Ask Opensky": "GhostCursor fragen",
+  "Ask Opensky…": "GhostCursor fragen…",
+  "Ask a follow-up…": "Weiterfragen…",
+  "Drag to move Opensky": "Ziehen, um GhostCursor zu verschieben",
+  "Start listening": "Zuhören starten",
+  "Carry on": "Fortsetzen",
+  Stop: "Stopp",
+  Settings: "Einstellungen",
+  Close: "Schließen",
+  Back: "Zurück",
+  "Your AI": "KI und Konto",
+  "On-device AI": "Lokale KI",
+  "The one you chose": "Ausgewähltes Modell",
+  "On {computer}": "Auf {computer}",
+  "this PC": "diesem PC",
+  Voice: "Sprache und Mikrofon",
+  Off: "Aus",
+  On: "An",
+  "Heard by {service}": "Audio an {service}",
+  "Turned into text on {computer}": "Spracherkennung auf {computer}",
+  "Ask before": "Bestätigung",
+  "Moving, sending, buying, deleting": "Verschieben, Senden, Kaufen, Löschen",
+  "Every click and keystroke": "Jeder Klick und Tastendruck",
+  "Never asks": "Ohne Rückfrage",
+  Access: "Berechtigungen",
+  "Something is off": "Teilweise deaktiviert",
+  "Everything is on": "Alles aktiviert",
+  Shortcut: "Tastenkürzel",
+  "Not set": "Nicht festgelegt",
+  "Show Opensky in": "GhostCursor anzeigen",
+  Tray: "Infobereich",
+  Taskbar: "Taskleiste",
+  Both: "Beides",
+  "Open at login": "Bei der Anmeldung öffnen",
+  More: "Weitere Einstellungen",
+  "Not set up yet": "Noch nicht eingerichtet",
+  Switch: "Wechseln",
+  Model: "Modell",
+  Suggested: "Empfohlen",
+  "More models": "Weitere Modelle",
+  "Search models": "Modelle suchen",
+  Speed: "Geschwindigkeit",
+  "Fast uses more of your plan": "Schnell verbraucht mehr Kontingent",
+  Fast: "Schnell",
+  "Signed in": "Angemeldet",
+  "Live conversation": "Live-Gespräch",
+  "Your voice and screen go to {service} while you talk":
+    "Beim Sprechen werden Ton und Bildschirm an {service} übertragen",
+  "Follows along as you talk. Costs more.":
+    "Hört während des Gesprächs zu. Zusätzliche Kosten möglich.",
+  "Uses the plan you already have": "Nutzt dein bestehendes Abo",
+  "API key": "API-Schlüssel",
+  "Your own server": "Eigener Server",
+  "On your network or online": "Im eigenen Netzwerk oder online",
+  "Your current AI stays connected until the new one works.":
+    "Deine bisherige KI bleibt verbunden, bis die neue funktioniert.",
+  "Say it instead of typing": "Anfragen auch einsprechen",
+  "You can still type": "Du kannst weiterhin tippen",
+  Automatic: "Automatisch",
+  Language: "Sprache",
+  "Start listening when Opensky opens": "Beim Start von GhostCursor zuhören",
+  "Your voice and screen go to {service} until you stop. This can cost money.":
+    "Bis zum Stopp werden Ton und Bildschirm an {service} gesendet. Dabei können Kosten entstehen.",
+  "{service} hears you directly while you talk.":
+    "{service} empfängt deine Sprache direkt.",
+  "Speech is turned into text on {computer}. The sound is never saved or sent.":
+    "Deine Sprache wird auf {computer} in Text umgewandelt. Der Ton wird weder gespeichert noch gesendet.",
+  "Turn speech into text on {computer}":
+    "Sprache auf {computer} in Text umwandeln",
+  "The sound is never saved or sent":
+    "Ton wird weder gespeichert noch gesendet",
+  "Off. ChatGPT hears you directly.":
+    "Aus. ChatGPT empfängt deine Sprache direkt.",
+  "Only when it matters": "Bei wichtigen Aktionen",
+  "Moving, sending, buying, deleting or recording.":
+    "Verschieben, Senden, Kaufen, Löschen oder Aufnehmen.",
+  "Slower. You approve each step.": "Du bestätigst jeden Schritt einzeln.",
+  Never: "Nie",
+  "Opensky acts without checking with you.":
+    "GhostCursor handelt ohne Rückfrage.",
+  "A wrong click could send, buy or delete something. Stop still works at any time.":
+    "Ein falscher Klick kann etwas senden, kaufen oder löschen. Du kannst jederzeit stoppen.",
+  "You can always say or press Stop.":
+    "Du kannst jederzeit „Stop“ sagen oder die Stopp-Taste drücken.",
+  Microphone: "Mikrofon",
+  "To hear you": "Für gesprochene Anfragen",
+  "Turn on": "Aktivieren",
+  "The test stays on {computer}.": "Der Test läuft nur auf {computer}.",
+  "Check my computer": "Computer prüfen",
+  "Computer check": "Computerprüfung",
+  "Opens and hides Opensky from any app.":
+    "Blendet GhostCursor in jeder App ein und aus.",
+  Change: "Ändern",
+  "What you can say": "Sprachbefehle",
+  "Quick commands that skip your AI": "Lokale Befehle ohne KI",
+  Instructions: "Anweisungen",
+  "How Opensky should work with you": "So soll GhostCursor mit dir arbeiten",
+  "Screen to share until you quit": "Bildschirm bis zum Beenden freigeben",
+  "Main screen": "Hauptbildschirm",
+  "Screen {number}": "Bildschirm {number}",
+  "One window only": "Nur ein Fenster",
+  "Keep other windows out of view.": "Andere Fenster ausblenden.",
+  "Slower mouse": "Langsamere Maus",
+  "So you can follow along": "Mausbewegungen leichter verfolgen",
+  "Share button names": "Schaltflächennamen teilen",
+  "Helps your AI find things. Names can include private text.":
+    "Hilft der KI bei der Orientierung. Namen können private Texte enthalten.",
+  "Set up again": "Neu einrichten",
+};
+
 const translations = {
   __proto__: null,
+  de: workspaceGerman,
   ko: korean,
   "zh-Hans": simplifiedChinese,
   "zh-Hant": traditionalChinese,
@@ -2764,8 +2878,9 @@ function tr(text, values) {
   return translate(uiLanguage, text, values);
 }
 
-function setUiLanguage(locale) {
-  uiLanguage = language(locale);
+function setUiLanguage(locale, workspace = false) {
+  uiLanguage =
+    workspace && /^de(?:[-_]|$)/i.test(locale) ? "de" : language(locale);
   translateDocument(document, uiLanguage);
 }
 
@@ -2774,6 +2889,7 @@ if (typeof module !== "undefined")
     language,
     translate,
     translateDocument,
+    workspaceGerman,
     tables: {
       ko: korean,
       "zh-Hans": simplifiedChinese,

@@ -130,7 +130,14 @@ internal sealed partial class Card
       }
       pane.Children.Add(Switch("Markierter Text und Dateien","Browser, Editor, VS Code, Outlook, Word und Explorer",Extended,v=>Extended=v));
       if (Hosted && Account!="") pane.Children.Add(Switch("Antworten des Assistenten","Fertige Antworten als Entwürfe verwenden.",Analyses,v=>Analyses=v));
-      pane.Children.Add(Switch("Weitere Programme","Markierungen auch aus Chat-, Notiz- und Design-Apps lokal lesen. Private Texte sind möglich.",MoreApps,v=>MoreApps=v));
+      var items=Switch("Markierte Listeneinträge","Nur lokal · Namen von 2 bis 8 ausgewählten Einträgen in weiteren Programmen lesen.",ListItems,v=>ListItems=v);
+      items.IsEnabled=MoreApps;
+      pane.Children.Add(Switch("Weitere Programme","Markierungen auch aus Chat-, Notiz- und Design-Apps lokal lesen. Private Texte sind möglich.",MoreApps,v=>
+      {
+        MoreApps=items.IsEnabled=v;
+        if (!v) items.IsChecked=false;
+      }));
+      pane.Children.Add(items);
       pane.Children.Add(Switch("Leere Felder ausfüllen","Nur nach Klick. Der Text wird für die Ziel-App sichtbar.",Fields,v=>Fields=v));
       pane.Children.Add(Switch("Ausgewählte Mails","Inhalte aus Outlook Classic lesen.",ReadMail,v=>ReadMail=v));
       pane.Children.Add(Switch("Verfügbarkeit","Freie Zeiten in Outlook Classic prüfen.",Availability,v=>Availability=v));

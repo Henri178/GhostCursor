@@ -40,6 +40,7 @@ module.exports = async function testReplay({ bar, driver, send, check }) {
     map: Guard.prototype.map,
     send: bar.webContents.send,
     cursor: screen.getCursorScreenPoint,
+    displays: screen.getAllDisplays,
     cursorPixels: driver.cursorPixels,
     trusted: systemPreferences.isTrustedAccessibilityClient,
   };
@@ -47,6 +48,10 @@ module.exports = async function testReplay({ bar, driver, send, check }) {
   let frame = 0,
     offset = 0;
   try {
+    // The synthetic frames below describe one display. A real second monitor
+    // would otherwise trigger a lookup of the developer's foreground window.
+    const display = screen.getPrimaryDisplay();
+    screen.getAllDisplays = () => [display];
     driver.scroll = (dy) => {
       scrolls.push(dy);
       offset += Math.sign(dy) * 17;
@@ -142,6 +147,7 @@ module.exports = async function testReplay({ bar, driver, send, check }) {
     bar.isFocused = original.isFocused;
     Guard.prototype.map = original.map;
     screen.getCursorScreenPoint = original.cursor;
+    screen.getAllDisplays = original.displays;
     if (process.platform === "win32")
       driver.cursorPixels = original.cursorPixels;
     bar.webContents.send = original.send;

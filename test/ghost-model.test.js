@@ -75,6 +75,24 @@ test("Opensky answers require opt-in and stop at pause or settings changes", () 
   assert.equal(events.at(-1), "pause\n");
 });
 
+test("Creative, message and multi-slide goals stay bounded and unambiguous", () => {
+  const { host, events, send } = hostFixture();
+  send({ kind: "state", enabled: true, analysis: true });
+  for (const [question, kind] of [
+    ["Mach aus der Analyse eine Folienserie für PowerPoint", "Deck"],
+    ["Erstelle ein Designbriefing zum Bild", "Creative"],
+    ["Formuliere eine kurze Teams-Nachricht", "Message"],
+    ["Designbriefing und Mail", undefined],
+    ["Designbriefing" + " ".repeat(4001), undefined],
+  ]) {
+    host.answer(material, question);
+    const sent = JSON.parse(events.at(-1));
+    assert.equal(sent.intent, kind);
+    assert.equal(sent.text, material);
+    assert.ok(!events.at(-1).includes(question));
+  }
+});
+
 test("Only a bounded intent hint accompanies the reply, never the prompt", () => {
   const { host, events, send } = hostFixture();
   send({ kind: "state", enabled: true, analysis: true });

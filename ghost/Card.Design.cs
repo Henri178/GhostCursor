@@ -19,7 +19,7 @@ internal sealed partial class Card
     storageNotice=null;
     page=0;
     Join = Automatic = ShareStyle = false;
-    MoreApps = Fields = ReadMail = Availability = false;
+    MoreApps = ListItems = Fields = ReadMail = Availability = false;
     Project = 0;
     SaveChoices = false;
     LastSession = null;

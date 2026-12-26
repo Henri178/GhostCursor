@@ -2,6 +2,19 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { language, translate, translateDocument } = require("../app/i18n");
 
+test("German workspace labels preserve variables and leave unknown messages untouched", () => {
+  const { workspaceGerman } = require("../app/i18n");
+  const gaps = (s) => (s.match(/\{\w+\}/g) || []).sort();
+  for (const [source, target] of Object.entries(workspaceGerman))
+    assert.deepEqual(gaps(source), gaps(target), source);
+  assert.equal(translate("de", "Your AI"), "KI und Konto");
+  assert.equal(translate("de", "Unknown message"), "Unknown message");
+  assert.equal(
+    translate("de", "On {computer}", { computer: "diesem PC" }),
+    "Auf diesem PC",
+  );
+});
+
 test("Korean regional variants select Korean and unsupported UI locales fall back to English", () => {
   for (const locale of ["ko", "ko-KR", "ko_KR", "KO-kp"])
     assert.equal(language(locale), "ko");

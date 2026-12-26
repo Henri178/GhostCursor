@@ -176,6 +176,26 @@ function checkButton(label) {
   button.disabled = checking;
   return button;
 }
+function workspaceSettings(rows) {
+  const [home, ai, voice, ask, access, shortcut, ...rest] = rows;
+  const symbols = {
+    ai: "chat",
+    voice: "mic",
+    ask: "lock",
+    access: "key",
+    shortcut: "here",
+    more: "gear",
+  };
+  for (const row of rows) {
+    const symbol = symbols[row?.dataset?.page];
+    if (symbol) row.prepend(draw(symbol));
+  }
+  home.classList.add("workspace-home");
+  home.prepend(draw("back"));
+  const group = (...items) => h(".workspace-group", null, ...items);
+  return [home, group(ai, voice), group(ask, access), group(shortcut, ...rest)];
+}
+
 const pages = {
   main() {
     const off = accessRows().some((r) => r.off);
@@ -184,12 +204,17 @@ const pages = {
     const showIn = prefs.unified
       ? tr("Show Opensky in").replace("Opensky", "GhostCursor")
       : tr("Show Opensky in");
-    return [
+    const rows = [
       prefs.unified &&
-        opens("GhostCursor", "", () => {
-          closeSettings();
-          sky.send("hide");
-        }),
+        opens(
+          "GhostCursor",
+          "",
+          () => {
+            closeSettings();
+            sky.send("hide");
+          },
+          { value: tr("Back") },
+        ),
       section("ai", tr("Your AI"), aiLine()),
       section(
         "voice",
@@ -238,9 +263,12 @@ const pages = {
           attempt((on) => sky.invoke("startAtLogin", on).then(applyPrefs)),
         ),
       section("more", tr("More"), "", {
-        value: tr("Version {version}", { version: prefs.version }),
+        value: prefs.unified
+          ? ""
+          : tr("Version {version}", { version: prefs.version }),
       }),
     ];
+    return prefs.unified ? workspaceSettings(rows) : rows;
   },
   ai() {
     const service = serviceFor(prefs.provider);
@@ -953,7 +981,7 @@ sky
   .invoke("settings")
   .then(async (saved) => {
     setPlatform(saved.platform);
-    setUiLanguage(saved.locale);
+    setUiLanguage(saved.locale, saved.unified);
     applyPrefs(saved);
     // A login launch stays quiet: no microphone, screen or ChatGPT process
     // until the bar is opened and the person asks.

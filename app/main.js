@@ -754,7 +754,13 @@ function settings() {
     configured: configured(),
     model: modelSettings(config, providerEnv)[connection] || chosen,
     models: modelSettings(config, providerEnv),
-    locale,
+    locale:
+      unified &&
+      /^de(?:[-_]|$)/i.test(
+        app.getPreferredSystemLanguages()[0] || app.getLocale(),
+      )
+        ? "de"
+        : locale,
     credentials: credentials(config, providerEnv),
     customBaseUrl: config.customBaseUrl || "",
     // Who turns speech into text: this computer or the AI itself.

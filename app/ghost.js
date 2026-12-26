@@ -10,7 +10,22 @@ const { safe, generate, supported } = require("./ghost-model");
 function intentHint(question) {
   if (typeof question !== "string" || question.length > 4000) return;
   const matches = [
-    ["Slides", /\b(?:präsentation|folien?|slides?|powerpoint|presentation)\b/i],
+    [
+      /\b(?:folienserie|foliensatz|mehrere folien|slide deck|storyboard)\b/i.test(
+        question,
+      )
+        ? "Deck"
+        : "Slides",
+      /\b(?:präsentation|folien?|folienserie|foliensatz|slides?|powerpoint|presentation|storyboard)\b/i,
+    ],
+    [
+      "Creative",
+      /\b(?:designbriefing|design brief|gestaltungsvorgaben|farbpalette|moodboard)\b/i,
+    ],
+    [
+      "Message",
+      /\b(?:chatnachricht|kurznachricht|teams-nachricht|slack message|chat message)\b/i,
+    ],
     [
       "Reply",
       /\b(?:antwortentwurf|antworten|antworte|(?:e-?)?mail|reply|outlook)\b/i,

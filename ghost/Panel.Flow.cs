@@ -24,7 +24,8 @@ internal sealed partial class Panel
   private void Share()
   {
     if (!shared) return;
-    if (proposal == null || choice == null || (!Assisted(proposal,choice) && choice.Kind != TaskKind.Combine) ||
+    if (proposal == null || choice == null || Foreground.LocalOnly(proposal.Target.Tool) ||
+        (!Assisted(proposal,choice) && choice.Kind != TaskKind.Combine) ||
         proposal.Input.Source.Tool is not (Tool.Browser or Tool.Word or Tool.Opensky or Tool.Notes))
     {
       Send(new { kind = "context", version });
@@ -37,7 +38,7 @@ internal sealed partial class Panel
     Send(new { kind = "context", version, id = ++frame, goal = goal.ToString() });
   }
   private WeakReference<Sample>? requested;
-  private volatile bool watchApps, watchMail, useAnswers, moreApps, fields;
+  private volatile bool watchApps, watchMail, useAnswers, moreApps, readItems, fields;
 
   private void Send(object message)
   {
@@ -116,6 +117,7 @@ internal sealed partial class Panel
             {
               "Tasks" => TaskKind.Tasks, "Slides" => TaskKind.Slides, "Brief" => TaskKind.Brief,
               "Reply" => TaskKind.Reply, "Fix" => TaskKind.Fix, "Calendar" => TaskKind.Calendar,
+              "Creative" => TaskKind.Creative, "Message" => TaskKind.Message, "Deck" => TaskKind.Deck,
               "Polish" => TaskKind.Polish, "Notes" => TaskKind.Notes, _ => null
             } : null;
           var hint = Hint("intent");
@@ -156,7 +158,7 @@ internal sealed partial class Panel
 
   private void SelectDraft(Draft item)
   {
-    if (proposal == null || !proposal.Options.Contains(item)) return;
+    if (proposal == null || !proposal.Options.Any(o=>ReferenceEquals(o,item))) return;
     CancelModel();
     choice = item;
     Share();
@@ -170,6 +172,8 @@ internal sealed partial class Panel
     var status = pending ? card.Provider + " erstellt Entwurf …" : feedback ??
       (proposal.Input.Source.Tool == Tool.Opensky ? "Aus Opensky" : "Lokal vorbereitet");
     if (choice.Kind == TaskKind.Combine) status = proposal.Sources + " Quellen · nur lokal";
+    if (choice.Kind == TaskKind.Deck) status = proposal.CanAddSlides(choice)
+      ? $"PowerPoint · nach Folie {proposal.Office!.Index}" : "Lokaler Entwurf";
     if (choice.Manifest != null) status = "Importliste mit lokalen Dateipfaden";
     if (choice.Meeting != null) status = "Entwurf · keine Einladung";
     if (proposal.CanInsert(choice)) status += "\n" + proposal.Office!.Label;
@@ -245,6 +249,11 @@ internal sealed partial class Panel
           () => flow.Valid(p,selected) && Focused()));
         outcome = "In Outlook geöffnet · bitte prüfen";
       }
+      else if (action == "slides" && p.CanAddSlides(selected))
+      {
+        await worker.InvokeAsync(() => Storyboard.Insert(p.Office!,selected,design,()=>Focused() && flow.Valid(p,selected)));
+        outcome = $"{selected.Pages!.Length} Folien eingefügt";
+      }
       else if (action == "insert" && p.CanInsert(selected))
       {
         await worker.InvokeAsync(() => Writer.InsertText(p.Office!, selected with { Body = body }, () => Focused() && flow.Valid(p,selected), design));
@@ -292,7 +301,7 @@ internal sealed partial class Panel
         surface = new Surface(self, Environment.ProcessId, 0, Tool.Opensky);
       if (window?.App == "EXCEL") flow.Clear();
       // A linked Word excerpt must not be hidden by the simpler Office-only suggestion.
-      if (flow.LinkedWord && window?.App == "POWERPNT") session.Clear();
+      if ((flow.LinkedWord || flow.HasDeck) && window?.App == "POWERPNT") session.Clear();
       else session.Observe(window);
       if (session.Current != null || surface == null || surface.Tool == Tool.Excel)
       {
@@ -304,7 +313,7 @@ internal sealed partial class Panel
         Sample? sample = null;
         if ((!flow.IsAnswer || flow.MayLink && surface.Tool is Tool.Notes or Tool.Word or Tool.Browser) && (Foreground.LocalOnly(surface.Tool) ? moreApps : watchApps || watchMail && surface.Tool == Tool.Mail))
         {
-          sample = Foreground.Capture(surface, window, watchMail);
+          sample = Foreground.Capture(surface, window, watchMail, readItems);
           if (flow.IsAnswer && sample != null && flow.AlreadyKnown(sample)) sample = null;
         }
         if (OfficeWindow.GetForegroundWindow() != hwnd) { flow.Clear(); session.Clear(); return default; }

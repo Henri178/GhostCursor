@@ -13,6 +13,7 @@ internal sealed partial class Card
   internal bool Availability { get; set; }
   internal bool Analyses { get; set; } = true;
   internal bool MoreApps { get; set; }
+  internal bool ListItems { get; set; }
   internal bool Fields { get; set; }
   internal bool Join { get; set; }
   internal Design StyleChoice { get; private set; } = Design.Load(Design.FileFor(0));
@@ -29,7 +30,9 @@ internal sealed partial class Card
   internal void Present(Proposal proposal, Draft choice, string body, string status, bool pending, bool improved)
   {
     Header(true);
-    var route = Label(proposal.RouteText, 12, ice, true);
+    var linked = choice.Kind is TaskKind.Deck or TaskKind.Combine && proposal.Evidence.Length > 1;
+    var route = Label(linked ? string.Join(" + ",proposal.Evidence.Select(Flow.Name)) + "  →  " +
+      Flow.Name(proposal.Target.Tool) : proposal.RouteText, 12, ice, true);
     route.Margin = new(0, 12, 0, 3);
     root.Children.Add(route);
     var title = Label(choice.Title, 20, null, true);
@@ -56,7 +59,8 @@ internal sealed partial class Card
       VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = Math.Clamp(SystemParameters.WorkArea.Height-395, 100, 206) };
     TextBlock.SetLineHeight(content, 21);
     System.Windows.Automation.AutomationProperties.SetName(content, "Entwurf");
-    root.Children.Add(new Border { Background = Ink("#FCFCFF"), Child = content, CornerRadius = new(12), Padding = new(10, 9, 6, 9) });
+    if (choice.Pages != null) root.Children.Add(PageList(choice.Pages));
+    else root.Children.Add(new Border { Background = Ink("#FCFCFF"), Child = content, CornerRadius = new(12), Padding = new(10, 9, 6, 9) });
     var row = new DockPanel { Margin = new(0, 9, 0, 11) };
     void Add(DockPanel parent, string label, string action, bool primary = false)
     {
@@ -71,17 +75,48 @@ internal sealed partial class Card
     row.Children.Add(Label(status, 12, secondary)); root.Children.Add(row);
     var actions = new DockPanel();
     var discard = Btn("Verwerfen", skip); DockPanel.SetDock(discard, Dock.Left); actions.Children.Add(discard);
-    if (proposal.CanInsert(choice) || proposal.CanFill(choice) || choice.Meeting != null || choice.Manifest != null) Add(actions, "Kopieren", "copy");
+    if (proposal.CanInsert(choice) || proposal.CanAddSlides(choice) || proposal.CanFill(choice) || choice.Meeting != null || choice.Manifest != null) Add(actions, "Kopieren", "copy");
     if (choice.Meeting != null) Add(actions, "ICS speichern", "ics", true);
     else if (choice.Manifest != null) Add(actions, "Liste speichern", "manifest", true);
     else if (proposal.CanFill(choice)) Add(actions, "Feld ausfüllen", "fill", true);
+    else if (proposal.CanAddSlides(choice)) Add(actions, $"{choice.Pages!.Length} Folien einfügen", "slides", true);
     else if (proposal.CanInsert(choice)) Add(actions, "Einfügen →", "insert", true);
     else Add(actions, "Text kopieren", "copy", true);
     root.Children.Add(actions);
   }
 
+  private ScrollViewer PageList(SlidePage[] pages)
+  {
+    var stack = new StackPanel();
+    var accent = Ink(StyleChoice.Accent);
+    for (int i=0;i<pages.Length;i++)
+    {
+      var p = pages[i];
+      var tile = new StackPanel();
+      tile.Children.Add(Label($"{i+1:00}  /  {pages.Length:00}     {Flow.Name(p.Source)}",11,accent,true));
+      var title = Label(p.Heading,17,TextInk,true);
+      title.FontFamily = new FontFamily(StyleChoice.Font);
+      title.Margin = new(0,7,0,4);
+      tile.Children.Add(title);
+      if (p.Metric is string metric) tile.Children.Add(Label(metric,25,accent,true));
+      int number = 0;
+      foreach (string line in p.Points)
+      {
+        var row = new DockPanel { Margin = new(0,5,0,0) };
+        if (p.Metric == null) row.Children.Add(Label($"{++number:00}    ",11,accent,true));
+        row.Children.Add(Label(line,13,secondary));
+        tile.Children.Add(row);
+      }
+      stack.Children.Add(new Border { Child=tile, CornerRadius=new(12), Margin=new(0,0,4,8),
+        Background=Brushes.White, Padding=new(15,13,13,15) });
+    }
+    return new ScrollViewer { Content=stack, VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+      HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled, MaxHeight=Math.Clamp(SystemParameters.WorkArea.Height-386,120,295) };
+  }
+
   private static string ShortName(TaskKind kind) => kind switch
   {
+    TaskKind.Deck => "Folienserie",
     TaskKind.Creative => "Briefing", TaskKind.Message => "Chat",
     TaskKind.Combine => "Quellen", TaskKind.Brief => "Kurzfassung", TaskKind.Reply => "Mail", TaskKind.Tasks => "Aufgaben",
     TaskKind.Polish => "Korrektur", TaskKind.Fix => "Diagnose", TaskKind.Calendar => "Termin",

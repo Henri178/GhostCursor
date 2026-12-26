@@ -85,6 +85,30 @@ async function check() {
       ),
       "GhostCursor Testfeld",
     );
+    await surface.webContents.executeJavaScript(`
+      {
+        const list = document.createElement('select');
+        list.multiple = true;
+        for (const name of ['Bildauswahl','Ignorieren','Farbstudie']) {
+          const option = new Option(name, name);
+          list.add(option);
+          option.selected = name !== 'Ignorieren';
+        }
+        document.body.replaceChildren(list);
+        list.focus();
+      }
+    `);
+    await wait(600);
+    const items = await promisify(execFile)(
+      path.resolve("ghost/Tests/bin/Release/net10.0-windows/GhostChecks.exe"),
+      [
+        "--items",
+        String(surface.getNativeWindowHandle().readInt32LE()),
+        String(process.pid),
+      ],
+      { windowsHide: true, timeout: 18000 },
+    );
+    console.log(items.stdout.trim());
   }
   let child;
   const text =
@@ -156,6 +180,7 @@ async function check() {
     await ui("An ChatGPT senden");
     await ui("Quellen und Gedächtnis", true);
     await ui("Datenquellen", true);
+    await ui("Markierte Listeneinträge");
     await ui("Assistent öffnen", true);
     await ui("KI und Sprache", true);
     await ui("Zurück", true);

@@ -47,7 +47,7 @@ internal static class Foreground
       @"password|vault|bitwarden|keepass|lastpass|dashlane|authenticat|credential|logon|consent|terminal|powershell|pwsh|conhost|^cmd$|^wsl|^ssh|putty|mstsc|remotedesktop|^lockapp|ghostcursor",
       System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
-  internal static Sample? Capture(Surface active, OfficeWindow? office, bool mail)
+  internal static Sample? Capture(Surface active, OfficeWindow? office, bool mail, bool items = false)
   {
     if (OfficeWindow.GetForegroundWindow() != active.Handle) return null;
     if (active.Tool == Tool.Files) return Explorer(active);
@@ -59,6 +59,7 @@ internal static class Foreground
       _ when LocalOnly(active.Tool) => SelectedText(active),
       _ => null
     };
+    if (text == null && items && LocalOnly(active.Tool)) text = SelectedItems(active);
     if (string.IsNullOrWhiteSpace(text)) return null;
     if (!Drafts.Allowed(text)) throw new InvalidOperationException();
     return new(active, text.Trim());
@@ -91,7 +92,7 @@ internal static class Foreground
     for (int i = 0; i < 64 && element != null; i++)
     {
       var info = element.Current;
-      if (active.Tool == Tool.Other && (info.ControlType == ControlType.ToolBar || info.ControlType == ControlType.ComboBox))
+      if (LocalOnly(active.Tool) && (info.ControlType == ControlType.ToolBar || info.ControlType == ControlType.ComboBox))
         return null;
       if (info.IsPassword) throw new InvalidOperationException();
       if (info.NativeWindowHandle != 0)
@@ -110,6 +111,58 @@ internal static class Foreground
     string text = ranges[0].GetText(4001);
     if (OfficeWindow.GetForegroundWindow() != active.Handle || text.Length > 4000) return null;
     return text.Length < 8 ? null : text;
+  }
+
+  // Only an explicit multi-selection in the focused list. Single highlights
+  // can be an automatic default. Do not enumerate the list or read values.
+  internal static string? SelectedItems(Surface active)
+  {
+    if (!LocalOnly(active.Tool) || OfficeWindow.GetForegroundWindow() != active.Handle) return null;
+    var focus = AutomationElement.FocusedElement;
+    if (focus == null) return null;
+    AutomationElement? list = null;
+    bool Bound(AutomationElement item, AutomationElement? parent)
+    {
+      AutomationElement? node = item;
+      for (int i=0; i<48 && node != null; ++i)
+      {
+        var a = node.Current;
+        if (a.ProcessId != active.Pid || a.IsPassword || a.ControlType == ControlType.Edit ||
+            a.ControlType == ControlType.ComboBox || a.ControlType == ControlType.ToolBar) return false;
+        if (a.NativeWindowHandle != 0 && GetAncestor(a.NativeWindowHandle,2) != active.Handle) return false;
+        if (parent != null && Automation.Compare(node,parent)) return true;
+        if (parent == null && list == null && a.ControlType == ControlType.List) list = node;
+        if (a.NativeWindowHandle == active.Handle) return parent == null;
+        node = TreeWalker.RawViewWalker.GetParent(node);
+      }
+      return false;
+    }
+    if (!Bound(focus,null) || list == null ||
+        !list.TryGetCurrentPattern(SelectionPattern.Pattern,out var pattern)) return null;
+    var selection = ((SelectionPattern)pattern).Current;
+    if (!selection.CanSelectMultiple) return null;
+    var chosen = selection.GetSelection();
+    if (chosen.Length is < 2 or > 8) return null;
+    var names = new List<string>();
+    foreach (var item in chosen)
+    {
+      if (item.Current.ControlType != ControlType.ListItem || !Bound(item,list) ||
+          !item.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var value) ||
+          !((SelectionItemPattern)value).Current.IsSelected) return null;
+      string name = item.Current.Name.Trim();
+      if (name.Length is < 2 or > 150 || name.Any(char.IsControl)) return null;
+      names.Add(name);
+    }
+    if (OfficeWindow.GetForegroundWindow() != active.Handle ||
+        !Automation.Compare(focus,AutomationElement.FocusedElement)) return null;
+    return ListText(names);
+  }
+
+  internal static string? ListText(IReadOnlyList<string> items)
+  {
+    if (items.Count is < 2 or > 8 || items.Distinct(StringComparer.OrdinalIgnoreCase).Count() < 2) return null;
+    string text = string.Join("\n",items);
+    return Drafts.Allowed(text) ? text : null;
   }
 
   private static Sample? Explorer(Surface active)

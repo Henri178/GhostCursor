@@ -17,7 +17,7 @@ internal static class Check
   {
     try
     {
-      if (args is ["--selection", var handle, var pid])
+      if (args is ["--selection" or "--items", var handle, var pid])
       {
         var sample = new Surface(nint.Parse(handle), int.Parse(pid), 0, Tool.Browser);
         using var fixture = Process.GetProcessById(sample.Pid);
@@ -29,6 +29,14 @@ internal static class Check
           Thread.Sleep(350);
         }
         Expect(OfficeWindow.GetForegroundWindow() == sample.Handle, "Testfenster aktiv");
+        if (args[0] == "--items")
+        {
+          var list = sample with { Tool=Tool.Other };
+          Expect(Foreground.SelectedItems(sample)==null,"Keine Listenerkennung im normalen Browsermodus");
+          Expect(Foreground.SelectedItems(list with { Pid=0 })==null,"Fremder Prozess abgelehnt");
+          Expect(Foreground.SelectedItems(list)=="Bildauswahl\nFarbstudie","Genau die zwei ausgewählten Listeneinträge");
+          return 0;
+        }
         Expect(Foreground.SelectedText(sample) == "GhostCursor Browser Test", "Chromium Textauswahl");
         return 0;
       }
@@ -71,6 +79,7 @@ internal static class Check
       FlowChecks.Run(Expect);
       JourneyChecks.Run(Expect);
       StudioChecks.Run(Expect,x,y);
+      PlanningChecks.Run(Expect);
       if (args.Contains("--preview")) Panel.RenderSample(x, y);
       if (args.Contains("--office")) Real(args.Contains("--timer"));
       return 0;
@@ -165,7 +174,10 @@ internal static class Check
     SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
     var panel = new GhostCursor.Panel();
     var w = panel.Window;
+    w.MoreApps = w.ListItems = w.Join = w.Automatic = true;
     w.SetAccount("");
+    Expect(!w.MoreApps && !w.ListItems && !w.Join && !w.Automatic,
+      "Kontowechsel setzt zusätzliche Quellen, Listenauswahl und Modellfreigabe zurück");
     w.Welcome();
     w.Show();
     var container = w.Body;
@@ -335,6 +347,25 @@ internal static class Check
       dynamic lead = deck.Slides[4].Shapes[1].TextFrame.TextRange.Paragraphs(1,1);
       Expect((int)lead.Font.Color.RGB == new Design(Look.Studio).Palette[0] && (int)lead.ParagraphFormat.Bullet.Visible == 0,
         "Studio-Folie mit hervorgehobener erster Aussage");
+      var storyboard = Storyboard.Prepare([PlanningChecks.Example],Design.Default)!;
+      var before = target.Target()!;
+      int attempts = 0;
+      try
+      {
+        Storyboard.Insert(before,storyboard,Design.Default,()=>++attempts < 3);
+        throw new Exception("Abbruch ignoriert");
+      }
+      catch (InvalidOperationException) when (attempts == 3) { }
+      Expect((int)deck.Slides.Count == 4 && (int)deck.Slides[4].SlideID == before.Id,
+        "Abgebrochene Folienserie hinterlässt keine neue Folie");
+      deck.Windows[1].View.GotoSlide(4);
+      target=Front(ppt,"POWERPNT");
+      Storyboard.Insert(target.Target()!,storyboard,Design.Default,()=>OfficeWindow.GetForegroundWindow()==target.Handle);
+      Expect((int)deck.Slides.Count == 6 && (int)deck.Slides[4].SlideID == before.Id &&
+        ((string)deck.Slides[5].Shapes[3].TextFrame.TextRange.Text).Contains("Berlin") &&
+        ((string)deck.Slides[6].Shapes[5].TextFrame.TextRange.Text).Contains("8. Mai"),
+        "Bearbeitbare Folienserie in der richtigen Reihenfolge");
+      deck.Slides[5].Export(System.IO.Path.GetFullPath("../work/ghost-real-slide.png"),"PNG",960,540);
     }
     finally
     {
