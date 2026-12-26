@@ -61,6 +61,13 @@ internal sealed class ParallelPlan
   internal WorkItem[] Items { get; }
   internal WorkItem Current { get; private set; }
   internal WorkItem? Variant { get; private set; }
+  internal string? Revision { get; private set; }
+  internal bool CanRevise => Variant!=null && Current==Variant && Current.Pages==null;
+  internal WorkItem ForExport => CanRevise && Revision!=null ? Current with { Body=Revision } : Current;
+  internal void Revise(string text)
+  {
+    if(CanRevise && text.Length<=4000) Revision=text;
+  }
   internal WorkItem? Waiting { get; private set; }
   private int serial;
   internal string Note { get; set; } = "";
@@ -132,6 +139,8 @@ internal sealed class ParallelPlan
           grid.Values[low,j]==grid.Values[high,j] ? [$"Alle {grid.Count} Werte   {grid.Format(grid.Values[low,j])}"] :
           ["Minimum   "+At(low),"Maximum   "+At(high),$"Basis   {grid.Count} Zeilen"]);
       }).ToArray();
+      if(YearComparison.Describe(grid,samples[0].Source.Tool) is {} comparison)
+        pages=[comparison,..pages];
       string summary=string.Join("\n\n",pages.Select(p=>p.Text));
       items.Add(new("Folien",TaskKind.Deck,summary,pages));
       items.Add(new("Mail",TaskKind.Reply,style.Mail(summary)));

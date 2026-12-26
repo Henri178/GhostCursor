@@ -1,10 +1,18 @@
-# GhostCursor 0.6.0-preview.2 für Windows
+# GhostCursor 0.6.0-preview.3 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
 Für den lokalen Test brauchst du Windows x64 und die .NET 10 Desktop Runtime. Beende eine bereits laufende Opensky- oder GhostCursor-Instanz und starte **GhostCursor-Opensky-x64.exe**. Die Vorschau ist unsigniert. Für bearbeitbare Office-Objekte brauchst du die entsprechenden Desktop-Apps, für Diagramme auch Excel. Teste zunächst in einer leeren Datei.
 
 Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
+
+## Neu in dieser Vorschau
+
+Bei einer KI-Mail kannst du den Text direkt im Entwurf kürzen. Ab 1.101 Zeichen erscheint ein Hinweis. Der Wechsel zwischen den Varianten erhält deine Bearbeitung. **Dein Beitrag** bleibt ein eigener Abschnitt.
+
+Für einen Jahresvergleich markiere die Bezeichnungen und zwei aufeinanderfolgende Jahre mit derselben Einheit. Ein Beispiel für passende Überschriften ist **2024 · Mrd. kWh** und **2025 · Mrd. kWh (vorläufig)**. GhostCursor zeigt die größten Zu- und Abnahmen der Auswahl. Prozentwerte vergleicht es in Prozentpunkten. Wähle Mengen und Prozentwerte getrennt und blende gefilterte oder verborgene Zellen vor der Auswahl ein, wenn sie dazugehören.
+
+Der [Praxistest](PRAXISTEST.md) beschreibt den Stromvergleich und zwei Versuche mit derselben Testeinladung.
 
 ## Parallel arbeiten
 

@@ -158,7 +158,8 @@ internal sealed partial class Panel
         card.Studio(plan,workHint=WorkSummary());return;
       case "save":
         saving=true;
-        var item=plan.Current;
+        var item=plan.ForExport;
+        if(string.IsNullOrWhiteSpace(item.Body)) { saving=false; WorkStatus("Bitte zuerst Text ergänzen");return; }
         var note=plan.Note;
         try
         {
@@ -169,7 +170,7 @@ internal sealed partial class Panel
           if(dialog.ShowDialog(card)!=true || plan!=work || !enabled) return;
           var bytes=note.Length==0 && preparedFiles.TryGetValue(item,out var ready) ? ready :
             await Task.Run(()=>ParallelDocuments.Build(item,plan.Input.Style,note));
-          if(plan!=work || !enabled || plan.Current!=item || plan.Note!=note) return;
+          if(plan!=work || !enabled || plan.ForExport!=item || plan.Note!=note) return;
           ParallelDocuments.SaveNew(dialog.FileName,item,bytes);
           WorkStatus("Neue Datei gespeichert");
         }

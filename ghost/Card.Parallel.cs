@@ -69,12 +69,27 @@ internal sealed partial class Card
     }
     else
     {
-      var preview=new TextBox {Text=itemNow.Body,IsReadOnly=true,FontSize=14,
+      var preview=new TextBox {Text=plan.ForExport.Body,IsReadOnly=!plan.CanRevise,FontSize=14,
+        MaxLength=4000,AcceptsReturn=plan.CanRevise,
         Background=Brushes.Transparent,Foreground=TextInk,BorderThickness=new(0),
         TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
         MaxHeight=182,MinHeight=80};
-      AutomationProperties.SetName(preview,"Paralleler Entwurf");
+      AutomationProperties.SetName(preview,plan.CanRevise?"KI-Entwurf bearbeiten":"Paralleler Entwurf");
       surface.Children.Add(new Border {Background=Brushes.White,Child=preview,Padding=new(14,11,13,12),CornerRadius=new(13)});
+      if(plan.CanRevise)
+      {
+        var counter=Label("",12,secondary);
+        counter.Margin=new(3,5,0,0);
+        void Length()
+        {
+          int n=preview.Text.ReplaceLineEndings("\n").Length;
+          counter.Text=n+" Zeichen · "+(n>1100?"Über 1.100 Zeichen. Hier kürzen.":"Hier direkt bearbeiten");
+          counter.Foreground=n>1100?Ink("#904409"):secondary;
+        }
+        preview.TextChanged+=(_,_)=>{plan.Revise(preview.Text);Length();};
+        Length();
+        surface.Children.Add(counter);
+      }
     }
     var actions=new DockPanel {Margin=new(1,9,0,8)};
     surface.Children.Add(actions);

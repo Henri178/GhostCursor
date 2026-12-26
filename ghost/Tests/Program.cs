@@ -17,6 +17,9 @@ internal static class Check
   {
     try
     {
+      if(args is ["--field-mail",var mailFolder]) return FieldMail.Run(mailFolder);
+      if(args is ["--field-energy",var outFolder]) return FieldEnergy.Run(outFolder);
+      if(args is ["--edit-mail",var reviewFolder]) return ParallelChecks.EditMail(reviewFolder);
       if (args is ["--selection" or "--items", var handle, var pid])
       {
         var sample = new Surface(nint.Parse(handle), int.Parse(pid), 0, Tool.Browser);

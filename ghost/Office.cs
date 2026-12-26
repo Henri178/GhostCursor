@@ -76,17 +76,40 @@ internal record OfficeWindow(nint Handle, int Pid, long Started, string App, str
       if (App != "EXCEL") return null;
       dynamic cell = view.Selection;
       if ((int)cell.Areas.Count != 1 || (int)cell.Rows.Count > 41 || (int)cell.Columns.Count > 6 && (int)cell.Rows.Count != 1 ||
-          (int)cell.Columns.Count > 40 || cell.EntireRow.Hidden is not false || cell.EntireColumn.Hidden is not false ||
-          cell.MergeCells is not false) return null;
+          (int)cell.Columns.Count > 40 || (int)cell.Count<2 || cell.MergeCells is not false) return null;
+      // EntireRow.Hidden can report false for a mixed multi-row selection.
+      // Compare visible coverage before reading any values, including filtered rows.
+      try
+      {
+        const int VisibleCells=12;
+        if((int)cell.SpecialCells(VisibleCells).Count!=(int)cell.Count) return null;
+      }
+      catch(COMException) { return null; }
       object? data = cell.Value2;
       if (data is not object[,] grid) return null;
       string address = ((string)cell.Address).Replace("$", "");
-      string? fmt = cell.Columns[(int)cell.Columns.Count].NumberFormat as string;
-      bool percentages = fmt?.Contains('%') == true;
       bool dates = grid.GetLength(1) > 1 && cell.Columns[1].NumberFormat is string format &&
           Regex.IsMatch(format, @"(?:yy|dd|mmm)", RegexOptions.IgnoreCase);
-      var parsed = Selection.Read(grid, address, percentages, dates);
+      var parsed = Selection.Read(grid,address,false,dates);
       if (parsed == null) return null;
+      if(!parsed.Prose)
+      {
+        int rows=grid.GetLength(0),cols=grid.GetLength(1);
+        bool? percent=null;
+        // Inspect only the numeric body. A text header can have a different
+        // format. A null format within a numeric column is ambiguous.
+        int firstCol=rows==1 ? cols-parsed.Count+1 : cols-parsed.Series+1;
+        for(int j=firstCol;j<=cols;j++)
+        {
+          int firstRow=rows==1 ? 1 : rows-parsed.Count+1;
+          dynamic body=cell.Worksheet.Range[cell.Cells[firstRow,j],cell.Cells[rows,j]];
+          if(body.NumberFormat is not string fmt) return null;
+          bool isPercent=Regex.Replace(fmt, @"""[^""]*""|\\.", "").Contains('%');
+          if(percent!=null && percent!=isPercent) return null;
+          percent=isPercent;
+        }
+        parsed=parsed with { Percent=percent==true };
+      }
       return new(this, (string)view.ActiveSheet.Parent.FullName, (string)view.ActiveSheet.Name, parsed);
     }
     finally { Marshal.ReleaseComObject(view); }

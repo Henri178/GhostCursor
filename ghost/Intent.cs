@@ -11,7 +11,8 @@ internal sealed record Selection(string[] Labels, string[] Keys, double[,] Value
   internal int Count => Labels.Length;
   internal int Series => Keys.Length;
   internal bool Prose => Series == 0;
-  internal string Title => Prose ? "Kernaussagen" : Series == 1 ? Keys[0] : "Vergleich";
+  internal string Title => Prose ? "Kernaussagen" : Series == 1 ? Keys[0] :
+    Category=="Kategorie" ? "Vergleich" : Category+" im Vergleich";
   internal string Format(double value) => (Percent ? value * 100 : value)
       .ToString("G15", CultureInfo.GetCultureInfo("de-DE")) + (Percent ? " %" : "");
   internal bool Same(Selection other) => Range == other.Range && Category == other.Category && Percent == other.Percent && Temporal == other.Temporal &&
@@ -60,7 +61,9 @@ internal sealed record Selection(string[] Labels, string[] Keys, double[,] Value
       }
     }
     bool time = years || dates || labels.All(x => Regex.IsMatch(x, @"^(?:Q[1-4]|KW\s*\d+|20\d\d|Jan|Feb|Mär|Mrz|Mar|Apr|Mai|May|Jun|Jul|Aug|Sep|Okt|Oct|Nov|Dez|Dec|Mo[n]?|Di|Mi|Do|Fr|Sa|So)(?:\D.*)?$", RegexOptions.IgnoreCase));
-    return new(labels, keys, values, time, percentage, address);
+    string category=named && start==1 && At(0,0) is string s ? s.Trim() : "";
+    if(category.Length>70 || category.Any(char.IsControl))return null;
+    return new(labels, keys, values, time, percentage, address) {Category=category.Length==0?"Kategorie":category};
   }
 
   internal static Selection? Bullets(IEnumerable<string> lines, string range)

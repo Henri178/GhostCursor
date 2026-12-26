@@ -39,6 +39,34 @@ internal static class ParallelChecks
     check(demo.Variant?.Pages?.Length==1 && demo.Variant.Extension==".pptx","KI-Folienvariante bleibt bearbeitbar");
     card.Close();
   }
+  // Replay a previously captured completion in the actual WPF editor.
+  // No host, model call, keyboard injection or clipboard access.
+  internal static int EditMail(string folder)
+  {
+    var original=File.ReadAllText(Path.Combine(folder,"Ergebnis.txt"));
+    var revision=File.ReadAllText(Path.Combine(folder,"Redaktion.txt")).Trim();
+    var text=File.ReadAllText(Path.Combine(folder,"Projektbrief.txt"));
+    var plan=ParallelPlan.Prepare(new([new(Tool.Word,text)],new(Look.Editorial,3,false),TaskKind.Reply,true),default);
+    int id=plan.Begin(1);
+    if(!plan.Resolve(id,original) || plan.Variant==null)throw new Exception("No draft");
+    plan.Choose(plan.Variant);
+    var card=new Card(()=>{},()=>{},(_,_)=>{});
+    card.Studio(plan,"KI-Entwurf bereit");
+    TextBox Editor()=>Editors(card.Body).Single(b=>AutomationProperties.GetName(b)=="KI-Entwurf bearbeiten");
+    Editor().Text=revision;
+    plan.Follow(Tool.Slides);card.Studio(plan,"Folien");
+    plan.Choose(plan.Variant);card.Studio(plan,"KI-Entwurf bereit");
+    var edited=plan.ForExport;
+    if(edited.Body.ReplaceLineEndings()!=revision.ReplaceLineEndings() || Editor().Text.ReplaceLineEndings()!=revision.ReplaceLineEndings()
+      || plan.Variant.Body!=original || original==revision || revision.ReplaceLineEndings("\n").Length>1100)
+      throw new Exception("Review lost, original changed or letter too long");
+    var file=Path.Combine(folder,"Testeinladung.docx");
+    ParallelDocuments.SaveNew(file,edited with {Name="Testeinladung"},ParallelDocuments.Build(
+      edited with {Name="Testeinladung"},plan.Input.Style,""));
+    card.Close();
+    Console.WriteLine("OK Local edit survived tab switch and original stayed intact");
+    return 0;
+  }
   internal static ParallelPlan Demo() => ParallelPlan.Prepare(new([new(Tool.Browser,
     "Der Pilot erreicht zwölf Standorte. Die Auslastung liegt bei 72 Prozent. Im Mai beginnt die zweite Runde. Bitte die Rückmeldungen bis Freitag prüfen.")],
     new(Look.Editorial,3,true),TaskKind.Deck,true),default);
@@ -86,6 +114,21 @@ internal static class ParallelChecks
     var canceled=Demo();
     canceled.Begin(7);
     check(canceled.Resolve(7,null) && !canceled.Resolve(7,"Zu spät") && canceled.Variant==null,"Abbruch blockiert späte Antworten");
+    canceled.Follow(Tool.Mail);
+    canceled.Begin(8);
+    canceled.Resolve(8,new string('X',1250));
+    canceled.Choose(canceled.Variant!);
+    canceled.Revise("Bitte prüft die Fassung mit öffentlichen Daten.");
+    canceled.Follow(Tool.Slides);
+    canceled.Choose(canceled.Variant!);
+    check(canceled.ForExport.Body.StartsWith("Bitte prüft") && canceled.Variant!.Body.Length==1250,
+      "Redigierte Mail bleibt über Tabwechsel erhalten, KI-Original bleibt separat");
+    var rate=Selection.Read(new object[,]{{"Ort","2024","2025"},{"A",0.15,0.2},{"B",0.5,0.48}},"A1:C3",true)!;
+    check(YearComparison.Describe(rate,Tool.Excel)!.Text.Contains("+5,0 Prozentpunkte") &&
+      YearComparison.Describe(rate,Tool.Excel)!.Text.Contains("-2,0 Prozentpunkte"),"Anteile werden in Prozentpunkten verglichen");
+    foreach(var keys in new[]{new[]{"2024 · USD","2025 · EUR"},new[]{"2025","2024"},new[]{"2023","2025"},new[]{"2024","2025 (Ziel)"}})
+      check(YearComparison.Describe(rate with {Percent=false,Keys=keys},Tool.Excel)==null,
+        "Keine Jahresdifferenz für "+string.Join(" und ",keys));
     foreach(var tool in new[]{ Tool.Chat,Tool.Notebook,Tool.Other,Tool.Canvas,Tool.Files,Tool.Code,Tool.Mail,Tool.Excel })
       check(!(plan.Input with { Sources=[new(tool,"Ein kleiner Test.")] }).AllowProvider,"Lokale Quelle bleibt lokal "+tool);
     using var cts=new CancellationTokenSource();

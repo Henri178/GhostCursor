@@ -26,7 +26,7 @@ const clients = new Map(
 const tasks = new Map(
   Object.entries({
     Reply:
-      "Schreibe einen konkreten, kurzen Mailentwurf. Bei einer Nachricht antworte auf deren Fragen, sonst informiere über den Inhalt. Keine Zusagen erfinden.",
+      "Schreibe eine kurze, versandfertige Mail mit passender Anrede. Beantworte Fragen oder formuliere die konkrete Bitte. Bei einem Arbeitsauftrag müssen Empfänger das Ziel, die nötigen Schritte in Reihenfolge, die Erfolgskontrolle und die erwartete Rückmeldung verstehen. Nenne die im Material belegten Schaltflächen wörtlich. Ein allgemein optionaler Schritt, ohne den sich genau dieses Ziel nicht erreichen oder prüfen lässt, ist für diesen Ablauf zwingend. Erkläre das ausdrücklich. Erhalte Versionsstand, relevante Voraussetzungen und Datenschutzhinweise. Keine Zusagen oder Fristen erfinden. Prüfe vor der Ausgabe auf Widersprüche und streiche ablenkende Details.",
     Brief:
       "Fasse das Material in drei prägnanten Sätzen zusammen. Behalte entscheidende Zahlen und Einschränkungen.",
     Slides:

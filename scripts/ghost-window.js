@@ -162,6 +162,10 @@ async function check() {
   host.open();
   const exited = once(child, "exit");
   async function ui(name, click = false) {
+    const revision = click === "revise" || click === "checkRevision";
+    const sample = revision
+      ? "Gekürzte Mail für das Testteam"
+      : "Eigener Text bleibt lokal";
     const command = [
       "$ErrorActionPreference='Stop'",
       "Add-Type -AssemblyName UIAutomationClient",
@@ -176,10 +180,10 @@ async function check() {
       "if($el){" +
         (click === "expand"
           ? "$el.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand();"
-          : click === "note"
-            ? "$el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('Eigener Text bleibt lokal');"
-            : click === "checkNote"
-              ? "if($el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ne 'Eigener Text bleibt lokal'){throw 'Changed note'};"
+          : click === "note" || click === "revise"
+            ? `$el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('${sample}');`
+            : click === "checkNote" || click === "checkRevision"
+              ? `if($el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ne '${sample}'){throw 'Changed local text'};`
               : click === "toggle"
                 ? "$el.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle();"
                 : click
@@ -267,6 +271,10 @@ async function check() {
       );
       await ui("Parallele Arbeit öffnen", true);
       await ui("KI-Entwurf", true);
+      await ui("KI-Entwurf bearbeiten", "revise");
+      await ui("Mail", true);
+      await ui("KI-Entwurf", true);
+      await ui("KI-Entwurf bearbeiten", "checkRevision");
       await ui("Word speichern");
       await ui("Dein Beitrag zum Entwurf", "checkNote");
       assert.equal(calls, 2);
