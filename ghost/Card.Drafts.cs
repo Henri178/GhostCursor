@@ -29,7 +29,7 @@ internal sealed partial class Card
 
   internal void Present(Proposal proposal, Draft choice, string body, string status, bool pending, bool improved)
   {
-    Header(true);
+    Header(true,parallel:WorkInput.Eligible(proposal));
     var linked = choice.Kind is TaskKind.Deck or TaskKind.Combine && proposal.Evidence.Length > 1;
     var route = Label(linked ? string.Join(" + ",proposal.Evidence.Select(Flow.Name)) + "  →  " +
       Flow.Name(proposal.Target.Tool) : proposal.RouteText, 12, ice, true);

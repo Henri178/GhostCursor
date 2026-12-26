@@ -57,11 +57,14 @@ internal sealed partial class Panel
     card.ScanSkills = () => Send(new { kind = "skills", version });
     card.ActionRequested = ActOnDraft;
     card.Selected = SelectDraft;
+    card.OpenParallel = OpenWork;
+    card.ParallelCommand = WorkCommand;
     card.SourceInitialized += (_, _) => self = new WindowInteropHelper(card).Handle;
     card.Closing += (_, e) => { if (writing) e.Cancel = true; };
     card.Closed += (_, _) =>
     {
       enabled = false; revision++; poll.Stop();
+      ResetWork();
       worker.BeginInvokeShutdown(DispatcherPriority.Background);
     };
     poll.Tick += async (_, _) => await Tick();
@@ -103,6 +106,7 @@ internal sealed partial class Panel
   {
     if (writing || connecting) return;
     enabled = !enabled; revision++; notice = 0; displayed = null; caption = null;
+    ResetWork();
     DropProposal();
     requested = null;
     moreApps = card.MoreApps;
@@ -138,15 +142,17 @@ internal sealed partial class Panel
     }
   }
 
-  private void Status(string label)
+  private void Status(string label,Source? sheet=null)
   {
     DropProposal();
-    if (caption == label && displayed == null) return;
-    displayed = null; caption = label; card.Idle(label);
+    if (caption == label && displayed == null && ReferenceEquals(pendingSheet,sheet)) return;
+    pendingSheet=sheet;
+    displayed = null; caption = label; card.Idle(label,parallel:sheet!=null);
   }
   private void Skip()
   {
     if (!enabled || writing) return;
+    if(studio) { if(work==null) ResetWork(); BackToLive(); return; }
     if (proposal is {} p && choice is {} d)
     {
       revision++;
@@ -162,9 +168,15 @@ internal sealed partial class Panel
 
   private async Task Tick()
   {
-    if (!enabled || writing || reading || Environment.TickCount64 < notice) return;
+    if (!enabled || studio || writing || reading || Environment.TickCount64 < notice) return;
     long start = revision;
     var hwnd = OfficeWindow.GetForegroundWindow();
+    if (hwnd==self && pendingSheet is {} sheet)
+    {
+      if(!ReferenceEquals(await worker.InvokeAsync(()=>session.PendingSheet),sheet) && start==revision)
+        Status("Auswahl abgelaufen");
+      return;
+    }
     if (hwnd == self && proposal is { } held)
     {
       reading = true;
@@ -184,13 +196,19 @@ internal sealed partial class Panel
       if (start != revision || !enabled) return;
       var current = OfficeWindow.GetForegroundWindow();
       if (current != hwnd && current != self) { Status("Fenster gewechselt"); return; }
+      if(state.Active is {} app && app!=recentApp)
+      {
+        recentApp=app;
+        if(work!=null) { work.Follow(app); UpdateBadge(); }
+      }
+      if(state.Sheet==null && pendingSheet!=null){ pendingSheet=null; caption=null; }
       if (state.Current is { } plan)
       {
         DropProposal();
         if (displayed != plan) { displayed = plan; caption = null; card.Offer(plan); }
       }
       else if (state.Next is {} next) Present(next);
-      else Status(state.Prepared ? state.Prediction ?? "Auswahl erkannt · Entwurf bereit" : "Bereit · Auswahl markieren");
+      else Status(state.Prepared ? state.Prediction ?? "Auswahl erkannt · Entwurf bereit" : "Bereit · Auswahl markieren",state.Sheet);
     }
     catch { if (enabled && start == revision) Status("Auswahl nicht verfügbar"); }
     finally { reading = false; }
@@ -261,6 +279,11 @@ internal sealed partial class Panel
     var chart = answers.Current!;
     demo.Present(chart,chart.Options[0],chart.Options[0].Body,"4 Zeilen · 1 Datenreihe · nur lokal\n"+dest.Label,false,false);
     demo.Export("../work/ghost-answer.png");
+    var session=ParallelPlan.Prepare(new([new(Tool.Browser,example.Text)],new(Look.Editorial,3,true),TaskKind.Deck,true),default);
+    session.Note="Den Zeitplan vor der Freigabe mit dem Team abstimmen.";
+    session.Begin(1);
+    demo.Studio(session,"KI arbeitet im Hintergrund …");
+    demo.Export("../work/ghost-parallel.png");
     demo.Offer(new(fake, dest, new Intent().Rank(x), Preview.Prepare(x, Idea.Line)));
     demo.Export("../work/ghost-line.png");
     demo.Offer(new(fake with { Data = y }, dest, new Intent().Rank(y)));

@@ -104,10 +104,13 @@ internal sealed partial class Card : Window
     b.Click += (_, _) => handler();
     return b;
   }
-  private void Header(bool running, bool mini = false)
+  private void Header(bool running, bool mini = false, bool parallel = false, bool studio = false)
   {
+    updateParallel=null;
+    parallelMessage=null;
+    parallelBadge=null;
     inSettings=false;
-    Width = mini ? 354 : 448;
+    Width = mini && pinned==null && !parallel ? 354 : 448;
     frame.Padding = new Thickness(16, mini ? 9 : 18, 16, mini ? 10 : 19);
     root.Children.Clear();
     var row = new DockPanel { Margin=new(5,0,1,0) };
@@ -121,7 +124,8 @@ internal sealed partial class Card : Window
       stop.Margin = new(0, 0, 6, 0);
       DockPanel.SetDock(stop, Dock.Right); row.Children.Add(stop);
     }
-    if (Unified && mini && running)
+    if(running && !studio) AddParallel(row,parallel);
+    if (Unified && mini && running && pinned==null && !parallel)
     {
       var ask = Btn("Fragen", () => Navigate?.Invoke("assistant"), false, "Assistent öffnen");
       ask.Margin = new(0,0,6,0);
@@ -147,16 +151,16 @@ internal sealed partial class Card : Window
     inSettings=true;
     Settings(paused);
   }
-  internal void Idle(string hint, bool running = true)
+  internal void Idle(string hint, bool running = true,bool parallel=false)
   {
-    Header(running, true);
+    Header(running, true,parallel);
     var line = Label(hint, 12, secondary); line.Margin = new(1, 4, 0, 3); root.Children.Add(line);
   }
   internal void Offer(Suggestion proposal, Idea? choice = null)
   {
     var data = proposal.From.Data;
     var chosen = choice ?? proposal.Options[0];
-    Header(true);
+    Header(true,parallel:!data.Prose);
     var source = Label((data.Prose ? data.Range + "  ·  " + data.Count + " Punkte" : "Excel  ·  " + data.Range + "  ·  " + data.Count + " × " + data.Series + " Werte"), 12, ice, true);
     source.Margin = new(1, 15, 0, 4); root.Children.Add(source);
     var heading = Label(data.Title, 21, null, true);

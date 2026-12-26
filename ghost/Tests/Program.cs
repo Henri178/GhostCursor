@@ -82,6 +82,8 @@ internal static class Check
       JourneyChecks.Run(Expect);
       StudioChecks.Run(Expect,x,y);
       PlanningChecks.Run(Expect);
+      ParallelChecks.Run(Expect,args.Contains("--artifacts"));
+      if(args.Contains("--parallel-demo")) ParallelChecks.Examples("../work/parallel-beispiel");
       if (args.Contains("--preview")) Panel.RenderSample(x, y);
       if (args.Contains("--office")) Real(args.Contains("--timer"));
       return 0;
@@ -113,6 +115,11 @@ internal static class Check
     now += 280;
     state.Observe(excel);
     Expect(state.Prepared && state.Current == null, "Vorbereitung schon im Quellfenster");
+    var pending=state.PendingSheet!;
+    Expect(state.PinSheet(pending) is {AllowProvider:false,Data:not null},"Excel-Auswahl vor App-Wechsel nur lokal festhalten");
+    excel.Data=y;
+    Expect(state.PinSheet(pending)==null,"Geänderte Excel-Werte vor paralleler Vorbereitung abweisen");
+    excel.Data=x;
     now += 280;
     state.Switching();
     state.Observe(deck);

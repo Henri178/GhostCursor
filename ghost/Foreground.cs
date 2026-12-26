@@ -36,9 +36,13 @@ internal static class Foreground
 
   internal static Tool Category(string process) => process.ToUpperInvariant() switch
   {
-    "TEAMS" or "MS-TEAMS" or "SLACK" or "DISCORD" or "SIGNAL" or "WHATSAPP" or "TELEGRAM" => Tool.Chat,
-    "NOTION" or "OBSIDIAN" or "ONENOTE" or "EVERNOTE" or "JOPLIN" or "LOGSEQ" => Tool.Notebook,
-    "FIGMA" or "CANVA" or "ILLUSTRATOR" or "INDESIGN" or "INKSCAPE" or "AFFINITYDESIGNER" => Tool.Canvas,
+    "TEAMS" or "MS-TEAMS" or "SLACK" or "DISCORD" or "SIGNAL" or "WHATSAPP" or "TELEGRAM"
+      or "MATTERMOST" or "ELEMENT" or "WEBEX" or "ZOOM" => Tool.Chat,
+    "NOTION" or "OBSIDIAN" or "ONENOTE" or "EVERNOTE" or "JOPLIN" or "LOGSEQ"
+      or "ZETTLR" or "TYPORA" or "BEAR" or "NOTESNOOK" or "MARKTEXT" => Tool.Notebook,
+    "FIGMA" or "CANVA" or "ILLUSTRATOR" or "INDESIGN" or "INKSCAPE" or "AFFINITYDESIGNER"
+      or "AFFINITYPHOTO" or "AFFINITYPUBLISHER" or "KRITA" or "GIMP-3.0" or "GIMP-2.10"
+      or "PENPOT" or "AFTERFX" or "ADOBE PREMIERE PRO" or "RESOLVE" => Tool.Canvas,
     _ => Tool.Other
   };
   internal static bool LocalOnly(Tool tool) => tool is Tool.Other or Tool.Chat or Tool.Notebook or Tool.Canvas;

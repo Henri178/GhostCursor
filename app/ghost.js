@@ -52,7 +52,12 @@ function ghostHost(
   let child;
   let active = false;
   let analysis = false;
-  let pending;
+  // A pinned draft has its own cancellation scope. Changing the foreground
+  // selection cancels only the transient draft. Session boundaries stop both.
+  const slots = [
+    { pending: null, last: -Infinity },
+    { pending: null, last: -Infinity },
+  ];
   let shared = false;
   let useStyle = false;
   let profileKey,
@@ -86,10 +91,11 @@ function ghostHost(
     expiry.unref();
   }
   let version = 0;
-  let last = -Infinity;
-  function cancel() {
-    pending?.abort();
-    pending = null;
+  function cancel(slot) {
+    for (const target of slot ? [slot] : slots) {
+      target.pending?.abort();
+      target.pending = null;
+    }
   }
   function reset() {
     forgetFrame();
@@ -195,17 +201,26 @@ function ghostHost(
     }
     if (!active) return;
     if (m.kind === "context") return remember(m);
+    const parallel = m.parallel === true;
+    const slot = slots[parallel ? 1 : 0];
     if (m.kind === "cancel") {
-      cancel();
+      cancel(slot);
       return;
     }
     if (m.kind !== "draft" || !Number.isSafeInteger(m.id)) return;
     const id = m.id;
-    const reject = () => publish({ kind: "failed", version, id });
+    const scope = parallel ? { parallel: true } : {};
+    const reject = () => publish({ kind: "failed", version, id, ...scope });
     if (
       !safe(m.text) ||
       typeof m.task !== "string" ||
-      performance.now() - last < 2500
+      performance.now() - slot.last < 2500 ||
+      (parallel &&
+        (slot.pending ||
+          m.frame !== undefined ||
+          !["Brief", "Reply", "Slides", "Tasks", "Fix", "Notes"].includes(
+            m.task,
+          )))
     )
       return reject();
     if (
@@ -225,10 +240,10 @@ function ghostHost(
         return reject();
       style = { look, points, formal };
     }
-    cancel();
+    cancel(slot);
     const request = new AbortController();
-    pending = request;
-    last = performance.now();
+    slot.pending = request;
+    slot.last = performance.now();
     const signal = AbortSignal.any([
       request.signal,
       AbortSignal.timeout(45000),
@@ -252,7 +267,7 @@ function ghostHost(
               ...connection,
               matchesAccount(account) {
                 if (options.accountKey(account) === expected) return true;
-                if (pending === request) settings();
+                if (slot.pending === request) settings();
                 return false;
               },
             }
@@ -264,19 +279,20 @@ function ghostHost(
         },
         signal,
       );
-      if (pending !== request) return;
+      if (slot.pending !== request) return;
       if (signal.aborted || !safe(result.text)) return reject();
       publish({
         kind: "result",
+        ...scope,
         version,
         id,
         text: result.text,
         model: result.model,
       });
     } catch {
-      if (pending === request) reject();
+      if (slot.pending === request) reject();
     } finally {
-      if (pending === request) pending = null;
+      if (slot.pending === request) slot.pending = null;
     }
   }
   return {

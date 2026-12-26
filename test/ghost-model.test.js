@@ -434,3 +434,72 @@ test("no answers after a change of identity or pause during profile lookup", asy
   await host.answer(material);
   assert.equal(JSON.parse(events.at(-1)).text, material);
 });
+
+test("parallel work survives a foreground switch, rejects duplicate jobs and returns only to the pinned lane", async () => {
+  const jobs = [];
+  const { events, send } = hostFixture(
+    (_, q, signal) =>
+      new Promise((resolve) => jobs.push({ q, signal, resolve })),
+  );
+  send({ kind: "state", enabled: true });
+  send({ kind: "draft", id: 2, ...input, parallel: true });
+  send({ kind: "draft", id: 3, ...input });
+  send({ kind: "draft", id: 4, ...input, parallel: true });
+  await next();
+  assert.equal(jobs.length, 2);
+  assert.deepEqual(jobs[0].q, input);
+  assert.equal(JSON.parse(events.at(-1)).kind, "failed");
+  send({ kind: "cancel" });
+  assert.equal(jobs[0].signal.aborted, false);
+  assert.equal(jobs[1].signal.aborted, true);
+  jobs[1].resolve({ text: "Falscher Auftrag" });
+  jobs[0].resolve({ text: "Der eigene Entwurf bleibt bestehen." });
+  await next();
+  const replies = events
+    .map((x) => JSON.parse(x))
+    .filter((x) => x.kind === "result");
+  assert.deepEqual(
+    replies.map((r) => [r.id, r.parallel]),
+    [[2, true]],
+  );
+});
+test("parallel drafts cannot cross a pause, cancellation, account boundary or close", async () => {
+  for (const stop of ["pause", "cancel", "settings", "close", "state"]) {
+    let finish, signal;
+    const { events, send, host } = hostFixture(
+      (_, q, s) =>
+        new Promise((resolve) => {
+          finish = resolve;
+          signal = s;
+        }),
+    );
+    send({ kind: "state", enabled: true });
+    send({ kind: "draft", id: 2, parallel: true, ...input });
+    await next();
+    if (stop === "cancel" || stop === "state")
+      send({ kind: stop, enabled: false, parallel: true });
+    else host[stop]();
+    assert(signal.aborted, stop);
+    finish({ text: "Verspätete Antwort" });
+    await next();
+    assert(!events.join("").includes("Verspätete Antwort"));
+  }
+});
+test("a parallel request cannot borrow a live context, switch to a desktop tool or bypass opt-in style", async () => {
+  let calls = 0;
+  const { send, events } = hostFixture(() => {
+    calls++;
+  });
+  send({ kind: "state", enabled: true, shared: true, analysis: true });
+  send({ kind: "context", id: 1, goal: "Slides" });
+  for (const data of [
+    { frame: 1 },
+    { task: "Desktop" },
+    { style: { look: "Studio", points: 3, formal: true } },
+    { text: "API key: not-a-credential" },
+  ])
+    send({ kind: "draft", id: 2, ...input, parallel: true, ...data });
+  await next();
+  assert.equal(calls, 0);
+  assert.equal(events.filter((x) => x.includes('"failed"')).length, 4);
+});

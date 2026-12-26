@@ -1,10 +1,32 @@
-# GhostCursor 0.6.0-preview.1 für Windows
+# GhostCursor 0.6.0-preview.2 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
 Für den lokalen Test brauchst du Windows x64 und die .NET 10 Desktop Runtime. Beende eine bereits laufende Opensky- oder GhostCursor-Instanz und starte **GhostCursor-Opensky-x64.exe**. Die Vorschau ist unsigniert. Für bearbeitbare Office-Objekte brauchst du die entsprechenden Desktop-Apps, für Diagramme auch Excel. Teste zunächst in einer leeren Datei.
 
 Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
+
+## Parallel arbeiten
+
+Du bereitest eine Präsentation vor und möchtest die Rückmeldung ans Team gleich miterledigen. Probiere den Ablauf mit dieser Beispielmarkierung im Browser oder im Editor.
+
+> Der Pilot erreicht zwölf Standorte. Die Auslastung liegt bei 72 Prozent. Im Mai beginnt die zweite Runde. Bitte die Rückmeldungen bis Freitag prüfen.
+
+1. Aktiviere die Vorschläge. Markiere den Beispieltext und warte kurz. Klicke in der Vorschau auf **Parallel**. So hältst du eine Kopie der Auswahl und gegebenenfalls ihrer verbundenen Quellen bis zum Löschen, Pausieren, Kontowechsel oder Beenden fest.
+2. Wähle **Folien**, **Mail** oder **Aufgaben**. GhostCursor hat die Varianten lokal vorbereitet. **Dein Beitrag** ergänzt jede Datei, die du mit diesem Zusatz speicherst. Bei einer Präsentation kommt er auf eigene Folien, in Word in einen eigenen Abschnitt.
+3. Optional kannst du bei einem passenden Einzeltext **Mit ChatGPT** oder die Schaltfläche deines Anbieters wählen. Das überträgt den festgehaltenen Ausgangstext und gegebenenfalls freigegebene Stilmerkmale an den Anbieter. Dein eigener Beitrag bleibt lokal. Während die Antwort entsteht, kannst du schreiben, andere Varianten prüfen oder die Anfrage mit **KI stoppen** abbrechen.
+4. **Im Hintergrund** bringt dich zur laufenden Beobachtung zurück. Deine sonstigen Freigaben für Live-Vorschläge gelten dort weiter. Arbeite in einer anderen App weiter. Je nach Zielprogramm kann GhostCursor eine passende Variante vorauswählen. Die Schaltfläche oben zeigt den Stand. Klicke sie an, um zurückzukehren.
+5. Prüfe **KI-Entwurf** oder die lokale Fassung und speichere die gewünschte Variante unter einem neuen Namen. GhostCursor überschreibt keine vorhandene Datei. Die Dateien lassen sich auch ohne laufendes Office erzeugen. Eine Mail ist ein Word-Entwurf. Es geht keine Nachricht raus.
+
+<img src="Parallel.png" width="390" alt="Parallele Entwürfe und eigener Beitrag in der Windows-App">
+
+![Bearbeitbare Kennzahlenfolie aus dem lokalen Export, in PowerPoint geöffnet](Parallel-Folie.png)
+
+**Was gleichzeitig läuft** – Du kannst deine Anwendung mit Maus und Tastatur bedienen. Der parallele Auftrag rechnet auf einer Kopie und verwendet weder den Zeiger noch die Zwischenablage. Die Antwort erscheint als eigene Variante. Das gilt für die Parallel-Funktion. Die klassische Desktopsteuerung des Assistenten kann weiterhin Maus und Tastatur beanspruchen.
+
+**Grenzen** – Ein Auftrag mit mehreren lokalen Varianten und einer optionalen KI-Fassung kann gleichzeitig festgehalten werden. Weitere Markierungen verändern diesen Stand nicht. Während die große Ansicht offen ist, ruht die Beobachtung anderer Fenster. Die lokale Auswahl kann von ihrer Quelle abweichen, wenn du dort später etwas änderst. Speichere eigene Ergänzungen vor der Pause. Zweimal **Löschen** verwirft den Auftrag. Das normale Kurzzeitgedächtnis ohne Festhalten bleibt auf 45 Sekunden begrenzt.
+
+**Zahlen** – Klicke nach einer stabilen Excel-Markierung auf **Parallel**. GhostCursor bereitet eine Word-Tabelle, eine Präsentation mit den Extremwerten je Datenreihe und eine Mail vor. Für ein natives Diagramm in einer offenen Präsentation nutze den normalen Wechsel zu PowerPoint. Tabellen, verbundene Quellen und Markierungen aus den zusätzlichen Apps bleiben im parallelen Arbeitsbereich lokal.
 
 <img src="Assistent.png" width="300" alt="Einstellungen des Assistenten mit einem lokalen Testmodell">
 

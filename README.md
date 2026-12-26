@@ -8,7 +8,7 @@ Die portable Testversion ist unsigniert und benötigt Windows x64 mit der .NET 1
 
 [Anleitung für 0.5.0](https://github.com/Henri178/GhostCursor/blob/ghostcursor-v0.5.0/ghost/README.md) · [Datenquellen und Gedächtnis](ghost/Quellen.png)
 
-**Im aktuellen Quellcode** kannst du [Folienserien, neue App-Wechsel und deutsche Assistentenmenüs](ghost/ENTWICKLUNG.md) testen. Diese Änderungen sind noch nicht im Download 0.5.0 enthalten.
+**Im aktuellen Quellcode** kannst du [parallel mit GhostCursor arbeiten](ghost/ENTWICKLUNG.md). Du schreibst weiter, während GhostCursor aus derselben Auswahl Folien, eine Begleitmail und weitere Entwürfe vorbereitet. Diese Änderungen sind noch nicht im Download 0.5.0 enthalten.
 
 <img src="ghost/Start.png" width="340" alt="GhostCursor mit Einstellungen"> <img src="ghost/Vorschlag.png" width="340" alt="Vorschau eines Diagramms">
 

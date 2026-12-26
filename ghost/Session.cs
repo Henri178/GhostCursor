@@ -21,6 +21,20 @@ internal sealed class Session
   private readonly Func<long> time;
   internal Suggestion? Current { get; private set; }
   internal bool Prepared => prepared != null;
+  internal Source? PendingSheet => Prepared && sampled?.Window.App=="EXCEL" && Current==null &&
+    time()-touched<=45000 ? sampled : null;
+  internal WorkInput? PinSheet(Source sheet)
+  {
+    if(!ReferenceEquals(sheet,PendingSheet) || !sheet.Matches(sheet.Window.Capture()) ||
+       !ReferenceEquals(sheet,PendingSheet)) return null;
+    return WorkInput.FromOffice(sheet.Data,Style);
+  }
+  internal WorkInput? Pin(Suggestion plan)
+  {
+    if(!ReferenceEquals(plan,Current) || time()-touched>45000 ||
+       !plan.From.Matches(plan.From.Window.Capture())) return null;
+    return WorkInput.FromOffice(plan.From.Data,Style);
+  }
   internal Session(Func<long>? clock = null) { time = clock ?? (() => Environment.TickCount64); }
 
   internal void Clear()

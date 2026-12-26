@@ -117,6 +117,7 @@ async function check() {
   const text =
     "Zur Auswahl stehen 23 Vorschläge. Bitte prüfe die drei Entwürfe.";
   let calls = 0;
+  let releaseParallel;
   const pages = [];
   const host = ghostHost(
     path.resolve(
@@ -144,6 +145,16 @@ async function check() {
         calls++;
         if (live)
           return require("../app/ghost-model").generate(account, q, signal);
+        if (calls === 2) {
+          await new Promise((resolve) => {
+            releaseParallel = resolve;
+          });
+          assert(!signal.aborted);
+          return {
+            text: "Getrennter Vorschlag aus dem Hintergrund.",
+            model: "FixtureModel",
+          };
+        }
         return { text: "Integrationstest erfolgreich", model: "FixtureModel" };
       },
     },
@@ -165,11 +176,15 @@ async function check() {
       "if($el){" +
         (click === "expand"
           ? "$el.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand();"
-          : click === "toggle"
-            ? "$el.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle();"
-            : click
-              ? "$el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke();"
-              : "") +
+          : click === "note"
+            ? "$el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('Eigener Text bleibt lokal');"
+            : click === "checkNote"
+              ? "if($el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ne 'Eigener Text bleibt lokal'){throw 'Changed note'};"
+              : click === "toggle"
+                ? "$el.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle();"
+                : click
+                  ? "$el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke();"
+                  : "") +
         "exit 0}}; Start-Sleep -Milliseconds 180}; $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object {$_.Current.Name} | Where-Object {$_ -match '^(GhostCursor|Bereit|Opensky|Entwurf|Auswahl|Notiz|ChatGPT|KI nicht|Original|Mit ChatGPT|Vorschläge|Aus Opensky|Verwerfen|Lokal|Fenster)'};exit 1",
     ].join(";");
     await promisify(execFile)(
@@ -220,6 +235,45 @@ async function check() {
     await ui("Mit ChatGPT", true);
     await ui(live ? "Original" : "ChatGPT · FixtureModel");
     assert.equal(calls, 1);
+    if (!live) {
+      await ui("Parallel vorbereiten", true);
+      await ui("Parallel arbeiten");
+      await ui("Mail", true);
+      await ui("Mit ChatGPT", true);
+      await ui("KI stoppen");
+      await ui("Dein Beitrag zum Entwurf", "note");
+      await ui("Im Hintergrund", true);
+      await ui("Parallele Arbeit öffnen");
+      surface.focus();
+      await surface.webContents.executeJavaScript(`
+        {
+          const draft=document.createElement("textarea");
+          document.body.replaceChildren(draft);
+          draft.value="Teil A · eigener Text";
+          draft.focus();
+          draft.setSelectionRange(6,9);
+        }
+      `);
+      assert(surface.isFocused());
+      assert.equal(calls, 2);
+      releaseParallel();
+      await wait(800);
+      assert(surface.isFocused());
+      assert.deepEqual(
+        await surface.webContents.executeJavaScript(
+          "[document.activeElement.value,document.activeElement.selectionStart,document.activeElement.selectionEnd]",
+        ),
+        ["Teil A · eigener Text", 6, 9],
+      );
+      await ui("Parallele Arbeit öffnen", true);
+      await ui("KI-Entwurf", true);
+      await ui("Word speichern");
+      await ui("Dein Beitrag zum Entwurf", "checkNote");
+      assert.equal(calls, 2);
+      await ui("Parallele Arbeit löschen", true);
+      await ui("Zum Löschen erneut klicken");
+      await ui("Parallele Arbeit löschen", true);
+    }
     host.pause();
     await ui("Vorschläge pausiert");
     await ui("GhostCursor beenden", true);

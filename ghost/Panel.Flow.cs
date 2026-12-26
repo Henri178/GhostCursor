@@ -73,6 +73,11 @@ internal sealed partial class Panel
         return;
       }
       if (v != version) return;
+      if(m.TryGetProperty("parallel",out var parallel) && parallel.ValueKind==JsonValueKind.True)
+      {
+        ReceiveWork(m,kind);
+        return;
+      }
       if (kind == "identity" && card.Provider == "ChatGPT" && !writing)
       {
         var key = m.TryGetProperty("key",out var k) ? k.GetString() ?? "" : "";
@@ -110,8 +115,11 @@ internal sealed partial class Panel
         var answer = m.GetProperty("text").GetString();
         if (answer != null && Drafts.Allowed(answer))
         {
-          revision++; notice = 0;
-          Status("Opensky · Entwurf bereit");
+          if(!studio)
+          {
+            revision++; notice = 0;
+            Status("Opensky · Entwurf bereit");
+          }
           TaskKind? Hint(string name) => m.TryGetProperty(name, out var intent) && intent.ValueKind == JsonValueKind.String
             ? intent.GetString() switch
             {
@@ -292,7 +300,7 @@ internal sealed partial class Panel
     }
   }
 
-  private (Suggestion? Current, bool Prepared, Proposal? Next, string? Prediction) Observe(nint hwnd)
+  private (Suggestion? Current, bool Prepared, Proposal? Next, string? Prediction, Tool? Active,Source? Sheet) Observe(nint hwnd)
   {
     try
     {
@@ -300,7 +308,7 @@ internal sealed partial class Panel
       if (window == null && OfficeWindow.Switching(hwnd))
       {
         session.Switching(); flow.Switching();
-        return (null, session.Prepared || flow.Ready, null, null);
+        return (null, session.Prepared || flow.Ready, null, null,null,null);
       }
       var surface = Foreground.Inspect(hwnd, window, host, moreApps);
       // Invoking a button or resizing the active card can keep the card
@@ -314,7 +322,7 @@ internal sealed partial class Panel
       if (session.Current != null || surface == null || surface.Tool == Tool.Excel)
       {
         flow.Clear();
-        return (session.Current, session.Prepared, null, null);
+        return (session.Current, session.Prepared, null, null,surface?.Tool,surface?.Tool==Tool.Excel?session.PendingSheet:null);
       }
       if (watchApps || watchMail || useAnswers || moreApps)
       {
@@ -331,7 +339,7 @@ internal sealed partial class Panel
         flow.Observe(surface, sample, dest, field);
       }
       if (++cycles % 80 == 0) GC.Collect(2, GCCollectionMode.Optimized, false);
-      return (null, session.Prepared || flow.Ready, flow.Current, flow.Prediction);
+      return (null, session.Prepared || flow.Ready, flow.Current, flow.Prediction,surface.Tool,null);
     }
     catch { session.Clear(); flow.Clear(); throw; }
   }

@@ -193,6 +193,15 @@ internal sealed class Flow
 
   private Sample[] Sources() => history.Select(x=>x.Input).Append(input!).ToArray();
 
+  internal WorkInput? Pin(Proposal plan, Draft choice)
+  {
+    if(!Valid(plan,choice) || !WorkInput.Eligible(plan)) return null;
+    var sources=Sources().Select(x=>new SourceText(x.Source.Tool,x.Text)).ToArray();
+    return new(sources,design,choice.Kind,
+      sources.Length==1 && grid==null && !Foreground.LocalOnly(plan.Target.Tool),
+      next.Keys.Cast<Tool?>().FirstOrDefault(),grid);
+  }
+
   private Draft[] Rank(Tool target, IReadOnlyList<Tool> path)
   {
     var input = this.input!;
@@ -204,6 +213,7 @@ internal sealed class Flow
         {
           Tool.Slides => 12,
           Tool.Word or Tool.Opensky when draft.Format == Idea.Table => 12,
+          _ when target==input.Source.Tool && draft.Format==Idea.Table => 10,
           _ => 0
         };
         return draft.Kind == TaskKind.Notes && target is Tool.Opensky or Tool.Word or Tool.Slides or Tool.Notes or Tool.Notebook or Tool.Chat ? 4 : 0;
