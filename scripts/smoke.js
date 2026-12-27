@@ -2,8 +2,11 @@ process.on("uncaughtException", (e) => {
   console.error(e);
   process.exitCode = 1;
 });
-setTimeout(() => {
-  console.error("Smoke timeout");
+// Only completed suites renew the watchdog. Slow startup must not consume
+// the workflow or audio budget. Each individual interaction keeps its deadline.
+let phase = "startup and settings";
+const watchdog = setTimeout(() => {
+  console.error("Smoke timeout during", phase);
   process.exit(1);
 }, 60000).unref();
 const {
@@ -464,6 +467,8 @@ app
       );
     }
     console.log("Every settings page fits the bar and names its buttons");
+    phase = "connections and updates";
+    watchdog.refresh();
 
     await open("ask");
     assert.equal((await prefs()).reviewMode, "matters");
@@ -900,6 +905,8 @@ app
       Object.assign(Updates.prototype, { shouldTell, schedule });
       console.log("Updates are explained first and wait for Restart");
     }
+    phase = "offline workflows and languages";
+    watchdog.refresh();
     await require("./smoke-browser-commands")({
       send,
       check,
@@ -1192,6 +1199,8 @@ app
     );
     await run('sky.invoke("set", "language", "auto")');
     console.log("Language selection and RTL labels passed");
+    phase = "recovery and replay";
+    watchdog.refresh();
 
     // Speech that isn’t running yet says so, and typing still works.
     {
@@ -1425,6 +1434,8 @@ app
       bar.showInactive();
     }
     console.log("Screenshot clipboard item passed");
+    phase = "audio and shutdown";
+    watchdog.refresh();
     const { patchMatches } = require("../app/controls/review");
     const image = (left) => {
       const width = 640,

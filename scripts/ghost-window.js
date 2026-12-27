@@ -24,6 +24,11 @@ async function check() {
   await surface.loadURL(
     "data:text/html,<title>GhostCursor Test</title><h2>Opensky test window</h2>",
   );
+  async function focusFixture() {
+    surface.focus();
+    for (let i = 0; i < 30 && !surface.isFocused(); i++) await wait(100);
+    assert(surface.isFocused(), "Isolated test window must be active");
+  }
   if (process.argv.includes("--selection")) {
     surface.focus();
     if (!surface.isFocused()) {
@@ -55,6 +60,7 @@ async function check() {
       }`,
     );
     await wait(800);
+    await focusFixture();
     const result = await promisify(execFile)(
       path.resolve("ghost/Tests/bin/Release/net10.0-windows/GhostChecks.exe"),
       [
@@ -69,6 +75,7 @@ async function check() {
       "document.querySelector('textarea').value='';document.querySelector('textarea').focus()",
     );
     await wait(600);
+    await focusFixture();
     const field = await promisify(execFile)(
       path.resolve("ghost/Tests/bin/Release/net10.0-windows/GhostChecks.exe"),
       [
@@ -99,6 +106,7 @@ async function check() {
       }
     `);
     await wait(600);
+    await focusFixture();
     const items = await promisify(execFile)(
       path.resolve("ghost/Tests/bin/Release/net10.0-windows/GhostChecks.exe"),
       [
@@ -169,41 +177,88 @@ async function check() {
   );
   host.open();
   const exited = once(child, "exit");
+  // The window can show "ready" before the host has received the state
+  // message. Wait for both sides before delivering the fixture's answer.
+  let acceptingAnswers = false;
+  const states = require("node:readline").createInterface({
+    input: child.stdout,
+  });
+  states.on("line", (line) => {
+    if (!line.startsWith("{")) return;
+    const message = JSON.parse(line);
+    if (message.kind === "state")
+      acceptingAnswers = message.enabled === true && message.analysis === true;
+  });
+  // Keep one test-only UIA client alive so process startup can't consume an
+  // entire confirmation window. Pass the fixed test steps as JSON, never code.
+  const runner = spawn(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      `
+    $ErrorActionPreference='Stop'
+    [Console]::InputEncoding=[Text.UTF8Encoding]::new($false)
+    Add-Type -AssemblyName UIAutomationClient
+    $p=Get-Process -Id ${child.pid}
+    if($p.ProcessName -ne 'GhostCursor'){throw 'Not a companion'}
+    while($null -ne ($line=[Console]::ReadLine())){
+      $step=ConvertFrom-Json -InputObject $line
+      $until=[DateTime]::UtcNow.AddSeconds(${live ? 50 : 15})
+      $match=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty,$step.name)
+      $el=$null
+      while([DateTime]::UtcNow -lt $until){
+        $p.Refresh()
+        if($p.HasExited){throw 'Test companion ended'}
+        if($p.MainWindowHandle -ne 0){
+          $root=[System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
+          if($root.Current.ProcessId -ne $p.Id){throw 'Wrong test window'}
+          $el=$root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$match)
+          if($el -and ($step.action -eq 'show' -or $el.Current.IsEnabled)){break}
+        }
+        Start-Sleep -Milliseconds 100
+      }
+      if(!$el -or $el.Current.ProcessId -ne $p.Id -or ($step.action -ne 'show' -and !$el.Current.IsEnabled)){
+        throw 'Missing test control'
+      }
+      switch($step.action){
+        'show' {}
+        'expand' {$el.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()}
+        'toggle' {$el.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()}
+        'invoke' {$el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()}
+        'set' {$el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($step.sample)}
+        'check' {if($el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ne $step.sample){throw 'Changed local text'}}
+        default {throw 'Unknown test step'}
+      }
+      [Console]::WriteLine('done')
+    }
+  `,
+    ],
+    { windowsHide: true, timeout: 240000, stdio: ["pipe", "pipe", "inherit"] },
+  );
+  const replies = require("node:readline")
+    .createInterface({ input: runner.stdout })
+    [Symbol.asyncIterator]();
   async function ui(name, click = false) {
-    const revision = click === "revise" || click === "checkRevision";
-    const sample = revision
-      ? "Gekürzte Mail für das Testteam"
-      : "Eigener Text bleibt lokal";
-    const command = [
-      "$ErrorActionPreference='Stop'",
-      "Add-Type -AssemblyName UIAutomationClient",
-      "$p=Get-Process -Id " + child.pid,
-      "$until=[DateTime]::UtcNow.AddSeconds(" + (live ? 50 : 15) + ")",
-      "$match=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty,'" +
-        name +
-        "')",
-      "while([DateTime]::UtcNow -lt $until){$p.Refresh(); if($p.HasExited){break}; if($p.MainWindowHandle -ne 0){",
-      "$root=[System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)",
-      "$el=$root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$match)",
-      "if($el){" +
-        (click === "expand"
-          ? "$el.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand();"
+    const sample =
+      click === "revise" || click === "checkRevision"
+        ? "Gekürzte Mail für das Testteam"
+        : "Eigener Text bleibt lokal";
+    const action =
+      click === true
+        ? "invoke"
+        : click === false
+          ? "show"
           : click === "note" || click === "revise"
-            ? `$el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('${sample}');`
+            ? "set"
             : click === "checkNote" || click === "checkRevision"
-              ? `if($el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ne '${sample}'){throw 'Changed local text'};`
-              : click === "toggle"
-                ? "$el.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle();"
-                : click
-                  ? "$el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke();"
-                  : "") +
-        "exit 0}}; Start-Sleep -Milliseconds 180}; $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object {$_.Current.Name} | Where-Object {$_ -match '^(GhostCursor|Bereit|Opensky|Entwurf|Auswahl|Notiz|ChatGPT|KI nicht|Original|Mit ChatGPT|Vorschläge|Aus Opensky|Verwerfen|Lokal|Fenster)'};exit 1",
-    ].join(";");
-    await promisify(execFile)(
-      "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-Command", command],
-      { windowsHide: true, timeout: 65000 },
-    );
+              ? "check"
+              : click;
+    runner.stdin.write(JSON.stringify({ name, action, sample }) + "\n");
+    const result = await replies.next();
+    assert.equal(result.value, "done", name);
+    if (click) await wait(200);
     console.log("OK", name);
   }
   try {
@@ -228,7 +283,9 @@ async function check() {
     surface.focus();
     await ui("Vorschläge aktivieren", true);
     await ui("Bereit · Auswahl markieren");
-    surface.focus();
+    for (let i = 0; i < 50 && !acceptingAnswers; i++) await wait(100);
+    assert(acceptingAnswers, "Companion did not enable answer analysis");
+    await focusFixture();
     await wait(550);
     assert(surface.isFocused());
     await host.answer(
@@ -239,7 +296,7 @@ async function check() {
     await ui("Original", true);
     await ui("Nur lokal");
     assert.equal(calls, 0);
-    surface.focus();
+    await focusFixture();
     await host.answer(text, "Erstelle eine Präsentation");
     await ui("Folie mit Stichpunkten");
     await ui("Aus Opensky");
@@ -256,7 +313,7 @@ async function check() {
       await ui("Dein Beitrag zum Entwurf", "note");
       await ui("Im Hintergrund", true);
       await ui("Parallele Arbeit öffnen");
-      surface.focus();
+      await focusFixture();
       await surface.webContents.executeJavaScript(`
         {
           const draft=document.createElement("textarea");
@@ -295,6 +352,8 @@ async function check() {
     await ui("GhostCursor beenden", true);
     assert.equal(pages.at(-1), "quit");
   } finally {
+    states.close();
+    runner.stdin.end();
     host.close();
     const [code] = await exited;
     assert.equal(code, 0);
