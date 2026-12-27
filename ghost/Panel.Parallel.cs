@@ -17,6 +17,8 @@ internal sealed partial class Panel
   private long confirmUntil;
   private void ResetWork()
   {
+    ClearReview();
+    lastSlides=0;
     preparation?.Cancel();
     preparation?.Dispose();
     preparation=null;
@@ -99,6 +101,7 @@ internal sealed partial class Panel
   }
   private void BackToLive()
   {
+    ClearReview();
     ++revision;studio=false;confirmUntil=0;
     if(work!=null) UpdateBadge();
     caption=null;
@@ -120,6 +123,7 @@ internal sealed partial class Panel
     switch(action)
     {
       case "back": BackToLive();return;
+      case "review": ReviewSlides(0);return;
       case "forget":
         if(confirmUntil<=Environment.TickCount64)
         {

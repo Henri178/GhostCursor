@@ -58,7 +58,7 @@ internal sealed partial class Panel
       if (kind == "hello")
       {
         if (v <= version) return;
-        if (writing) { enabled = false; poll.Stop(); return; }
+        if (writing) { placement.Reset(); enabled = false; poll.Stop(); return; }
         if (enabled) Toggle();
         host = m.GetProperty("pid").GetInt32();
         version = v;
@@ -73,6 +73,11 @@ internal sealed partial class Panel
         return;
       }
       if (v != version) return;
+      if(kind=="slideReview")
+      {
+        if(m.TryGetProperty("index",out var index) && index.TryGetInt32(out int after))ReviewSlides(after);
+        return;
+      }
       if(m.TryGetProperty("parallel",out var parallel) && parallel.ValueKind==JsonValueKind.True)
       {
         ReceiveWork(m,kind);

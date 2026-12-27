@@ -13,7 +13,7 @@ internal static class FieldSlides
   private delegate void EventProc(nint hook,uint ev,nint hwnd,int obj,int child,uint tid,uint time);
   [DllImport("user32.dll")] private static extern nint SetWinEventHook(uint first,uint last,nint mod,EventProc callback,uint pid,uint tid,uint flags);
   [DllImport("user32.dll")] private static extern bool UnhookWinEvent(nint hook);
-  private sealed class Monitor : IDisposable
+  internal sealed class Monitor : IDisposable
   {
     private readonly Thread thread;
     private Dispatcher? dispatcher;
@@ -151,6 +151,12 @@ internal static class FieldSlides
       var parallel=OfficeWindow.Inspect(h)!.Target()!;
       var fivePages=draft with { Pages=Enumerable.Range(1,5).Select(i=>new SlidePage(Tool.Excel,
         $"Energiebericht · Analyse {i}",["Jahresvergleich","Werte für 2025 vorläufig","Quelle · Destatis, Mitteilung 073"])).ToArray() };
+      var placements=new SlidePlacement();
+      long token=placements.Reset();
+      var pinned=placements.Show(token,SlideAnchor.Capture(parallel.Window,0),fivePages,Design.Default)!;
+      win.View.GotoSlide(8);
+      Test("Einfügestelle bleibt beim Weiterarbeiten hinter Folie 1",
+        (int)win.View.Slide.SlideID!=parallel.Id && pinned.Anchor.After.Id==parallel.Id && placements.Claim(token,pinned));
       using var ready=new ManualResetEventSlim();
       using var go=new ManualResetEventSlim();
       using var editing=new ManualResetEventSlim();
@@ -207,7 +213,7 @@ internal static class FieldSlides
         try
         {
           if(!ready.Wait(10000))throw new Exception("Editor not ready");
-          Storyboard.Insert(parallel,fivePages,Design.Default,Writing);
+          placements.Insert(token,pinned,Writing);
         }
         finally
         {
@@ -216,6 +222,8 @@ internal static class FieldSlides
           if(!editor.Join(10000))throw new Exception("Editor did not finish");
         }
         if(failure!=null)throw failure;
+        Test("Freigabe verbraucht und Position bestätigt",!placements.Claim(token,pinned) &&
+          (string)slides[2].Shapes[3].TextFrame.TextRange.Text==fivePages.Pages![0].Heading);
         Thread.Sleep(120);
         Console.WriteLine($"Zeitgleich eingetragene Textteile: {edits} von {words.Length}");
         Test("Zweiter Zugriff während der Einfügung",edits>=2 && (int)slides.Count==before+5);

@@ -1,0 +1,122 @@
+using GhostCursor;
+using System.Diagnostics;
+using System.Windows.Automation;
+using System.Runtime.InteropServices;
+using Native=Interop.UIAutomationClient;
+
+// Invokes only the companion process launched by scripts/ghost-slide-review.js.
+// No global clicks, speech capture, clipboard access or real model requests.
+internal static class FieldReview
+{
+  [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();
+  internal static void Run(int testPid,OfficeWindow source,OfficeWindow target,object presentation,Action<string,bool> test)
+  {
+    using var child=Process.GetProcessById(testPid);
+    if(child.ProcessName!="GhostCursor" || child.MainWindowHandle==0 ||
+       child.StartTime<DateTime.Now.AddMinutes(-3))throw new Exception("Test companion not available");
+    dynamic deck=presentation;
+    dynamic win=deck.Windows[1];
+    dynamic slides=deck.Slides;
+    dynamic last=slides.Add(3,12);
+    int lastId=last.SlideID;
+    dynamic title=last.Shapes.AddTextbox(1,54,75,850,86);
+    title.TextFrame.TextRange.Text="Was die Zahlen aussagen";
+    title.TextFrame.TextRange.Font.Name="Georgia";
+    title.TextFrame.TextRange.Font.Size=34;
+    title.TextFrame.TextRange.Font.Color.RGB=0x584C12;
+    dynamic body=last.Shapes.AddTextbox(1,54,205,800,195);
+    body.TextFrame.TextRange.Text="Die Auswahl enthält sechs Energieträger. Die Werte für 2025 sind vorläufig.";
+    body.TextFrame.TextRange.Font.Size=24;
+    body.TextFrame.TextRange.Font.Color.RGB=0x331C13;
+    var uia=(Native.IUIAutomation2)new Native.CUIAutomation8();
+    uia.AutoSetFocus=0;
+    if(uia.AutoSetFocus!=0)throw new Exception("Test driver forces focus");
+    void Ui(string name,bool invoke=false)
+    {
+      var deadline=Stopwatch.StartNew();
+      while(deadline.ElapsedMilliseconds<12000)
+      {
+        child.Refresh();
+        var root=AutomationElement.FromHandle(child.MainWindowHandle);
+        if(root.Current.ProcessId!=testPid)throw new Exception("Companion process changed");
+        var element=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,name));
+        if(element!=null)
+        {
+          if(invoke)
+          {
+            var button=uia.ElementFromHandle(child.MainWindowHandle).FindFirst(
+              Native.TreeScope.TreeScope_Descendants,uia.CreatePropertyCondition(Native.UIA_PropertyIds.UIA_NamePropertyId,name));
+            if(button==null || button.CurrentProcessId!=testPid)throw new Exception("Unexpected button");
+            ((Native.IUIAutomationInvokePattern)button.GetCurrentPattern(Native.UIA_PatternIds.UIA_InvokePatternId)).Invoke();
+          }
+          Console.WriteLine("UI "+name);
+          return;
+        }
+        Thread.Sleep(150);
+      }
+      var active=OfficeWindow.GetForegroundWindow();
+      Console.WriteLine("Foreground: "+(active==source.Handle?"Excel":active==target.Handle?"PowerPoint":active==child.MainWindowHandle?"GhostCursor":"other"));
+      var buttons=AutomationElement.FromHandle(child.MainWindowHandle).FindAll(TreeScope.Descendants,
+        new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button));
+      Console.WriteLine("Controls: "+string.Join(" / ",buttons.Cast<AutomationElement>().Select(x=>x.Current.Name)));
+      throw new Exception("Missing control: "+name);
+    }
+    void Direct(string words)
+    {
+      if(OfficeWindow.GetForegroundWindow()!=target.Handle)throw new Exception("Wrong foreground");
+      Console.WriteLine("LOCAL "+words);
+      Console.Out.Flush();
+    }
+    FieldEnergy.Front(source);
+    Ui("Vorschläge aktivieren",true);
+    try
+    {
+      Ui("Beobachtung pausieren");
+      FieldEnergy.Front(source);
+      if(OfficeWindow.Inspect(source.Handle)?.Capture()?.Data.Count!=6)throw new Exception("Missing Excel selection");
+      Ui("Parallel vorbereiten",true);
+      Ui("Folien",true);
+      Ui("Einfügestelle in PowerPoint prüfen");
+      win.Activate();
+      FieldEnergy.Front(target);
+      win.View.GotoSlide(1);
+      Thread.Sleep(520);
+      using(var direct=new FieldSlides.Monitor(target.Handle))
+      {
+        Ui("Einfügestelle in PowerPoint prüfen",true);
+        Ui("Nach Folie 1 einfügen");
+        Thread.Sleep(150);
+        test("Direkte Prüfung ohne Fokuswechsel",direct.Switches==0 && OfficeWindow.GetForegroundWindow()==target.Handle);
+      }
+      Direct("Ghost Folien abbrechen");
+      Ui("Einfügen abgebrochen · Entwürfe bleiben");
+      test("Abbruch vor dem Schreiben",(int)slides.Count==3);
+      Direct("Ghost Folien nach Folie eins");
+      Ui("Nach Folie 1 einfügen");
+      Direct("Ghost, doch hinter Folie zwei.");
+      Ui("Nach Folie 2 einfügen");
+      test("Korrektur bleibt schreibfrei",(int)slides.Count==3);
+      win.View.GotoSlide(3);
+      body.TextFrame.TextRange.Characters(1,3).Select();
+      uint sequence=GetClipboardSequenceNumber();
+      using(var watch=new FieldSlides.Monitor(target.Handle))
+      {
+        Ui("3 Folien einfügen",true);
+        Ui("3 Folien nach Folie 2 eingefügt");
+        test("Freigabe hinter dem Diagramm",(int)slides.Count==6 && (int)slides[6].SlideID==lastId &&
+          ((string)slides[3].Shapes[3].TextFrame.TextRange.Text).Contains("2025"));
+        test("Folie und Textauswahl bleiben aktiv",(int)win.View.Slide.SlideID==lastId &&
+          (int)win.Selection.Type==3 && (string)win.Selection.TextRange.Text=="Die");
+        test("Kein Wechsel von Fenster oder Zwischenablage",watch.Switches==0 && sequence==GetClipboardSequenceNumber());
+      }
+      Direct("Ghost Folien nach Folie zwei");
+      Ui("Nach Folie 2 einfügen");
+      slides[2].MoveTo(3);
+      Ui("3 Folien einfügen",true);
+      Ui("Einfügen gestoppt · Präsentation prüfen");
+      test("Verschobenes Ziel löscht die Freigabe",(int)slides.Count==6);
+      slides[3].MoveTo(2);
+    }
+    finally { Ui("Beobachtung pausieren",true); }
+  }
+}

@@ -257,7 +257,7 @@ function packagedWhisper() {
   // From source, people may not have built it. An installed app always has it.
   if (server.incomplete && !app.isPackaged) return;
   whisper = server;
-  usePackagedWhisper(server);
+  usePackagedWhisper(server, () => ghost?.status() === "open");
 }
 let config = {},
   configPath,
@@ -1499,6 +1499,7 @@ function cancel({ keepWarm = true } = {}) {
   if (!numbers.active) clearOverlay();
 }
 function stop(message = "") {
+  ghost?.slides(-1);
   const blocked = message && guard.blocked && guard.reason;
   windowOnly.clear();
   candidate = undefined;
@@ -2544,6 +2545,15 @@ function connect() {
         stop();
         return tr("Stopped");
       }
+      const direction = ghost
+        ? require("./ghost").slideDirection(text)
+        : undefined;
+      if (direction !== undefined) {
+        const restricted = request?.readOnly;
+        request = null;
+        acted = true;
+        return directSlides(direction, restricted);
+      }
       if (request?.readOnly) return undefined;
       if (learningCommand(text)) {
         request = null;
@@ -3237,6 +3247,21 @@ ipcMain.on("next", (event, act, updateRequest) => {
     number,
   );
 });
+function directSlides(index, restricted = false) {
+  if (restricted || windowOnly.active || reviewing() || lesson) {
+    ghost?.slides(-1);
+    return "Folien nur im freien Assistentenmodus.";
+  }
+  if (index === -2) {
+    ghost?.slides(-1);
+    return "Beispiel · Ghost Folien nach Folie 2";
+  }
+  if (!ghost?.slides(index)) return "GhostCursor · Vorschläge aktivieren";
+  return index === -1
+    ? "Folienvorschau schließen"
+    : "Folienziel in GhostCursor prüfen";
+}
+
 async function run(input, command) {
   if (desktopCommand(input))
     return end("note", tr("Type computer commands in the bar."));
@@ -3256,7 +3281,10 @@ async function run(input, command) {
   const saved = isWorkflow(input);
   // File operations stay local on GNOME. Replay still requests sharing.
   const localWorkflow = driver.gnome && saved && managesWorkflows(input);
-  if (!saved && !step && !configured() && !target) {
+  const direction = ghost
+    ? require("./ghost").slideDirection(input)
+    : undefined;
+  if (direction === undefined && !saved && !step && !configured() && !target) {
     ui("draft", input);
     setup.open("ai");
     return;
@@ -3295,6 +3323,11 @@ async function run(input, command) {
       if (token !== epoch) return;
     }
 
+    if (direction !== undefined) {
+      request = undefined;
+      finish(directSlides(direction), "note");
+      return;
+    }
     if (windowOnly.active) {
       await rested();
       if (token !== epoch) return;

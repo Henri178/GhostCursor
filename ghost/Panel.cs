@@ -59,7 +59,11 @@ internal sealed partial class Panel
     card.Selected = SelectDraft;
     card.OpenParallel = OpenWork;
     card.ParallelCommand = WorkCommand;
-    card.SourceInitialized += (_, _) => self = new WindowInteropHelper(card).Handle;
+    card.SourceInitialized += (_, _) =>
+    {
+      self = new WindowInteropHelper(card).Handle;
+      HwndSource.FromHwnd(self)?.AddHook(ReviewMouse);
+    };
     card.Closing += (_, e) => { if (writing) e.Cancel = true; };
     card.Closed += (_, _) =>
     {
@@ -91,19 +95,24 @@ internal sealed partial class Panel
           continue;
         }
         if (command.StartsWith('{')) { await card.Dispatcher.InvokeAsync(() => Receive(command)); continue; }
-        if (command == "pause") await card.Dispatcher.InvokeAsync(() => { if (enabled && !writing) Toggle(); });
+        if (command == "pause") await card.Dispatcher.InvokeAsync(() =>
+        {
+          if(placingSlides){placement.Reset();enabled=false;poll.Stop();}
+          else if(enabled && !writing)Toggle();
+        });
       }
     }
     catch (System.IO.IOException) { }
     await card.Dispatcher.InvokeAsync(() =>
     {
       if (!writing) card.Close();
-      else { enabled = false; poll.Stop(); }
+      else { placement.Reset(); enabled = false; poll.Stop(); }
     });
   }
 
   private void Toggle()
   {
+    if(placingSlides){placement.Reset();return;}
     if (writing || connecting) return;
     enabled = !enabled; revision++; notice = 0; displayed = null; caption = null;
     ResetWork();
@@ -151,6 +160,7 @@ internal sealed partial class Panel
   }
   private void Skip()
   {
+    if(reviewingSlides){ReviewSlides(-1);return;}
     if (!enabled || writing) return;
     if(studio) { if(work==null) ResetWork(); BackToLive(); return; }
     if (proposal is {} p && choice is {} d)
@@ -168,7 +178,15 @@ internal sealed partial class Panel
 
   private async Task Tick()
   {
-    if (!enabled || studio || writing || reading || Environment.TickCount64 < notice) return;
+    if (!enabled || writing || reading || Environment.TickCount64 < notice) return;
+    if(studio)
+    {
+      // Remember only a handle. No content sampling while Parallel is open.
+      var previous=OfficeWindow.GetForegroundWindow();
+      if(previous!=self)lastSlides=previous;
+      if(!reviewingSlides)KeepEditorActive(previous!=self && OfficeWindow.Class(previous)=="PPTFrameClass");
+      return;
+    }
     long start = revision;
     var hwnd = OfficeWindow.GetForegroundWindow();
     if (hwnd==self && pendingSheet is {} sheet)
@@ -196,6 +214,7 @@ internal sealed partial class Panel
       if (start != revision || !enabled) return;
       var current = OfficeWindow.GetForegroundWindow();
       if (current != hwnd && current != self) { Status("Fenster gewechselt"); return; }
+      if(hwnd!=self)lastSlides=state.Active==Tool.Slides?hwnd:0;
       if(state.Active is {} app && app!=recentApp)
       {
         recentApp=app;
@@ -284,6 +303,9 @@ internal sealed partial class Panel
     session.Begin(1);
     demo.Studio(session,"KI arbeitet im Hintergrund …");
     demo.Export("../work/ghost-parallel.png");
+    var review=new SlideReview(new(dest with {Document="Energiebericht.pptx"},20,9),SlideReview.Prepare(session),session.Input.Style,120000);
+    demo.ReviewPlacement(review,()=>{},()=>{});
+    demo.Export("../work/ghost-einfuegen.png");
     demo.Offer(new(fake, dest, new Intent().Rank(x), Preview.Prepare(x, Idea.Line)));
     demo.Export("../work/ghost-line.png");
     demo.Offer(new(fake with { Data = y }, dest, new Intent().Rank(y)));

@@ -1,5 +1,7 @@
 # The Opensky product guide
 
+In the Windows development preview, **Parallel** can place a slide series in the open PowerPoint window. Pin an eligible selection, review an insertion point, and keep editing a different slide. Use the card or a German command such as **Ghost Folien nach Folie zwei** to set the position. Only the single-use review button approves insertion. The preview expires after two minutes. A cancellation during a write takes effect at a checkpoint. Check the presentation for any slides already edited. See the [walkthrough](ghost/ENTWICKLUNG.md).
+
 The Windows companion leaves PowerPoint on the user's slide when inserting new slides. After the first write, a series follows its approved anchor within the same window. It checks the slide order and the inserted shapes before continuing. Taking over a new slide stops the series at the next check. New chart slides carry an embedded workbook. Adding a chart to an existing empty slide can still bring Excel to the foreground. See the [same-window test](ghost/PRAXISTEST.md).
 
 The Windows preview checks Excel selections for hidden cells and incompatible percentage formats. When two consecutive years share a unit, Parallel can compare changes across the selected rows. A generated mail can be edited locally before export. The character count flags drafts above 1,100 characters. The [field report](ghost/PRAXISTEST.md) documents the Office tasks, the two live model responses and the outstanding length issue.

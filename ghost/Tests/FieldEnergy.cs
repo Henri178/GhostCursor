@@ -15,7 +15,7 @@ internal static class FieldEnergy
     ("Biogas",28.2,27.4,-3.0),("Photovoltaik",59.7,70.1,17.4),("Wasserkraft",20.4,15.8,-22.5)];
   [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint hwnd);
   [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd,out int pid);
-  private static void Front(OfficeWindow window)
+  internal static void Front(OfficeWindow window)
   {
     if(OfficeWindow.GetForegroundWindow()==window.Handle)return;
     if(OfficeWindow.Inspect(window.Handle)?.Pid!=window.Pid) throw new Exception("Window owner changed");
@@ -30,7 +30,7 @@ internal static class FieldEnergy
     if(!SpinWait.SpinUntil(()=>OfficeWindow.GetForegroundWindow()==window.Handle,4000))
       throw new Exception("Test window not active: "+window.App);
   }
-  internal static int Run(string directory)
+  internal static int Run(string directory,int testPid=0)
   {
     if(Directory.Exists(directory)) throw new IOException("Use a new output directory");
     Directory.CreateDirectory(directory);
@@ -186,6 +186,8 @@ internal static class FieldEnergy
       live.Commit(suggestion,suggestion.Options.First(),()=>OfficeWindow.GetForegroundWindow()==h);
       Test("Titelfolie steht unverändert vor dem Ergebnis",(int)deck.Slides.Count==2 && (int)deck.Slides[1].SlideID==initial &&
         (string)deck.Slides[1].Shapes[1].TextFrame.TextRange.Text==title && (int)deck.Slides[1].Shapes.Count==8);
+      if(testPid>0)
+        FieldReview.Run(testPid,source,target,(object)deck,Test);
       var file=FileAt("Jahresvergleich.pptx");
       deck.SaveAs(file,24);
       deck.Close();deck=null;
@@ -204,6 +206,13 @@ internal static class FieldEnergy
       Test("Diagramm nennt den Inhalt statt nur Vergleich",((string)chart.ChartTitle.Text).Contains("Energieträger"));
       deck.Slides[2].Export(FileAt("Diagramm.png"),"PNG",1200,675);
       deck.Slides[1].Export(FileAt("Bericht.png"),"PNG",1200,675);
+      if(testPid>0)
+      {
+        Test("Freigegebene Inhalte und redaktionelle Folie nach Neustart",
+          (int)deck.Slides.Count==6 && (string)deck.Slides[6].Shapes[1].TextFrame.TextRange.Text=="Was die Zahlen aussagen" &&
+          Enumerable.Range(0,3).All(i=>(string)deck.Slides[i+3].Shapes[3].TextFrame.TextRange.Text==insights.Pages![i].Heading));
+        for(int i=3;i<=6;i++)deck.Slides[i].Export(FileAt($"Folie-{i}.png"),"PNG",1200,675);
+      }
       Test("Excel-Formeln und veröffentlichte Rate unverändert", Math.Abs((double)sheet.Range["D10"].Value2-10.4)<1e-8 &&
         Math.Abs((double)sheet.Range["E10"].Value2-0.174)<1e-8 && (bool)sheet.Range["D10"].HasFormula);
       return verdict.Values.All(x=>x)?0:2;

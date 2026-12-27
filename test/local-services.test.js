@@ -5,10 +5,37 @@ const {
   verifyOllama,
   discover,
   transcribe,
+  usePackagedWhisper,
 } = require("../app/local-services");
 
 const ok = (data) => ({ ok: true, json: async () => data });
 const wav = "data:audio/wav;base64,UklGRg==";
+
+test("German slide vocabulary is local, scoped to Ghost and ignores an echo", async (t) => {
+  let open = false;
+  t.after(() => usePackagedWhisper(null));
+  usePackagedWhisper(
+    { start: async () => "http://127.0.0.1:8178" },
+    () => open,
+  );
+  const hear = (language) =>
+    transcribe(
+      wav,
+      async (url, { body }) => {
+        assert.equal(url, "http://127.0.0.1:8178/inference");
+        const prompt = body.get("prompt");
+        if (open && language === "de") assert.match(prompt, /Ghost, Folien/);
+        else assert.equal(prompt, null);
+        return ok({ text: prompt || "Test" });
+      },
+      new AbortController().signal,
+      language,
+    );
+  assert.equal(await hear("de"), "Test");
+  open = true;
+  assert.equal(await hear("de"), "");
+  assert.equal(await hear("en"), "Test");
+});
 
 test("studioModel and verifyOllama reject JSON null and non-array metadata cleanly", async () => {
   await assert.rejects(

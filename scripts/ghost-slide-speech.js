@@ -1,0 +1,90 @@
+// Opt-in Windows field check. Synthesized files only, no microphone, playback,
+// assistant, Office actions or external service. Requires Microsoft Hedda Desktop.
+const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { WhisperServer } = require("../app/whisper");
+const { transcribe, usePackagedWhisper } = require("../app/local-services");
+const { slideDirection } = require("../app/ghost");
+
+const samples = [
+  ["Ghost, Folien hier.", 0],
+  ["Ghost, Folien nach Folie zwei.", 2],
+  ["Ghost, doch hinter Folie fünf.", 5],
+  ["Ghost, Folien abbrechen.", -1],
+  ["Ghost Cursor, Folien hier.", 0],
+  ["Ghost Cursor, bitte die Folien nach Folie zwei einfügen.", 2],
+  ["Ghost Cursor, doch hinter Folie fünf.", 5],
+  ["Ghost Cursor, Folien abbrechen.", -1],
+  ["Ich bearbeite gerade die Folien.", undefined],
+  ["Zeig mir bitte Folie zwei.", undefined],
+  ["Schreibe über Ghost Folien.", undefined],
+  ["Öffne den Kalender.", undefined],
+];
+
+async function main() {
+  assert.equal(process.platform, "win32");
+  const server = new WhisperServer(
+    path.resolve("dist/win-unpacked/resources/whisper"),
+  );
+  assert.ok(server.available(), "Build the portable application first");
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "ghost-speech-"));
+  const file = (i) => path.join(folder, i + ".wav");
+  try {
+    execFileSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        [
+          "$ErrorActionPreference='Stop'",
+          "Add-Type -AssemblyName System.Speech",
+          "$s=[System.Speech.Synthesis.SpeechSynthesizer]::new()",
+          "$s.SelectVoice('Microsoft Hedda Desktop')",
+          "$format=[System.Speech.AudioFormat.SpeechAudioFormatInfo]::new(16000,[System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen,[System.Speech.AudioFormat.AudioChannel]::Mono)",
+          "$i=0",
+          "foreach($text in (ConvertFrom-Json $env:GHOST_SAMPLES)){ $s.SetOutputToWaveFile([IO.Path]::Combine($env:GHOST_WAV,$i.ToString()+'.wav'),$format); $s.Speak($text); $s.SetOutputToNull(); $i++ }",
+          "$s.Dispose()",
+        ].join("; "),
+      ],
+      {
+        windowsHide: true,
+        env: {
+          ...process.env,
+          GHOST_SAMPLES: JSON.stringify(samples.map(([text]) => text)),
+          GHOST_WAV: folder,
+        },
+      },
+    );
+    usePackagedWhisper(server, () => true);
+    const scores = [0, 0, 0];
+    for (const [i, [, expected]] of samples.entries()) {
+      const clip = fs.readFileSync(file(i)).toString("base64");
+      const words = await transcribe(
+        "data:audio/wav;base64," + clip,
+        fetch,
+        new AbortController().signal,
+        "de",
+      );
+      const actual = slideDirection(words);
+      console.log(i + 1, words, actual);
+      if (actual === expected) scores[Math.floor(i / 4)]++;
+      else if (actual !== undefined) throw Error("Unexpected direction");
+    }
+    console.log("Ghost / Ghost Cursor / controls (each of 4)", scores);
+    assert.equal(scores[0], 4);
+    assert.equal(scores[2], 4);
+  } finally {
+    usePackagedWhisper(null);
+    server.close();
+    for (const i of samples.keys()) fs.rmSync(file(i), { force: true });
+    fs.rmdirSync(folder);
+  }
+}
+main().catch((e) => {
+  console.error(e.message);
+  process.exitCode = 1;
+});

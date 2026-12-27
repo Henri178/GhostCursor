@@ -14,8 +14,10 @@ function endpoint(name, env = process.env) {
 }
 // The speech server packaged with Opensky. Without it, people run their own.
 let packaged = null;
-function usePackagedWhisper(server) {
+let slideVocabulary;
+function usePackagedWhisper(server, slides) {
   packaged = server;
+  slideVocabulary = slides;
 }
 class WhisperUnavailable extends Error {
   constructor(
@@ -250,7 +252,10 @@ async function transcribe(wav, request, signal, language, tr) {
   form.append("temperature", "0");
   form.append("language", token);
   form.append("translate", "false");
-  const hint = vocabulary[token];
+  const hint =
+    token === "de" && slideVocabulary?.()
+      ? "PowerPoint, Präsentation, GhostCursor, Ghost, Folien, Folie, Excel."
+      : vocabulary[token];
   if (hint) form.append("prompt", hint);
   const requestSignal = AbortSignal.any([
     signal,

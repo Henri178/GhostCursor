@@ -8,4 +8,9 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="../GhostCursor.csproj"/></ItemGroup>
+  <ItemGroup>
+    <!-- The managed UIA wrapper forces focus before Invoke. Exercise WPF
+         with the native client's AutoSetFocus disabled in this test only. -->
+    <PackageReference Include="Interop.UIAutomationClient" Version="[10.19041.0]" PrivateAssets="all" ExcludeAssets="build" />
+  </ItemGroup>
 </Project>

@@ -256,6 +256,7 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
         async ask(text) { state.question = text; arm(); } };
       return {
         run, act, stop, arm, finish, rested, choose,
+        attachGhost(host) { ghost=host; },
         selectScreen(id) {
           settings = () => ({ screens: workScreen.options() });
           return change("workScreen", id);
@@ -1501,6 +1502,29 @@ test("held back text is explained as a pause, not as a click", async (t) => {
   assert.equal(desk.ended[0].title, "Paused");
   assert.match(desk.ended[0].text, /target changed/);
   assert.equal(desk.ended[0].right.act, "carry");
+});
+
+test("the bar and final local voice transcripts only request slide previews", async (t) => {
+  const desk = desktop(t);
+  const directions = [];
+  desk.api.attachGhost({
+    slides(index) {
+      directions.push(index);
+      return true;
+    },
+  });
+  await desk.api.command("Ghost, Folien nach Folie 2");
+  assert.deepEqual(directions, [2]);
+  assert.equal(desk.question, undefined);
+  const voice = desk.api.localVoice();
+  assert.ok(voice.workflow("Ghost, doch hinter Folie fünf."));
+  assert.equal(directions.at(-1), 5);
+  assert.ok(voice.workflow("Ghost Folien nach Folie 2 und löschen"));
+  assert.equal(directions.at(-1), -1);
+  assert.ok(voice.workflow("Ghost Folien hier"));
+  desk.api.stop();
+  assert.deepEqual(directions.slice(-2), [0, -1]);
+  assert.equal(desk.question, undefined);
 });
 
 async function spokenRequest(t, desk = desktop(t)) {

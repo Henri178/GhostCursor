@@ -41,6 +41,62 @@ function intentHint(question) {
   if (matches.length === 1) return matches[0][0];
 }
 
+// Reserved local grammar. Zero means the currently displayed slide.
+// Neither the transcript nor an instruction to commit crosses the pipe.
+function slideDirection(text) {
+  if (typeof text !== "string") return;
+  const phrase = text
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/^ghost(?: ?cursor)? ?[,.:–-] ?(?=[a-z])/u, "ghost ")
+    .replace(/^ghost cursor /, "ghost ")
+    .replace(/\bhinterfolie\b/u, "hinter folie")
+    .replace(/\b(folien?), /u, "$1 ")
+    .replace(/[.!?]+$/, "");
+  if (
+    !/^ghost(?:cursor)?[ ,]+(?:bitte |doch |die |meine )*(?:folien?\b|(?:nach|hinter) folie\b)/u.test(
+      phrase,
+    )
+  )
+    return;
+  const command = phrase.replace(
+    /^ghost(?:cursor)?[ ,]+(?:(?:doch|bitte|die|meine) )*/u,
+    "",
+  );
+  if (/^folien? (?:abbrechen|verwerfen|stoppen)$/.test(command)) return -1;
+  if (/^folien? hier(?: einfügen)?$/.test(command)) return 0;
+  const match = command.match(
+    /^(?:folien? )?(?:nach|hinter) folie ([a-zäöü]+|[1-9]\d{0,3})(?: einfügen)?$/u,
+  );
+  if (!match) return -2;
+  if (/^\d/.test(match[1])) return Number(match[1]);
+  const value = [
+    "",
+    "eins",
+    "zwei",
+    "drei",
+    "vier",
+    "fünf",
+    "sechs",
+    "sieben",
+    "acht",
+    "neun",
+    "zehn",
+    "elf",
+    "zwölf",
+    "dreizehn",
+    "vierzehn",
+    "fünfzehn",
+    "sechzehn",
+    "siebzehn",
+    "achtzehn",
+    "neunzehn",
+    "zwanzig",
+  ].indexOf(match[1]);
+  return value > 0 ? value : -2;
+}
+
 function ghostHost(
   root,
   refresh,
@@ -336,6 +392,18 @@ function ghostHost(
       }
     },
     status: () => (child ? "open" : exists(exe) ? "ready" : null),
+    slides(index) {
+      if (
+        !active ||
+        !child?.stdin.writable ||
+        !Number.isInteger(index) ||
+        index < -1 ||
+        index > 9999
+      )
+        return false;
+      publish({ kind: "slideReview", version, index });
+      return true;
+    },
     park: () => {
       if (!active && options?.navigate) send("park");
     },
@@ -403,4 +471,4 @@ function ghostHost(
   };
 }
 
-module.exports = { ghostHost };
+module.exports = { ghostHost, slideDirection };

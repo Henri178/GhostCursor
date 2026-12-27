@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.4 für Windows
+# GhostCursor 0.6.0-preview.5 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -7,6 +7,29 @@ Für den lokalen Test brauchst du Windows x64 und die .NET 10 Desktop Runtime. B
 Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
 
 ## Neu in dieser Vorschau
+
+**Weiterarbeiten, bevor GhostCursor einfügt**
+
+1. Öffne eine bearbeitbare Testpräsentation mit mehreren Folien. Aktiviere die Vorschläge und markiere in Excel eine zusammenhängende Tabelle mit Überschriften, Kategorien und zwei Zahlenreihen. Alternativ kannst du einen geeigneten Text markieren.
+2. Warte, bis die Auswahl erkannt wird, und wähle **Parallel vorbereiten** bzw. **Parallel**. Der Entwurf bleibt auf dem Stand dieser Auswahl. Für aktualisierte Zahlen musst du sie erneut festhalten.
+3. Wechsle zu PowerPoint. Wähle die Folie, nach der die Serie erscheinen soll. Öffne in der Parallelansicht **Folien → Einfügestelle in PowerPoint prüfen**. Prüfe Dateiname, Position, Folien und gegebenenfalls deinen eigenen Beitrag.
+4. Wechsle im selben PowerPoint-Fenster auf eine andere Folie und arbeite dort weiter. Die vorgemerkte Position bleibt erhalten. Du kannst die Vorschau **Verwerfen** und eine andere Stelle wählen. Die Entwürfe bleiben verfügbar.
+5. Erst der Knopf **3 Folien einfügen** schreibt in die Präsentation. Die Zahl richtet sich nach dem Entwurf. Nach zwei Minuten brauchst du eine neue Vorschau. Speichere die Präsentation wie gewohnt in PowerPoint.
+
+Im freien Opensky-Assistenten kannst du nach Schritt 2 auch tippen oder die deutsche lokale Spracherkennung verwenden. Lass das PowerPoint-Fenster dabei als Ziel geöffnet. Verwende die kurze Anrede **Ghost**.
+
+| Befehl | Wirkung |
+| --- | --- |
+| Ghost Folien hier | Vorschau für die aktuelle Folie öffnen |
+| Ghost Folien nach Folie zwei | Position festlegen, auch wenn du gerade eine andere Folie bearbeitest |
+| Ghost, doch hinter Folie fünf | Vorige Vorschau ersetzen |
+| Ghost Folien abbrechen | Vorschau verwerfen oder eine laufende Einfügung beim nächsten Prüfpunkt stoppen |
+
+Die Befehle wählen nur eine Position oder brechen ab. Es gibt keine Sprachfreigabe zum Schreiben. Die Zahlen eins bis zwanzig funktionieren als Wörter, größere Zahlen als Ziffern bis 9999. Prüfe die angezeigte Nummer. Bei einer falschen Erkennung kann die Eingabe als normale Assistentenanfrage behandelt werden. Für rein lokale Arbeit nutze die Knöpfe und schalte automatische Modellanfragen aus.
+
+**Grenzen.** Ein verschobenes Ziel, eine geänderte Folienzahl oder ein anderes aktives Dokument können die Einfügung stoppen. Prüfe in diesem Fall die Präsentation. Bei einer Übernahme können einzelne bereits bearbeitete Folien stehen bleiben. Rein optische Änderungen werden nur teilweise erkannt. Die Parallelansicht erstellt bearbeitbare Textfolien. Für ein natives Diagramm nutze den separaten Diagrammvorschlag. Die [Praxistests](PRAXISTEST.md) zeigen die geprüften Abläufe.
+
+## Seit Vorschau 4
 
 **In derselben Präsentation weiterarbeiten.** Wähle eine bereits befüllte Folie als Einfügestelle und bestätige den Vorschlag. Bei einer neuen Folie springt GhostCursor anschließend nicht mehr zum Ergebnis. Die neue Diagrammfolie enthält ein bearbeitbares PowerPoint-Diagramm mit eingebetteter Arbeitsmappe. Bei einer Folienserie kannst du nach Beginn der Einfügung an einer anderen bestehenden Folie im selben Fenster weiterarbeiten. Übernimmst du eine gerade entstehende Folie, stoppt die Serie bei der nächsten Prüfung.
 

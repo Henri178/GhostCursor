@@ -34,6 +34,51 @@ function hostFixture(generate, additional = {}) {
   return { host, events, send };
 }
 
+test("local slide directions only reserve an anchor and never grant a write", () => {
+  const { slideDirection } = require("../app/ghost");
+  assert.equal(slideDirection("Ghost, Folien hier."), 0);
+  assert.equal(
+    slideDirection("Ghost, bitte die Folien nach Folie zwei einfügen."),
+    2,
+  );
+  assert.equal(slideDirection("Ghost, doch hinter Folie 17!"), 17);
+  assert.equal(slideDirection("Ghost Folien abbrechen"), -1);
+  assert.equal(slideDirection("Ghost - Folien hier"), 0);
+  assert.equal(slideDirection("Ghost, doch hinterfolie fünf"), 5);
+  assert.equal(slideDirection("Ghost, Folien, Abbrechen"), -1);
+  assert.equal(slideDirection("Ghost Cursor, Folien nach Folie 2"), 2);
+  for (const bad of [
+    "Ghost Folien nach Folie 0",
+    "Ghost Folien nach Folie 12345",
+    "Ghost Folien hier und speichern",
+    "Ghost Folien nach Folie 2, nicht 3",
+  ]) {
+    assert.equal(slideDirection(bad), -2);
+  }
+  for (const text of [
+    "Folie drei",
+    "Ghostwriter Folien",
+    "Schreibe über Ghost Folien",
+    "Bearbeite die Folien",
+    "Ghost, recherchiere Strompreise",
+  ]) {
+    assert.equal(slideDirection(text), undefined);
+  }
+  const { host, events, send } = hostFixture(() => assert.fail("no inference"));
+  assert.equal(host.slides(2), false);
+  send({ kind: "state", enabled: true });
+  const start = events.length;
+  for (const n of ["2", NaN, 2.1, 10000, -2, {}, true])
+    assert.equal(host.slides(n), false);
+  for (const n of [0, 2, 7, -1]) assert.equal(host.slides(n), true);
+  assert.deepEqual(
+    events.slice(start).map((line) => JSON.parse(line)),
+    [0, 2, 7, -1].map((index) => ({ kind: "slideReview", version: 1, index })),
+  );
+  host.pause();
+  assert.equal(host.slides(2), false);
+});
+
 test("one Windows workspace only offers known pages and never parks an active observer", () => {
   const pages = [];
   const { host, events, send } = hostFixture(null, {

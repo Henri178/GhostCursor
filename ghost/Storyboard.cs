@@ -49,9 +49,16 @@ internal static class Storyboard
   }
 
   internal static void Insert(Destination dest, Draft draft, Design style, Func<bool> valid)
+    => Write(dest,draft,style,valid,null);
+
+  internal static void InsertAnchored(SlideReview review,Func<bool> valid)
+    => Write(review.Anchor.After,review.Draft,review.Style,valid,review.Anchor);
+
+  private static void Write(Destination dest,Draft draft,Design style,Func<bool> valid,SlideAnchor? anchor)
   {
-    if (dest.Word || draft.Kind != TaskKind.Deck || draft.Pages is not { Length: >=2 and <=5 } pages ||
-        !valid() || dest != dest.Window.Target()) throw new InvalidOperationException();
+    bool Matches()=>anchor==null ? dest==dest.Window.Target() : anchor.Current();
+    if (dest.Word || draft.Kind != TaskKind.Deck || draft.Pages is not { Length: >=1 and <=7 } pages ||
+        anchor==null && pages.Length is <2 or >5 || !valid() || !Matches()) throw new InvalidOperationException();
     dynamic view = dest.Window.Bind();
     var added = new List<object>();
     var owned=new Dictionary<int,List<(int Id,string? Text)>>();
@@ -83,13 +90,16 @@ internal static class Storyboard
             (int)presentation.ReadOnly != 0) throw new InvalidOperationException("Ziel geändert");
         // Validate the active slide until the first write. Thereafter the
         // approved anchor and inserted slide IDs determine the destination.
-        if(added.Count==0 && (int)view.View.Slide.SlideID!=dest.Id)
+        if(anchor!=null && (original!=anchor.Length || anchor.NextId!=0 &&
+           (int)slides[dest.Index+added.Count+1].SlideID!=anchor.NextId))
+          throw new InvalidOperationException("Einfügestelle verschoben");
+        if(anchor==null && added.Count==0 && (int)view.View.Slide.SlideID!=dest.Id)
           throw new InvalidOperationException("Folie gewechselt");
         for(int i=0;i<added.Count;i++)
           if((int)slides[dest.Index+i+1].SlideID!=(int)((dynamic)added[i]).SlideID || !Untouched(added[i]))
             throw new InvalidOperationException("Folie geändert oder übernommen");
       }
-      if (dest.Window.Target() != dest) throw new InvalidOperationException();
+      if (!Matches()) throw new InvalidOperationException();
       foreach (var page in pages)
       {
         Guard();

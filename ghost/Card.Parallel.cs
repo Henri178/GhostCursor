@@ -14,6 +14,8 @@ internal sealed partial class Card
   private string? pinned;
   private Action? updateParallel;
   private TextBlock? parallelMessage;
+  private Button? slideReview;
+  internal bool OverSlideReview=>slideReview?.IsMouseOver==true;
   internal void Badge(string? state)
   {
     pinned=state;
@@ -62,10 +64,16 @@ internal sealed partial class Card
     }
     surface.Children.Add(Well(tabs,new(0,0,0,11)));
     var itemNow=plan.Current;
+    slideReview=null;
     if(itemNow.Pages!=null) {
       var pages=PageList(itemNow.Pages);
       pages.MaxHeight=192;
       surface.Children.Add(pages);
+      var review=slideReview=Btn("Einfügestelle in PowerPoint prüfen",()=>ParallelCommand?.Invoke("review"));
+      review.Focusable=false;
+      review.Foreground=ice;
+      review.Margin=new(0,6,0,0);
+      surface.Children.Add(review);
     }
     else
     {
@@ -127,5 +135,33 @@ internal sealed partial class Card
     foreach(var b in new[]{clear,back}) { b.Margin=new(0,0,6,0); bottom.Children.Add(b); }
     bottom.Children.Add(Btn(itemNow.Extension==".pptx"?"PowerPoint speichern":"Word speichern",()=>ParallelCommand?.Invoke("save"),true));
     root.Children.Add(bottom);
+  }
+
+  internal void ReviewPlacement(SlideReview review,Action acceptReview,Action discardReview)
+  {
+    Header(true,studio:true);
+    var dest=review.Anchor.After;
+    string file=System.IO.Path.GetFileName(dest.Document);
+    if(file.Length>46)file=file[..20]+"…"+file[^23..];
+    var route=Label("PowerPoint   ·   "+file,12,ice,true);
+    route.Margin=new(0,12,0,3);
+    root.Children.Add(route);
+    var title=Label($"Nach Folie {dest.Index} einfügen",20,null,true);
+    title.Margin=new(0,0,0,9);
+    root.Children.Add(title);
+    var pages=review.Draft.Pages!;
+    root.Children.Add(PageList(pages));
+    var hint=Label("Du kannst auf einer anderen Folie weiterarbeiten. Diese Stelle bleibt zwei Minuten vorgemerkt.",12,secondary);
+    hint.Margin=new(0,8,0,12);
+    root.Children.Add(hint);
+    var actions=new DockPanel();
+    var discard=Btn("Verwerfen",discardReview);
+    discard.Focusable=false;
+    discard.Margin=new(0,0,6,0);
+    actions.Children.Add(discard);
+    var confirm=Btn(pages.Length==1?"1 Folie einfügen":$"{pages.Length} Folien einfügen",acceptReview,true);
+    confirm.Focusable=false;
+    actions.Children.Add(confirm);
+    root.Children.Add(actions);
   }
 }

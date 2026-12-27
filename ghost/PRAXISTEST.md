@@ -1,5 +1,26 @@
 # GhostCursor im Praxistest
 
+## Vorschau 5 · Ziel vormerken und weiterarbeiten
+
+**Vom Excel-Bereich zur Präsentation.** Der Test öffnete eine eigene Arbeitsmappe mit sechs Energieträgern und zwei Jahreswerten je Zeile. Er hielt A5:C11 über die GhostCursor-Oberfläche fest. Die erste Vorschau hinter Folie 1 wurde verworfen, die zweite von Folie 1 auf 2 umgelenkt. Bis dahin blieben alle drei Ausgangsfolien unverändert. Während auf der ursprünglichen dritten Folie Text markiert war, bestätigte der Test die drei neuen Folien. Die markierte Stelle blieb aktiv. Das Verschieben der Zielfolie vor einer weiteren Bestätigung blockierte die Einfügung. Alle 23 Prüfungen einschließlich Wiederöffnen bestanden.
+
+**Gleichzeitige Bearbeitung.** In einem zweiten Durchlauf mit 20 Ausgangsfolien hielten zwei unabhängige Automatisierungszugriffe dieselbe Präsentation geöffnet. Während GhostCursor fünf Folien ergänzte, bearbeitete der zweite Zugriff die ursprüngliche Folie 17 in elf Schritten. Der vollständige Text blieb in der richtigen Reihenfolge erhalten. Geprüft wurden auch der Wechsel zu einer anderen Folie vor der Freigabe, der Abbruch und die Übernahme einer neuen Folie. Alle 40 Prüfungen bestanden.
+
+**Was gemessen wurde.** Beim ersten Oberflächentest verlor PowerPoint den Fokus. Die Prüfschaltflächen lassen den Editor jetzt aktiv. Der Test ruft die Schaltflächen über Windows UI Automation ohne automatische Fokussierung auf. Er zählt Fensterwechsel während der direkten Zielprüfung und beim Einfügen. Beim Einfügen prüft er zusätzlich den Zähler der Zwischenablage. Die Steuerbefehle kommen in diesem Test als Text über die lokale Verbindung. Physische Maus- und Tastatureingaben, weitere Office-Versionen und das Verhalten bei AutoSpeichern mit anderen Personen sind offen.
+
+**Spracherkennung.** Separat lief die mitgelieferte Whisper-Version mit zwölf künstlichen Aufnahmen von Microsoft Hedda Desktop. Vor der Korrektur kam keiner der acht Befehle richtig an. Mit dem deutschen Wortschatz und der Behandlung von Satzzeichen funktionierten alle vier mit „Ghost“. Bei „Ghost Cursor“ scheiterten alle vier. Keiner der vier gewöhnlichen Sätze löste eine Folienaktion aus. Der Test endet bei der erkannten Position oder dem Abbruch. Er misst weder ein echtes Mikrofon noch die Erkennungsrate für andere Stimmen.
+
+Zum Wiederholen unter Windows mit .NET 10 SDK, Node 24, Excel und PowerPoint zuerst die Abhängigkeiten installieren. Vor dem Office-Test PowerPoint und GhostCursor schließen. Der Test öffnet eigene Fenster und erzeugt neue Dateien unter `../work/field`. Für den separaten Sprachtest werden die entpackte Windows-Anwendung unter `dist/win-unpacked` und die genannte Windows-Stimme benötigt.
+
+```powershell
+dotnet build ghost/Tests/GhostChecks.csproj -c Release
+dotnet publish ghost/GhostCursor.csproj -c Release --no-self-contained
+node scripts/ghost-slide-review.js --office-test
+node scripts/ghost-slide-speech.js
+```
+
+Der Befehl für den parallelen Zugriff steht im nächsten Abschnitt. Die Ergebnisse von Vorschau 4 bleiben als Vergleich erhalten.
+
 ## Gleichzeitig in einer geöffneten Präsentation arbeiten
 
 Vorschau 4 wurde mit einer echten PowerPoint-Instanz auf dem Windows-Desktop geprüft. Die Ausgangspräsentation hatte 20 Folien. Alle Daten, Bearbeitungsschritte und Modelltexte für diesen Test lagen lokal vor. Die neue Prüfung benötigt keine Anmeldung, kein Mikrofon, keine Cloud-Sitzung und keine simulierten Tastatur- oder Mauseingaben.

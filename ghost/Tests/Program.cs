@@ -20,6 +20,8 @@ internal static class Check
       if(args is ["--field-slides",var slidesFolder]) return FieldSlides.Run(slidesFolder);
       if(args is ["--field-mail",var mailFolder]) return FieldMail.Run(mailFolder);
       if(args is ["--field-energy",var outFolder]) return FieldEnergy.Run(outFolder);
+      if(args is ["--field-review",var output,var child] && int.TryParse(child,out int testPid) && testPid>0)
+        return FieldEnergy.Run(output,testPid);
       if(args is ["--edit-mail",var reviewFolder]) return ParallelChecks.EditMail(reviewFolder);
       if (args is ["--selection" or "--items", var handle, var pid])
       {
@@ -87,6 +89,7 @@ internal static class Check
       StudioChecks.Run(Expect,x,y);
       PlanningChecks.Run(Expect);
       ParallelChecks.Run(Expect,args.Contains("--artifacts"));
+      PlacementChecks.Run(Expect);
       if(args.Contains("--parallel-demo")) ParallelChecks.Examples("../work/parallel-beispiel");
       if (args.Contains("--preview")) Panel.RenderSample(x, y);
       if (args.Contains("--office")) Real(args.Contains("--timer"));
