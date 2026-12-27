@@ -6,7 +6,7 @@ namespace GhostCursor;
 
 // Generate passive, self-contained Office parts in RAM. Text is always an
 // XML text node. No input drivers, Office automation, URLs, macros or templates.
-internal static class ParallelDocuments
+internal static partial class ParallelDocuments
 {
   private const string Base="http://schemas.openxmlformats.org/";
   private static readonly XNamespace W=Base+"wordprocessingml/2006/main", A=Base+"drawingml/2006/main",
@@ -28,6 +28,13 @@ internal static class ParallelDocuments
     internal void Links(string path,params (string Kind,string Path)[] items) =>
       Part(path,new XElement(Rel+"Relationships",items.Select((pair,i)=>new XElement(Rel+"Relationship",
         new XAttribute("Id","rId"+(i+1)),new XAttribute("Type",R.NamespaceName+"/"+pair.Kind),new XAttribute("Target",pair.Path)))));
+    internal void Workbook(byte[] bytes)
+    {
+      types.Add(new XElement(Types+"Default",new XAttribute("Extension","xlsx"),
+        new XAttribute("ContentType","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")));
+      using var file=zip.CreateEntry("ppt/embeddings/data.xlsx").Open();
+      file.Write(bytes);
+    }
     internal void Finish() => Part("[Content_Types].xml",types);
   }
 
@@ -132,6 +139,10 @@ internal static class ParallelDocuments
     if(!string.IsNullOrWhiteSpace(note))
       pages=[..pages,..note.ReplaceLineEndings("\n").Split('\n',StringSplitOptions.RemoveEmptyEntries)
         .Chunk(5).Select(lines=>new SlidePage(Tool.Notes,"Ergänzung",lines))];
+    Presentation(pack,style,pages,null);
+  }
+  private static void Presentation(Package pack,Design style,SlidePage[] pages,XElement? chart)
+  {
     const string prefix="presentationml.";
     pack.Links("_rels/.rels",("officeDocument","ppt/presentation.xml"));
     var links=new List<(string,string)>{("slideMaster","slideMasters/slideMaster1.xml")};
@@ -146,13 +157,12 @@ internal static class ParallelDocuments
     pack.Part("ppt/slideLayouts/slideLayout1.xml",new XElement(P+"sldLayout",new XAttribute("type","blank"),
       new XAttribute("preserve",1),new XElement(P+"cSld",new XAttribute("name","Leer"),Tree())),prefix+"slideLayout");
     pack.Links("ppt/slideLayouts/_rels/slideLayout1.xml.rels",("slideMaster","../slideMasters/slideMaster1.xml"));
-    for(int i=0;i<pages.Length;i++)
+    XElement TextTree(int i)
     {
       var page=pages[i];
       var tree=Tree();
       string color=style.Accent[1..];
       bool dark=style.Look==Look.Studio;
-      string bg=dark?"17142F":style.Look==Look.Editorial?"FAF8F3":"FFFFFF";
       string ink=dark?"FBFAFF":"162139",accent=dark?"B8B0FF":color;
       tree.Add(Box(2,56,28,840,46,[$"{i+1:00}   /   {pages.Length:00}"],"Aptos",accent,14,true));
       tree.Add(Box(3,56,80,843,141,[page.Heading],style.Font,ink,page.Heading.Length>88?25:page.Heading.Length>46?31:40,true));
@@ -161,13 +171,21 @@ internal static class ParallelDocuments
       int units=page.Points.Sum(x=>1+x.Length/76);
       tree.Add(Box(5,metric?415:56,230,metric?470:843,265,page.Points,style.Font,
         metric?ink:accent,metric?22:units>9?13:units>6?16:units>3?20:25));
+      return tree;
+    }
+    for(int i=0;i<(chart==null?pages.Length:1);i++)
+    {
+      var tree=chart==null?TextTree(i):TreeWithChart(chart);
+      string bg=chart!=null?"FFFFFF":style.Look==Look.Studio?"17142F":style.Look==Look.Editorial?"FAF8F3":"FFFFFF";
       var slide=new XElement(P+"sld",new XAttribute(XNamespace.Xmlns+"p",P),new XAttribute(XNamespace.Xmlns+"a",A),
         new XElement(P+"cSld",new XElement(P+"bg",new XElement(P+"bgPr",Fill(bg))),tree));
       string path=$"slide{i+1}.xml";
       links.Add(("slide","slides/"+path));
       ids.Add(new XElement(P+"sldId",new XAttribute("id",256+i),new XAttribute(R+"id","rId"+links.Count)));
       pack.Part("ppt/slides/"+path,slide,prefix+"slide");
-      pack.Links("ppt/slides/_rels/"+path+".rels",("slideLayout","../slideLayouts/slideLayout1.xml"));
+      string rels="ppt/slides/_rels/"+path+".rels";
+      if(chart!=null)pack.Links(rels,("slideLayout","../slideLayouts/slideLayout1.xml"),("chart","../charts/chart1.xml"));
+      else pack.Links(rels,("slideLayout","../slideLayouts/slideLayout1.xml"));
     }
     pack.Links("ppt/_rels/presentation.xml.rels",links.ToArray());
     pack.Part("ppt/presentation.xml",new XElement(P+"presentation",new XAttribute(XNamespace.Xmlns+"r",R),

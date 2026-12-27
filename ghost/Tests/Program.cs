@@ -17,6 +17,7 @@ internal static class Check
   {
     try
     {
+      if(args is ["--field-slides",var slidesFolder]) return FieldSlides.Run(slidesFolder);
       if(args is ["--field-mail",var mailFolder]) return FieldMail.Run(mailFolder);
       if(args is ["--field-energy",var outFolder]) return FieldEnergy.Run(outFolder);
       if(args is ["--edit-mail",var reviewFolder]) return ParallelChecks.EditMail(reviewFolder);
@@ -351,11 +352,15 @@ internal static class Check
       var wordSource = Front(word, "WINWORD");
       session.Observe(wordSource); now += 300; session.Observe(wordSource);
       Expect(session.Prepared, "Word-Auswahl vorbereitet");
+      // The writer now leaves the editor on its original slide. Navigate
+      // explicitly to the next test's anchor, as the user would.
+      deck.Windows[1].View.GotoSlide(2);
       target = ToSlide();
       Expect(session.Current?.Options.Single() == Idea.Points, "Stichpunkt-Vorschlag");
       session.Commit(session.Current!, Idea.Points, () => OfficeWindow.GetForegroundWindow() == target.Handle);
       string points = deck.Slides[3].Shapes[1].TextFrame.TextRange.Text;
       Expect(points.Contains("Umsatz steigt") && points.Contains("Kosten sinken"), "Word nach PowerPoint");
+      deck.Windows[1].View.GotoSlide(3);
       var slideText = new Draft(TaskKind.Slides,"Entwurf","• Drei Vorschläge\n• Freigabe am Freitag");
       Writer.InsertText(target.Target()!, slideText,()=>OfficeWindow.GetForegroundWindow()==target.Handle, new Design(Look.Studio));
       Expect((int)deck.Slides.Count == 4 && ((string)deck.Slides[4].Shapes[1].TextFrame.TextRange.Text).Contains("Freitag"),"Mehrzeiliger KI-Entwurf als Folie");
@@ -363,6 +368,7 @@ internal static class Check
       Expect((int)lead.Font.Color.RGB == new Design(Look.Studio).Palette[0] && (int)lead.ParagraphFormat.Bullet.Visible == 0,
         "Studio-Folie mit hervorgehobener erster Aussage");
       var storyboard = Storyboard.Prepare([PlanningChecks.Example],Design.Default)!;
+      deck.Windows[1].View.GotoSlide(4);
       var before = target.Target()!;
       int attempts = 0;
       try
@@ -382,6 +388,7 @@ internal static class Check
         "Bearbeitbare Folienserie in der richtigen Reihenfolge");
       deck.Slides[5].Export(System.IO.Path.GetFullPath("../work/ghost-real-slide.png"),"PNG",960,540);
       var reply = new Flow(new());
+      deck.Windows[1].View.GotoSlide(6);
       reply.Answer(PlanningChecks.Table);
       reply.Observe(new(target.Handle,target.Pid,target.Started,Tool.Slides),null,target.Target());
       var candidate = reply.Current!;

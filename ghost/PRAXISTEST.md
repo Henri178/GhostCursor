@@ -1,5 +1,29 @@
 # GhostCursor im Praxistest
 
+## Gleichzeitig in einer geöffneten Präsentation arbeiten
+
+Vorschau 4 wurde mit einer echten PowerPoint-Instanz auf dem Windows-Desktop geprüft. Die Ausgangspräsentation hatte 20 Folien. Alle Daten, Bearbeitungsschritte und Modelltexte für diesen Test lagen lokal vor. Die neue Prüfung benötigt keine Anmeldung, kein Mikrofon, keine Cloud-Sitzung und keine simulierten Tastatur- oder Mauseingaben.
+
+Im ersten Lauf wechselten Text, Serie und Diagramm die Folie und verloren die Auswahl. Beim Diagramm aktivierte PowerPoint zusätzlich Excel. Das fiel erst durch die Aufzeichnung von Vordergrundwechseln auf. Im abschließenden Test bestanden drei Durchläufe mit je 38 Prüfungen.
+
+| Prüfaufgabe | Ergebnis |
+| --- | --- |
+| Text, Serie, Balken-, Linien- und Säulendiagramm hinter einer befüllten Folie ergänzen | Aktuelle Folie und Textauswahl blieben erhalten. Kein gemeldeter Wechsel zu einem anderen Fenster und unveränderter Zwischenablage-Zähler. |
+| Während einer Folienserie zur ursprünglichen Folie 15 wechseln und Text ändern | Die Serie blieb hinter der bestätigten Folie 2. Text und Auswahl blieben erhalten. |
+| Zwei getrennte Automatisierungszugriffe auf dieselbe geöffnete Präsentation | Während GhostCursor fünf Folien einfügte, ergänzte der zweite Zugriff elf Textteile auf der ursprünglichen Folie 17. Alle elf kamen in jedem der drei Läufe während des Auftrags an. Die Form blieb ausgewählt. |
+| Abbrechen oder die neu angelegte Folie selbst übernehmen | Die unberührte Ergänzung wurde beim Abbruch zurückgenommen. Die übernommene Folie mit dem eigenen Text blieb bestehen. |
+| Speichern, schließen und erneut öffnen | Alle 20 ursprünglichen Folien und drei native Diagramme blieben erhalten. Zusätzlich wurden die eingebetteten Arbeitsmappen unabhängig gegen die Ausgangsdaten geprüft. |
+
+Die bearbeitete Präsentation bleibt im selben Fenster geöffnet. Für ein Diagramm auf einer **neuen** Folie erzeugt GhostCursor kurz eine lokale Einzelfolie mit der ausgewählten Tabelle und fügt sie in PowerPoint ein. Die Quelldatei wird dabei nicht exportiert. Bei einer bereits leeren Zielfolie kann der bisherige Diagrammweg weiterhin Excel aktivieren.
+
+Die Eingaben erfolgen über das PowerPoint-Objektmodell. Das misst keine verpassten physischen Anschläge, keine Verzögerung beim Ziehen mit der Maus und keinen Sprachdialog. Die Auswahl wird an Prüfpunkten kontrolliert. Der Test zählt Fensterwechsel während des Vorgangs. Er belegt keine allgemeine Konfliktfreiheit. Rein optische Änderungen an einer inzwischen wieder verlassenen Folie sind durch die Struktur- und Textprüfung nur teilweise erkennbar.
+
+Zum Wiederholen PowerPoint schließen, die Tests wie unten bauen und einen neuen Ordner verwenden. Der Test öffnet sein eigenes Fenster. Er bricht ab, wenn bereits ein PowerPoint-Prozess läuft.
+
+```powershell
+& ./ghost/Tests/bin/Release/net10.0-windows/GhostChecks.exe --field-slides ../work/field/gleichzeitig
+```
+
 ## Aus einer Statistik wird eine Präsentation
 
 Die Aufgabe war, auf einer bestehenden Titelfolie aufzubauen und ein bearbeitbares Diagramm einzufügen. Grundlage waren sechs Energieträger aus der [Mitteilung 073 des Statistischen Bundesamts vom 6. März 2026](https://www.destatis.de/DE/Presse/Pressemitteilungen/2026/03/PD26_073_43312.html). Die Werte für 2024 sind endgültig, die für 2025 vorläufig. Die Auswahl bildet nur einen Teil der Netzeinspeisung ab.

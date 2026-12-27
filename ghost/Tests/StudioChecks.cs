@@ -1,8 +1,33 @@
 using GhostCursor;
 using System.IO;
+using System.IO.Compression;
+using System.Xml.Linq;
 
 internal static class StudioChecks
 {
+  private static void ChartPackage(Action<bool,string> check)
+  {
+    Selection data=new(["=1+1","Süd & West"],["Anteil"],new double[,]{{.172},{-.03}},false,true,"B2:B3");
+    using var ppt=new ZipArchive(new MemoryStream(ParallelDocuments.ChartSlide(data,Idea.Line,Design.Default,"Test")));
+    using var bytes=new MemoryStream();
+    using(var embedded=ppt.GetEntry("ppt/embeddings/data.xlsx")!.Open())embedded.CopyTo(bytes);
+    using var workbook=new ZipArchive(bytes,ZipArchiveMode.Read);
+    using var sheet=workbook.GetEntry("xl/worksheets/sheet1.xml")!.Open();
+    var xml=XDocument.Load(sheet);
+    XNamespace x="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    check(!xml.Descendants(x+"f").Any() && xml.Descendants(x+"t").Select(t=>t.Value).SequenceEqual(
+      new[]{"Kategorie","Anteil","=1+1","Süd & West"}),"Eingebettete Zeilentitel sind reiner Text");
+    check(xml.Descendants(x+"v").Select(v=>(double)v).SequenceEqual(new[]{.172,-.03}) &&
+      xml.Descendants(x+"v").All(v=>(string?)v.Parent!.Attribute("s")=="1"),"Prozentformat und Vorzeichen in der Diagrammmappe");
+    foreach(var zip in new[]{ppt,workbook})
+      foreach(var part in zip.Entries.Where(e=>e.Name.EndsWith(".rels")))
+      {
+        using var entry=part.Open();
+        if(XDocument.Load(entry).Descendants().Any(v=>v.Attribute("TargetMode")!=null))
+          throw new Exception("External dependency");
+      }
+    check(true,"Diagramm und Arbeitsmappe ohne externe Verknüpfungen");
+  }
   internal static void Run(Action<bool,string> check,Selection time,Selection comparison)
   {
     bool loaded=false;
@@ -14,6 +39,7 @@ internal static class StudioChecks
     try { Writer.VerifyChart(()=>Writer.MatchesValues(new double[]{13,27,21,34},time,0),0); }
     catch(InvalidOperationException) { rejected=true; }
     check(rejected && !Writer.MatchesValues(Array.Empty<double>(),time,0),"Falsche Werte und leere Serien abgewiesen");
+    ChartPackage(check);
     var file = Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".json");
     try
     {

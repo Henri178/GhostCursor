@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.3 für Windows
+# GhostCursor 0.6.0-preview.4 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -7,6 +7,12 @@ Für den lokalen Test brauchst du Windows x64 und die .NET 10 Desktop Runtime. B
 Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
 
 ## Neu in dieser Vorschau
+
+**In derselben Präsentation weiterarbeiten.** Wähle eine bereits befüllte Folie als Einfügestelle und bestätige den Vorschlag. Bei einer neuen Folie springt GhostCursor anschließend nicht mehr zum Ergebnis. Die neue Diagrammfolie enthält ein bearbeitbares PowerPoint-Diagramm mit eingebetteter Arbeitsmappe. Bei einer Folienserie kannst du nach Beginn der Einfügung an einer anderen bestehenden Folie im selben Fenster weiterarbeiten. Übernimmst du eine gerade entstehende Folie, stoppt die Serie bei der nächsten Prüfung.
+
+Für den ersten Versuch eignet sich eine eigene Testpräsentation mit mehreren Folien. Auf einer **leeren** Zielfolie nutzt die Diagrammfunktion weiterhin Excel im Vordergrund. Wähle eine befüllte Folie, wenn du diesen Fensterwechsel vermeiden willst. Bei Umbauten der Folienreihenfolge, einem Fensterwechsel oder einer Fehlermeldung prüfe vor dem nächsten Versuch, was bereits eingefügt wurde.
+
+## Seit Vorschau 3
 
 Bei einer KI-Mail kannst du den Text direkt im Entwurf kürzen. Ab 1.101 Zeichen erscheint ein Hinweis. Der Wechsel zwischen den Varianten erhält deine Bearbeitung. **Dein Beitrag** bleibt ein eigener Abschnitt.
 

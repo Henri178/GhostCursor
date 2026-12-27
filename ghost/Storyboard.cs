@@ -54,6 +54,21 @@ internal static class Storyboard
         !valid() || dest != dest.Window.Target()) throw new InvalidOperationException();
     dynamic view = dest.Window.Bind();
     var added = new List<object>();
+    var owned=new Dictionary<int,List<(int Id,string? Text)>>();
+    bool Untouched(object item)
+    {
+      dynamic slide=item;
+      int id=slide.SlideID;
+      if((int)view.View.Slide.SlideID==id || !owned.TryGetValue(id,out var shapes) ||
+         (int)slide.Shapes.Count!=shapes.Count)return false;
+      for(int i=0;i<shapes.Count;i++)
+      {
+        dynamic shape=slide.Shapes[i+1];
+        var (expected,text)=shapes[i];
+        if((int)shape.Id!=expected || (text!=null && (string)shape.TextFrame.TextRange.Text!=text))return false;
+      }
+      return true;
+    }
     try
     {
       dynamic presentation = view.Presentation;
@@ -66,9 +81,13 @@ internal static class Storyboard
         if (!valid() || (string)view.Presentation.FullName != dest.Document ||
             (int)slides.Count != original + added.Count || (int)slides[dest.Index].SlideID != dest.Id ||
             (int)presentation.ReadOnly != 0) throw new InvalidOperationException("Ziel geändert");
-        int current = view.View.Slide.SlideID;
-        if (current != dest.Id && !added.Any(x => (int)((dynamic)x).SlideID == current))
+        // Validate the active slide until the first write. Thereafter the
+        // approved anchor and inserted slide IDs determine the destination.
+        if(added.Count==0 && (int)view.View.Slide.SlideID!=dest.Id)
           throw new InvalidOperationException("Folie gewechselt");
+        for(int i=0;i<added.Count;i++)
+          if((int)slides[dest.Index+i+1].SlideID!=(int)((dynamic)added[i]).SlideID || !Untouched(added[i]))
+            throw new InvalidOperationException("Folie geändert oder übernommen");
       }
       if (dest.Window.Target() != dest) throw new InvalidOperationException();
       foreach (var page in pages)
@@ -76,6 +95,8 @@ internal static class Storyboard
         Guard();
         dynamic slide = slides.Add(dest.Index + added.Count + 1, 12);
         added.Add((object)slide);
+        var created=new List<(int Id,string? Text)>();
+        owned.Add((int)slide.SlideID,created);
         Guard();
         slide.FollowMasterBackground = 0;
         slide.Background.Fill.Solid();
@@ -83,12 +104,15 @@ internal static class Storyboard
         int accent = style.Look == Look.Native
           ? (int)slide.Design.SlideMaster.Theme.ThemeColorScheme.Colors(5).RGB : style.Palette[0];
         dynamic rule = slide.Shapes.AddShape(1, w*.075f,h*.104f,w*.055f,h*.009f);
+        created.Add(((int)rule.Id,null));
         rule.Line.Visible = 0;
         rule.Fill.Solid();
         rule.Fill.ForeColor.RGB = accent;
         void Box(string value, float x, float y, float width, float height, float size, int color, bool bold)
         {
+          if((int)view.View.Slide.SlideID==(int)slide.SlideID)throw new InvalidOperationException("Folie übernommen");
           dynamic shape = slide.Shapes.AddTextbox(1,w*x,h*y,w*width,h*height);
+          created.Add(((int)shape.Id,value));
           dynamic frame = shape.TextFrame;
           frame.AutoSize = 0;
           frame.WordWrap = -1;
@@ -113,6 +137,7 @@ internal static class Storyboard
           Box(number,.068f,.43f,.43f,.29f,.19f,0x302117,true);
           Box(page.Points[0],.52f,.49f,.40f,.32f,.054f,0x453526,false);
           dynamic underline=slide.Shapes.AddShape(1,w*.075f,h*.81f,w*.85f,h*.006f);
+          created.Add(((int)underline.Id,null));
           underline.Line.Visible=0;
           underline.Fill.Solid();
           underline.Fill.ForeColor.RGB=accent;
@@ -127,12 +152,11 @@ internal static class Storyboard
         }
       }
       Guard();
-      view.View.GotoSlide(dest.Index+1);
     }
     catch
     {
-      foreach (dynamic slide in added.AsEnumerable().Reverse())
-        try { slide.Delete(); } catch { /* The caller reports an unconfirmed action. */ }
+      foreach (object slide in added.AsEnumerable().Reverse())
+        try { if(Untouched(slide))((dynamic)slide).Delete(); } catch { /* Never delete on an uncertain read. */ }
       throw;
     }
     finally { Marshal.ReleaseComObject(view); }

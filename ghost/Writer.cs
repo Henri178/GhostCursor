@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.InteropServices;
 
 namespace GhostCursor;
@@ -25,6 +26,11 @@ internal static class Writer
       }
       dynamic slide = view.View.Slide;
       if ((int)slide.SlideID != dest.Id) throw new InvalidOperationException("Folie geändert");
+      if (dest.NewSlide && chosen is Idea.Line or Idea.Bar or Idea.Column)
+      {
+        InsertChart((object)view, dest, data, chosen, style, focused);
+        return;
+      }
       if (dest.NewSlide)
       {
         slide = view.Presentation.Slides.Add(dest.Index + 1, 12);
@@ -73,8 +79,7 @@ internal static class Writer
         createdShape = s;
         PopulateChart((object)s.Chart, data, type, style);
       }
-      if (createdSlide != null && (int)slide.SlideIndex == dest.Index + 1)
-        view.View.GotoSlide(dest.Index + 1);
+      // The document window belongs to the user. Do not select our result.
     }
     catch
     {
@@ -88,6 +93,57 @@ internal static class Writer
       throw;
     }
     finally { Marshal.ReleaseComObject(view); }
+  }
+
+  private static void InsertChart(object window,Destination dest,Selection data,Idea kind,Design style,Func<bool> focused)
+  {
+    dynamic view=window;
+    string marker="GhostCursor-"+Guid.NewGuid().ToString("N");
+    byte[] bytes=ParallelDocuments.ChartSlide(data,kind,style,marker);
+    string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),marker+".pptx");
+    dynamic slides=view.Presentation.Slides;
+    int count=slides.Count;
+    // PowerPoint cannot read a file opened with DeleteOnClose. Keep the
+    // write lock until import finishes, then remove the one temporary part.
+    using var output=new FileStream(file,FileMode.CreateNew,FileAccess.Write,FileShare.Read);
+    try
+    {
+      output.Write(bytes);
+      output.Flush();
+      if(!focused() || dest.Window.Target()!=dest || (int)slides.Count!=count ||
+         (int)slides[dest.Index].SlideID!=dest.Id || !focused())
+        throw new InvalidOperationException("Ziel geändert");
+      if((int)slides.InsertFromFile(file,dest.Index,1,1)!=1)
+        throw new InvalidOperationException("Diagramm fehlt");
+      dynamic result=slides[dest.Index+1];
+      if((int)result.Shapes.Count!=1 || (string)result.Shapes[1].Name!=marker)
+        throw new InvalidOperationException("Einfügung prüfen");
+      try
+      {
+        dynamic chart=result.Shapes[1].Chart;
+        int expected=kind==Idea.Line?65:kind==Idea.Bar?57:51;
+        if((int)chart.ChartType!=expected || (int)chart.SeriesCollection().Count!=data.Series)
+          throw new InvalidOperationException("Diagrammtyp prüfen");
+        for(int j=0;j<data.Series;j++)
+        {
+          dynamic series=chart.SeriesCollection(j+1);
+          if(!MatchesValues(series.Values as Array,data,j) || (string)series.Name!=data.Keys[j] ||
+             !((Array)series.XValues).Cast<object>().Select(x=>x.ToString()).SequenceEqual(data.Labels))
+            throw new InvalidOperationException("Daten prüfen");
+        }
+      }
+      catch
+      {
+        if((int)result.Shapes.Count==1 && (string)result.Shapes[1].Name==marker &&
+           (int)view.View.Slide.SlideID!=(int)result.SlideID)result.Delete();
+        throw;
+      }
+    }
+    finally
+    {
+      output.Dispose();
+      File.Delete(file);
+    }
   }
 
   internal static void InsertText(Destination dest, Draft draft, Func<bool> focused, Design? style = null)
