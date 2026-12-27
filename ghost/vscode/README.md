@@ -12,8 +12,12 @@ Mit dieser Erweiterung kannst du in einem lokalen Dokument weiterschreiben, wäh
 
 Über **Textdatei auswählen** kannst du auch eine vorhandene lokale UTF-8-Datei mit bis zu 4.000 Zeichen vormerken. Die Befehle **Text prüfen** und **Vormerkung abbrechen** stehen auch in der Befehlspalette.
 
+## Während der Vorbereitung in andere Tabs wechseln
+
+Wähle ab Version 0.2 **GhostCursor: Zeile auch bei Tabwechsel vormerken**. Damit kannst du in bis zu vier geöffneten Dokumenten je eine Stelle vormerken. Nutze beim Warten je einen eigenen Ordner. Kehre vor der Prüfung zum ursprünglichen Tab zurück und lass das Dokument in nur einer Editorgruppe sichtbar. Nach dem Öffnen der Vorschau beendet ein erneuter Wechsel den Vorgang. In der Statusleiste siehst du die Vormerkung des gerade aktiven Dokuments.
+
 ## Grenzen
 
-Die Vormerkung gilt für eine Stelle und läuft nach zwei Minuten ab. Änderungen oberhalb verschieben die Stelle. Beim Wechsel des Editors, bei Eingaben in die Zielzeile oder bei Änderungen während der Prüfung bricht der Vorgang ab. Eine aktive Auswahl in der Zielzeile verhindert das Einfügen. Der Text gelangt als Klartext in den offenen Puffer. Für Quellcode gelten die normalen Regeln des Editors und des Projekts.
+Die Vormerkung gilt für eine Stelle und läuft nach zwei Minuten ab. Änderungen oberhalb verschieben die Stelle. Beim normalen Vormerken führt ein Wechsel zum Abbruch. Bei Eingaben in die Zielzeile oder bei Änderungen während der Prüfung bricht der Vorgang ab. Eine aktive Auswahl in der Zielzeile verhindert das Einfügen. Der Text gelangt als Klartext in den offenen Puffer. Für Quellcode gelten die normalen Regeln des Editors und des Projekts.
 
 Im Wartemodus beobachtet die Erweiterung Dateinamen im gewählten Ordner ohne Unterordner. Sie berücksichtigt neu hinzugekommene Dateien nach dem Muster **GhostCursor - *.txt**. Der Name allein belegt die Herkunft einer Datei nicht. Der Inhalt wird erst beim Prüfen gelesen und vor dem Einfügen erneut verglichen. Die Erweiterung öffnet keine Netzwerkverbindung und löst weder Speichern noch Ausführen aus. Die exportierte Datei bleibt im gewählten Ordner. Bestehende AutoSave- und Synchronisierungseinstellungen des Editors können Änderungen weiterverarbeiten.

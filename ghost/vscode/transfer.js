@@ -55,7 +55,7 @@ function read(file, expected) {
 // All positions in a content-change event refer to the document before
 // that event. A reserved line never absorbs text added at its own offset.
 class Transfer {
-  constructor(editor, changed) {
+  constructor(editor, changed, acrossTabs = false) {
     requireReady(
       editor && editor.selections.length === 1 && editor.selection.isEmpty,
       "Bitte den Cursor in eine leere Zeile setzen.",
@@ -84,7 +84,13 @@ class Transfer {
         if (closed === doc) this.stop("Dokument geschlossen");
       }),
       vscode.window.onDidChangeActiveTextEditor((active) => {
-        if (active !== editor) this.stop("Editor gewechselt");
+        if (active === this.editor) return;
+        if (!acrossTabs || this.reviewing)
+          return this.stop("Editor gewechselt");
+        // A tab may reopen the same in-memory buffer with a fresh view.
+        // Never follow a path to a different or reloaded TextDocument.
+        if (active?.document === doc && this.vacant()) this.editor = active;
+        this.changed(this);
       }),
     ];
     this.timer = setTimeout(() => this.stop("Vormerkung abgelaufen"), 120000);
@@ -170,6 +176,9 @@ class Transfer {
         Date.now() < this.until &&
         this.vacant() &&
         vscode.window.activeTextEditor === this.editor &&
+        vscode.window.visibleTextEditors.filter(
+          (view) => view.document === this.document,
+        ).length === 1 &&
         vscode.workspace.isTrusted,
     );
     requireReady(

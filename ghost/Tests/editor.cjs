@@ -33,9 +33,9 @@ async function run() {
       path.join(extension.extensionPath, "transfer.js"),
     );
     const commands = await vscode.commands.getCommands();
-    for (const action of ["reserve", "review", "cancel"])
+    for (const action of ["reserve", "reserveAcross", "review", "cancel"])
       assert(commands.includes("ghostcursor." + action));
-    console.log("OK Erweiterung aktiv, drei Befehle verfügbar");
+    console.log("OK Erweiterung aktiv, vier Befehle verfügbar");
     cursor(1);
     let resolve;
     const ready = new Promise((done) => {
@@ -137,6 +137,48 @@ async function run() {
     assert.equal(doc.lineAt(0).text, "");
     assert.equal(next.getText(), "Anderes Dokument");
     console.log("OK Editorwechsel stoppt die Übergabe");
+    const original = await ui.showTextDocument(doc);
+    original.selection = new vscode.Selection(0, 0, 0, 0);
+    job = new Transfer(original, () => {}, true);
+    job.setFile(source);
+    const alternate = await ui.showTextDocument(next);
+    assert(!job.closed);
+    assert.throws(() => job.preview());
+    assert(
+      await alternate.edit((edit) =>
+        edit.insert(new vscode.Position(0, 0), "Eigene Ergänzung\n\n"),
+      ),
+    );
+    alternate.selection = new vscode.Selection(1, 0, 1, 0);
+    const second = new Transfer(alternate, () => {}, true);
+    try {
+      second.setFile(source);
+      const back = await ui.showTextDocument(doc);
+      back.selection = new vscode.Selection(1, 0, 1, 0);
+      assert(!second.closed && !job.closed);
+      assert.equal(job.preview(), "Ersetzter Entwurf");
+      assert(await job.insert());
+      assert.equal(doc.lineAt(0).text, "Ersetzter Entwurf");
+      assert.equal(
+        next.getText().replaceAll("\r\n", "\n"),
+        "Eigene Ergänzung\n\nAnderes Dokument",
+      );
+      console.log(
+        "OK Zwei Dokumente vorgemerkt, nur im geprüften Tab geschrieben",
+      );
+      const secondEditor = await ui.showTextDocument(next);
+      secondEditor.selection = new vscode.Selection(2, 0, 2, 0);
+      second.preview();
+      await ui.showTextDocument(doc);
+      assert(second.closed);
+      await assert.rejects(second.insert());
+      assert.equal(next.lineAt(1).text, "");
+      console.log(
+        "OK Wechsel während der Vorschau entwertet auch die zweite Freigabe",
+      );
+    } finally {
+      second.stop();
+    }
   } finally {
     job?.stop();
     if (fs.existsSync(file)) fs.unlinkSync(file);

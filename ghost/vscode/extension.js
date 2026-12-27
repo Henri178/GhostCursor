@@ -4,18 +4,33 @@ const { Transfer } = require("./transfer");
 function activate(context) {
   const ui = vscode.window;
   const status = ui.createStatusBarItem(vscode.StatusBarAlignment.Left, 20);
-  let current;
-  const cancel = () => current?.stop();
-  context.subscriptions.push({ dispose: cancel }, status);
+  const jobs = new Map();
+  const current = () => jobs.get(ui.activeTextEditor?.document);
+  const cancel = () => current()?.stop();
+  const refresh = () => {
+    const active = current();
+    if (active) update(active);
+    else status.hide();
+  };
+  context.subscriptions.push(
+    {
+      dispose: () => {
+        for (const job of jobs.values()) job.stop();
+      },
+    },
+    ui.onDidChangeActiveTextEditor(refresh),
+    status,
+  );
 
   function update(job, reason) {
-    if (job !== current) return;
+    if (jobs.get(job.document) !== job) return;
     if (job.closed) {
-      current = undefined;
-      status.hide();
+      jobs.delete(job.document);
+      refresh();
       if (reason) ui.setStatusBarMessage("GhostCursor · " + reason, 4500);
       return;
     }
+    if (job !== current()) return;
     const ready = Boolean(job.file);
     status.command = ready ? "ghostcursor.review" : "ghostcursor.cancel";
     status.text =
@@ -36,11 +51,16 @@ function activate(context) {
     );
   }
 
-  async function reserve() {
+  async function reserve(acrossTabs) {
     cancel();
+    if (jobs.size >= 4) {
+      ui.setStatusBarMessage("GhostCursor · Vier Dokumente vorgemerkt", 3500);
+      return;
+    }
     let job;
     try {
-      job = current = new Transfer(ui.activeTextEditor, update);
+      job = new Transfer(ui.activeTextEditor, update, acrossTabs);
+      jobs.set(job.document, job);
       const mode = await ui.showQuickPick(
         ["Auf nächsten Export warten", "Textdatei auswählen"],
         {
@@ -63,8 +83,21 @@ function activate(context) {
         filters: wait ? undefined : { Text: ["txt"] },
       });
       if (!chosen?.length || job.closed) return job.stop();
-      if (wait) job.waitForExport(chosen[0]);
-      else job.setFile(chosen[0]);
+      if (wait) {
+        const folder = chosen[0].fsPath.toLowerCase();
+        if (
+          [...jobs.values()].some(
+            (other) => other.folder === folder && !other.file,
+          )
+        ) {
+          job.stop(
+            "Hier wartet bereits ein anderes Dokument. Bitte einen eigenen Ordner wählen.",
+          );
+          return;
+        }
+        job.folder = folder;
+        job.waitForExport(chosen[0]);
+      } else job.setFile(chosen[0]);
     } catch (error) {
       job?.stop();
       failed(error);
@@ -72,7 +105,7 @@ function activate(context) {
   }
 
   async function review() {
-    const job = current;
+    const job = current();
     if (!job?.file) {
       ui.setStatusBarMessage(
         job
@@ -94,7 +127,7 @@ function activate(context) {
         },
         yes,
       );
-      if (decision !== yes || job !== current) return job.stop();
+      if (decision !== yes || job !== current()) return job.stop();
       if (await job.insert())
         ui.setStatusBarMessage("GhostCursor · Eingefügt", 3500);
       else
@@ -107,7 +140,12 @@ function activate(context) {
     }
   }
 
-  for (const [command, handler] of Object.entries({ reserve, review, cancel }))
+  for (const [command, handler] of Object.entries({
+    reserve: () => reserve(false),
+    reserveAcross: () => reserve(true),
+    review,
+    cancel,
+  }))
     context.subscriptions.push(
       vscode.commands.registerCommand("ghostcursor." + command, handler),
     );

@@ -1,7 +1,7 @@
 {
   "name": "ghostcursor-editor",
   "displayName": "GhostCursor für VS Code",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "henri178",
   "description": "Eine leere Zeile beim Weiterschreiben vormerken und einen lokalen GhostCursor-Text nach Prüfung einfügen.",
   "license": "MIT",
@@ -29,6 +29,11 @@
         "command": "ghostcursor.reserve",
         "category": "GhostCursor",
         "title": "Leere Zeile vormerken"
+      },
+      {
+        "command": "ghostcursor.reserveAcross",
+        "category": "GhostCursor",
+        "title": "Zeile auch bei Tabwechsel vormerken"
       },
       {
         "command": "ghostcursor.review",
