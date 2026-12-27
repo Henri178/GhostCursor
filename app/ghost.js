@@ -41,6 +41,15 @@ function intentHint(question) {
   if (matches.length === 1) return matches[0][0];
 }
 
+function localJob(action) {
+  return (
+    typeof action === "string" &&
+    /^(?:job:[1-9]\d{0,3}|mail|report|deck|stop-search|park|resume)$/.test(
+      action,
+    )
+  );
+}
+
 // Reserved local grammar. Zero means the currently displayed slide.
 // Neither the transcript nor an instruction to commit crosses the pipe.
 function slideDirection(text) {
@@ -55,6 +64,12 @@ function slideDirection(text) {
     )
     .replace(/^ghost(?: ?cursor)? ?[,.:?–-] ?(?=[a-z])/u, "ghost ")
     .replace(/^ghost cursor /, "ghost ")
+    // Local German transcription can quote the wake word. Only accept this
+    // variant for displaying an existing draft or job.
+    .replace(
+      /^["„“]?(?:güßt|göst)[!,.?]["“”]? (?=zeig(?:e)? mir (?:den bericht|die mail|die folien|auftrag )\b)/u,
+      "ghost ",
+    )
     .replace(
       /^ghost (?:körse|körzer)[,?] (?=(?:bitte |doch |die )*(?:folien?[, ]|hinter folie ))/u,
       "ghost ",
@@ -62,6 +77,47 @@ function slideDirection(text) {
     .replace(/\bhinterfolie\b/u, "hinter folie")
     .replace(/\b(folien?), /u, "$1 ")
     .replace(/[.!?]+$/, "");
+  const local = phrase.match(/^ghost(?:cursor)?[ ,]+(?:bitte )?(.+)$/u)?.[1];
+  if (local) {
+    const job = local.match(
+      /^(?:(?:zeig(?:e)? mir|wechsle zu) )?auftrag (eins|zwei|drei|vier|[1-9]\d{0,3})$/u,
+    );
+    if (job)
+      return (
+        "job:" +
+        (Number(job[1]) || ["", "eins", "zwei", "drei", "vier"].indexOf(job[1]))
+      );
+    if (
+      /^(?:(?:doch )?lieber als (?:e-?)?mail|zeig(?:e)? mir die mail)$/.test(
+        local,
+      )
+    )
+      return "mail";
+    if (
+      /^(?:zeig(?:e)? mir den bericht|(?:doch )?lieber als bericht)$/.test(
+        local,
+      )
+    )
+      return "report";
+    if (
+      /^(?:zeig(?:e)? mir die folien|(?:doch )?lieber als folien)$/.test(local)
+    )
+      return "deck";
+    if (
+      /^(?:stopp(?:e)? die recherche|recherche (?:stoppen|abbrechen))$/.test(
+        local,
+      )
+    )
+      return "stop-search";
+    if (local === "ziel parken") return "park";
+    if (local === "ziel wieder anzeigen") return "resume";
+    if (
+      /^(?:zeig(?:e)? mir (?:auftrag|den bericht|die (?:mail|folien))|wechsle zu auftrag|(?:doch )?lieber als|stopp(?:e)? die recherche|recherche|ziel|auftrag \d|auftrag (?:eins|zwei|drei|vier))/.test(
+        local,
+      )
+    )
+      return -2;
+  }
   const target = phrase.match(
     /^ghost(?:cursor)?[ ,]+(?:(?:doch|bitte|den|meinen|bericht|text) )*(?:in |nach |für )?(word|excel)(?: (.*))?$/u,
   );
@@ -417,6 +473,11 @@ function ghostHost(
       }
     },
     status: () => (child ? "open" : exists(exe) ? "ready" : null),
+    job(action) {
+      if (!active || !child?.stdin.writable || !localJob(action)) return false;
+      publish({ kind: "job", version, action });
+      return true;
+    },
     textReview(target) {
       if (
         !active ||

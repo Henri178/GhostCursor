@@ -36,6 +36,8 @@ internal sealed partial class Panel
   {
     placement.Reset();
     reviewingSlides=false;
+    parkReview=null;
+    card.ClearSideWrite();
     KeepEditorActive(false);
   }
   private void ReviewNotice(string message)
@@ -56,6 +58,13 @@ internal sealed partial class Panel
     {
       if(placingSlides)placement.Reset();
       else if(reviewingSlides)ReviewNotice("Einfügen abgebrochen · Entwürfe bleiben");
+      else if(enabled && !saving && !writing && work!=null && ActiveJob.Parked!=null)
+      {
+        ActiveJob.Parked=null;
+        ActiveJob.Status="Ziel verworfen";
+        if(studio)ShowJob(ActiveJob);
+        else ReviewNotice("Ziel verworfen · Entwürfe bleiben");
+      }
       return;
     }
     if(!enabled || writing || saving || connecting || position is <0 or >9999)return;
@@ -66,6 +75,8 @@ internal sealed partial class Panel
     }
     nint handle=OfficeWindow.GetForegroundWindow();
     if(handle==self)handle=lastSlides;
+    parkReview=null;
+    card.ClearSideWrite();
     var id=placement.Reset();
     reviewingSlides=true;
     KeepEditorActive(true);
@@ -110,7 +121,13 @@ internal sealed partial class Panel
     string outcome;
     try
     {
-      await worker.InvokeAsync(()=>placement.Insert(id,review,()=>InPresentation(review.Anchor.After.Window.Handle)));
+      var plan=work!;
+      var chosen=plan.Current.Pages!=null?plan.Current:plan.Items.FirstOrDefault(x=>x.Pages!=null);
+      await worker.InvokeAsync(()=>
+      {
+        placement.Insert(id,review,()=>InPresentation(review.Anchor.After.Window.Handle));
+        if(chosen!=null)RememberOutput(plan,chosen);
+      });
       outcome=$"{review.Draft.Pages!.Length} Folien nach Folie {review.Anchor.After.Index} eingefügt";
     }
     catch { outcome="Einfügen gestoppt · Präsentation prüfen"; }

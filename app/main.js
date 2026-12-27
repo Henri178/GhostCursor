@@ -3260,6 +3260,10 @@ function directSlides(index, restricted = false) {
     return ghost?.textReview(index)
       ? "Textziel in GhostCursor prüfen"
       : "GhostCursor · Vorschläge aktivieren";
+  if (typeof index === "string")
+    return ghost?.job(index)
+      ? "Auftrag in GhostCursor prüfen"
+      : "GhostCursor · Vorschläge aktivieren";
   if (!ghost?.slides(index)) return "GhostCursor · Vorschläge aktivieren";
   return index === -1
     ? "Vorschau schließen"

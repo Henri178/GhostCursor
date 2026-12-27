@@ -53,12 +53,17 @@ async function main() {
       console.log(line);
       if (!line.startsWith("LOCAL ")) return;
       const direction = slideDirection(line.slice(6));
+      if (
+        ["job:1", "resume", "mail"].includes(direction) &&
+        host.job(direction)
+      )
+        commands++;
       if (direction === "excel" && host.textReview(direction)) commands++;
       if ([-1, 1, 2].includes(direction) && host.slides(direction)) commands++;
     });
     const [code] = await once(driver, "exit");
     assert.equal(code, 0);
-    assert.equal(commands, 5);
+    assert.equal(commands, 8);
   } finally {
     host.close();
     await closed;

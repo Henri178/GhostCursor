@@ -33,6 +33,31 @@ internal static class TargetChecks
       approved.Commit(()=>true);
       Reject(()=>target.Insert("Andere Eingabe",()=>true),"Nachträglich belegte Datei geschützt");
       check(File.ReadAllText(file)==body && dir.GetFiles().Length==1,"Editor-Text und Bereinigung");
+      var eml=Path.Combine(dir.FullName,"Entwurf.eml");
+      var mail=new DraftFile(eml);
+      try
+      {
+        const string input="Rückfrage\nBcc: test@example.invalid\n\nNur Entwurf";
+        int calls=0;
+        Reject(()=>mail.Insert(input,()=>++calls==1),"Abbruch vor dem Verschieben der Mail");
+        check(!File.Exists(eml) && dir.GetFiles().Length==1,"Kein Rest des abgebrochenen Entwurfs");
+        mail.Insert(input,()=>true);
+        var parts=File.ReadAllText(eml).Split("\r\n\r\n");
+        check(parts.Length==2 && parts[0].StartsWith("X-Unsent: 1\r\n") && !parts[0].Contains("Bcc:") &&
+          Encoding.UTF8.GetString(Convert.FromBase64String(parts[1])).ReplaceLineEndings("\n")==input,
+          "Empfängerzeilen im Text bleiben Klartext");
+        Reject(()=>mail.Insert(body,()=>true),"Vorhandene Mail bleibt erhalten");
+        Reject(()=>new DraftFile(eml+".txt"),"Mailformat an Endung gebunden");
+      }
+      finally { File.Delete(eml); }
+      var disabled=new Preferences(file+".state",false);
+      disabled.Learn([Tool.Excel,Tool.ParallelOutput],TaskKind.Brief,true);
+      disabled.Learn([Tool.Excel,Tool.ParallelOutput],TaskKind.Brief,true);
+      check(!File.Exists(file+".state") && disabled.PreferredOutput(Tool.Excel)==null,"Lernen aus bleibt auch während der Sitzung aus");
+      var shapes=new Preferences();
+      for(int i=0;i<2;i++)shapes.Learn([Tool.Excel,Tool.ParallelOutput],TaskKind.Deck,true,Topic.TimeSeries);
+      check(shapes.PreferredOutput(Tool.Excel,Topic.TimeSeries)==TaskKind.Deck &&
+        shapes.PreferredOutput(Tool.Excel,Topic.Categories)==null,"Zeitreihen und Kategorien getrennt");
       var preferences=new Preferences();
       preferences.Learn([Tool.Excel,Tool.ParallelOutput],TaskKind.Brief,true);
       check(preferences.PreferredOutput(Tool.Excel)==null,"Keine Vorwahl nach einem Vorgang");
@@ -55,8 +80,35 @@ internal static class TargetChecks
     var sources=Literature.Extract(terms,sample,new(2025,1,1));
     check(sources.Body.Contains("Gegenläufige") && sources.Body.Contains("MED/2") && sources.Body.Contains("MED/3") &&
       !sources.Body.Contains("MED/1") && !sources.Body.Contains("MED/4"),"Belegsatz, Datum und gegenläufige Begriffe");
+    var mixed=Literature.Extract(terms,Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(sample)
+      .Replace("Wind power increased in region A.","Wind power increased in one place but decreased in another.")
+      .Replace("Newer wind data","").Replace("Wind power decreased in region B.","Wind power measurements in other places.")),new(2025,1,1));
+    check(!mixed.Body.Contains("Gegenläufige"),"Ein Auszug ist kein Widerspruch zwischen Studien");
+    const string record="""
+      <PubmedArticleSet><PubmedArticle><MedlineCitation><PMID>2</PMID><Article>
+      <ArticleTitle>Older wind data</ArticleTitle><Abstract><AbstractText>Wind <i>power</i> increased in region A.</AbstractText></Abstract>
+      </Article></MedlineCitation></PubmedArticle></PubmedArticleSet>
+      """;
+    WorkItem Pubmed(string xml)=>Literature.Extract(terms,sample,new(2025,1,1),Encoding.UTF8.GetBytes(xml));
+    var verified=Pubmed(record);
+    check(verified.Body.Contains("pubmed.ncbi.nlm.nih.gov/2/") && !verified.Body.Contains("MED/3"),
+      "Nur in PubMed wiedergefundene Belegsätze");
+    Reject(()=>Pubmed(record.Replace("region A","region B")),"Geänderter Beleg abgewiesen");
+    Reject(()=>Pubmed(record.Replace("Older wind","Other wind")),"Unpassender Titel abgewiesen");
+    Reject(()=>Pubmed(record.Replace("</Article>","<PublicationTypeList><PublicationType>Retracted Publication</PublicationType></PublicationTypeList></Article>")),
+      "Widerrufene Publikation abgewiesen");
     var first=ParallelChecks.Demo();
     var second=ParallelChecks.Demo();
+    var held=new ParkedTarget(1,first.Current,new TextReview(new EditorFile(file),body,Environment.TickCount64+10000),"",null);
+    check(held.Current(first),"Vorgemerktes Ziel ist aktuell");
+    var job=new ParallelJob(1,first,[]) { Parked=held };
+    var lifetime=job.Lifetime;
+    job.Cancel();
+    check(job.Parked==held && !lifetime.IsCancellationRequested,"Rechercheabbruch lässt das Ziel bestehen");
+    job.Discard();
+    check(job.Parked==null && lifetime.IsCancellationRequested,"Löschen gibt das geparkte Ziel frei");
+    first.Note="Neue Ergänzung";
+    check(!held.Current(first),"Überholter Beitrag entwertet das Ziel");
     first.Begin(1);
     second.Begin(2);
     first.AddSources(sources);

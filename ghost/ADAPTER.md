@@ -10,11 +10,19 @@ Der [Editor-Adapter](EditorFile.cs) ist ein vollständiges Beispiel für eine ne
 4. Prüfe `valid()` vor dem Zugriff, nach Wartezeiten und direkt vor dem Schreiben. Prüfe Identität, Sichtbarkeit, Schutz, Belegung und laufende Bearbeitung erneut. Brich bei Unsicherheit ab. Verwende die Schnittstelle der Zielanwendung. Vermeide Fokuswechsel, Tastensimulation, Zwischenablage und Wiederholungen.
 5. Ergänze einen erfolgreichen Test und Konfliktfälle in [TargetChecks.cs](Tests/TargetChecks.cs). Der Editor-Test belegt den Pfad nach der Prüfung und kontrolliert den erhaltenen Inhalt. Für Office gibt es zusätzlich [FieldParallel.cs](Tests/FieldParallel.cs).
 
+Der zweite Dateiadapter `DraftFile` verpackt den Text als UTF-8 und Base64 in einer neuen EML-Datei. Der Nachrichtentext kann keine eigenen Kopfzeilen setzen. Die Datei enthält weder Adressen in den Kopfzeilen noch Anhänge. Beide Dateiadapter teilen die Prüfung des Pfads und schreiben in eine neue temporäre Datei im gewählten Ordner. Ein Abbruch vor dem Verschieben verwirft diese Datei.
+
+Nur `OfficeText` bietet die gesonderte Schaltfläche für Word und Excel im Hintergrund. Sie bindet auch das andere aktive Office-Fenster und prüft es vor dem Zugriff erneut. Eine geparkte Stelle besitzt keine Schreibberechtigung. Der Ablauf in [Panel.Jobs.cs](Panel.Jobs.cs) prüft Frist und Änderungen am Beitrag vor der erneuten Anzeige.
+
+## Lokales Browserformular
+
+`dotnet run --project ghost/Tests/GhostChecks.csproj -c Release -- --field-edge ../work/field/edge-beispiel` erwartet einen neuen Ordner und öffnet Microsoft Edge in einem separaten Profil. Der Test prüft die Prozesskennung, das Fenster und das leere Textfeld der lokalen Testseite. Er liest beide Felder nach der Änderung und prüft die Zwischenablage anhand der Änderungsnummer. Das Profil bleibt im Testordner.
+
 ## Lokal prüfen
 
 `dotnet run --project ghost/Tests/GhostChecks.csproj -c Release` führt die lokalen Prüfungen aus.
 
-Für den Integrationstest müssen Word und PowerPoint geschlossen sein. Der Test legt eine eigene Excel-Instanz an, erzeugt drei neue Beispieldokumente und sendet einmal die festen Suchwörter **wind power Germany** an Europe PMC. Nutze einen neuen Ausgabeordner.
+Für den Integrationstest müssen Word und PowerPoint geschlossen sein. Der Test legt eine eigene Excel-Instanz an, erzeugt drei neue Beispieldokumente und sendet einmal die festen Suchwörter **wind power Germany** an Europe PMC und die öffentlichen Artikelnummern an PubMed. Nutze einen neuen Ausgabeordner.
 
 ```powershell
 dotnet run --project ghost/Tests/GhostChecks.csproj -c Release -- --field-parallel ../work/field/beispiel-01

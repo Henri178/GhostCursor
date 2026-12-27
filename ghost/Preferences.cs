@@ -10,13 +10,16 @@ internal sealed class Preferences
   internal static string Location => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
     "GhostCursor", "choices-v1.json");
   private readonly string? path;
+  private readonly bool enabled;
   private readonly Dictionary<Key, Count> counts = [];
   private readonly record struct Key(Tool Source, Tool? Via, Tool Target, TaskKind Kind, Topic Topic = Topic.General);
   private record Count(Key Path, int Yes, int No);
   internal bool StorageError { get; private set; }
 
-  internal Preferences(string? path = null)
+  internal Preferences(string? path = null,bool enabled=true)
   {
+    this.enabled=enabled;
+    if(!enabled)return;
     this.path = path;
     if (path == null) return;
     try
@@ -46,6 +49,7 @@ internal sealed class Preferences
 
   internal void Learn(IReadOnlyList<Tool> route, TaskKind kind, bool accepted, Topic topic = Topic.General)
   {
+    if(!enabled)return;
     foreach (var key in Keys(route, kind, topic))
     {
       var c = counts.GetValueOrDefault(key) ?? new(key, 0, 0);
@@ -79,9 +83,9 @@ internal sealed class Preferences
     return counts.TryGetValue(key,out var c) && c.No >= 3 && c.No >= 3 * (c.Yes + 1);
   }
 
-  internal TaskKind? PreferredOutput(Tool source)
+  internal TaskKind? PreferredOutput(Tool source,Topic topic=Topic.General)
   {
-    var top=counts.Values.Where(c=>c.Path.Source==source && c.Path.Target==Tool.ParallelOutput && c.Yes>=2)
+    var top=counts.Values.Where(c=>c.Path.Source==source && c.Path.Target==Tool.ParallelOutput && c.Path.Topic==topic && c.Yes>=2)
       .OrderByDescending(c=>c.Yes).Take(2).ToArray();
     return top.Length==0 || top.Length==2 && top[0].Yes==top[1].Yes?null:top[0].Path.Kind;
   }

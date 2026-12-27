@@ -140,7 +140,7 @@ internal sealed partial class Panel
       var path = save ? card.LearningPath : null;
       worker.InvokeAsync(() =>
       {
-        profile = new Preferences(path);
+        profile = new Preferences(path,save);
         session = new Session { Style = design, Choices = profile };
         flow = new Flow(profile, calendar ? Outlook.Availability : null, join: join, design: design);
       });
@@ -183,12 +183,13 @@ internal sealed partial class Panel
 
   private async Task Tick()
   {
-    if (!enabled || writing || reading || Environment.TickCount64 < notice) return;
+    if (!enabled || writing || reading || !studio && Environment.TickCount64 < notice) return;
     if(studio)
     {
       // Remember only a handle. No content sampling while Parallel is open.
       var previous=OfficeWindow.GetForegroundWindow();
       if(previous!=self)lastSlides=previous;
+      if(reviewingSlides)card.RefreshSideWrite(previous);
       if(!reviewingSlides)KeepEditorActive(previous!=self && OfficeWindow.Class(previous) is "PPTFrameClass" or "XLMAIN" or "OpusApp");
       return;
     }

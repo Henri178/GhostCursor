@@ -78,6 +78,17 @@ internal sealed partial class Card
       }
       surface.Children.Add(switcher);
     }
+    StackPanel? parked=null;
+    if(job?.Parked is {} pending)
+    {
+      parked=new StackPanel();
+      parked.Children.Add(Label(pending.Review.Label,13,secondary));
+      var row=new WrapPanel {Margin=new(0,4,0,9)};
+      row.Children.Add(Btn("Ziel wieder anzeigen",()=>ParallelCommand?.Invoke("resume")));
+      row.Children.Add(Btn("Ziel verwerfen",()=>ParallelCommand?.Invoke("unpark")));
+      parked.Children.Add(row);
+      surface.Children.Add(parked);
+    }
     var tabs=new WrapPanel();
     int tabCount=0,sourceCount=0;
     void RefreshTabs()
@@ -146,9 +157,9 @@ internal sealed partial class Card
     TextBox? query=null;
     if(job!=null)
     {
-      var section=new Expander {Header="Literatur suchen · Europe PMC",Margin=new(1,2,1,10),FontSize=13};
+      var section=new Expander {Header="Literatur · Europe PMC und PubMed",Margin=new(1,2,1,10),FontSize=13};
       var stack=new StackPanel();
-      stack.Children.Add(Label("Nur die hier eingegebenen Suchwörter gehen an Europe PMC (EMBL-EBI).",13,secondary));
+      stack.Children.Add(Label("Die Suchwörter gehen an Europe PMC. PubMed erhält zum Abgleich nur die öffentlichen Artikelnummern.",13,secondary));
       var row=new DockPanel {Margin=new(0,6,0,0)};
       search=Btn("Suchen",()=>ParallelCommand?.Invoke("search"));
       DockPanel.SetDock(search,Dock.Right);
@@ -164,6 +175,7 @@ internal sealed partial class Card
     updateParallel=()=>
     {
       RefreshTabs();
+      if(parked!=null && job?.Parked==null)parked.Visibility=Visibility.Collapsed;
       if(search!=null && query!=null)
       {
         search.Content=job?.Search!=null?"Stoppen":"Suchen";
@@ -198,7 +210,10 @@ internal sealed partial class Card
     root.Children.Add(bottom);
   }
 
-  internal void ReviewText(TextReview review,Action accept,Action discard)
+  private Action<nint>? sideWrite;
+  internal void ClearSideWrite()=>sideWrite=null;
+  internal void RefreshSideWrite(nint handle)=>sideWrite?.Invoke(handle);
+  internal void ReviewText(TextReview review,Action accept,Action discard,Action? park=null,Action<OfficeWindow>? beside=null)
   {
     Header(true,studio:true);
     Width=Math.Min(504,SystemParameters.WorkArea.Width-24);
@@ -210,10 +225,34 @@ internal sealed partial class Card
     content.Children.Add(title);
     content.Children.Add(new Border {Background=Brushes.White,Padding=new(14),CornerRadius=new(13),
       Child=Label(review.Body,14)});
-    var hint=Label(review.MoveAway?"In diesem Dokument an eine andere Stelle wechseln. Die Vorschau gilt zwei Minuten.":
+    var hint=Label(review.MoveAway?"Erst eine andere Stelle im Ziel wählen. Du kannst dann in Word, Excel oder PowerPoint weiterarbeiten. Das Ziel bleibt ab Auswahl zwei Minuten gültig.":
       "Die Vorschau gilt zwei Minuten.",13,secondary);
     hint.Margin=new(0,9,0,12);
     content.Children.Add(hint);
+    if(park!=null && beside!=null && review.OtherApp is {} app)
+    {
+      var options=new DockPanel {Margin=new(0,0,0,6)};
+      var hold=Btn("Ziel parken",park);
+      hold.Focusable=false;
+      hold.Margin=new(0,0,6,0);
+      options.Children.Add(hold);
+      OfficeWindow? other=null;
+      var side=Btn(app=="WINWORD"?"Nebenbei in Word":"Nebenbei in Excel",()=>
+      {
+        if(other!=null && other.Handle==OfficeWindow.GetForegroundWindow())beside(other);
+      });
+      side.Focusable=false;
+      side.ToolTip="Nur bei einer anderen aktiven Office-App. Die Eingabeposition bleibt dort.";
+      options.Children.Add(side);
+      sideWrite=handle=>
+      {
+        try { other=OfficeWindow.Inspect(handle); }
+        catch { other=null; }
+        side.IsEnabled=other!=null && other.App!=app;
+      };
+      sideWrite(OfficeWindow.GetForegroundWindow());
+      root.Children.Add(options);
+    }
     var row=new DockPanel();
     var cancel=Btn("Verwerfen",discard);
     cancel.Margin=new(0,0,6,0);

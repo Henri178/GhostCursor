@@ -22,6 +22,33 @@ internal sealed record SlidePage(Tool Source, string Heading, string[] Points)
 
 internal static class Storyboard
 {
+  private sealed record ShapeState(int Id,float X,float Y,float Width,float Height,float Angle,
+    int Color,string? Text,string? Face,float Size,int Bold,int Italic);
+  private static ShapeState Snapshot(object item,string? expected)
+  {
+    dynamic shape=item;
+    dynamic? text=expected==null?null:shape.TextFrame.TextRange;
+    if(text is not null && (string)text.Text!=expected)throw new InvalidOperationException();
+    return new((int)shape.Id,(float)shape.Left,(float)shape.Top,(float)shape.Width,(float)shape.Height,
+      (float)shape.Rotation,text==null?(int)shape.Fill.ForeColor.RGB:(int)text.Font.Color.RGB,
+      expected,text==null?null:(string)text.Font.Name,text==null?0:(float)text.Font.Size,
+      text==null?0:(int)text.Font.Bold,text==null?0:(int)text.Font.Italic);
+  }
+
+  // Office returns COLORREF with red in the low byte.
+  internal static int Ink(int background,int preferred)
+  {
+    static double Channel(int value)
+    {
+      double c=(value&255)/255d;
+      return c<=.04045?c/12.92:Math.Pow((c+.055)/1.055,2.4);
+    }
+    static double Light(int color)=>.05+.2126*Channel(color)+.7152*Channel(color>>8)+.0722*Channel(color>>16);
+    double a=Light(background),b=Light(preferred);
+    if(Math.Max(a,b)/Math.Min(a,b)>=4.5)return preferred;
+    return 1.05/a>a/.05?0xFFFFFF:0;
+  }
+
   // Use only complete, bounded excerpts. The preview and Office use the same
   // pages, with no second model pass or extra read of any source.
   internal static Draft? Prepare(Sample[] sources, Design design)
@@ -61,18 +88,23 @@ internal static class Storyboard
         anchor==null && pages.Length is <2 or >5 || !valid() || !Matches()) throw new InvalidOperationException();
     dynamic view = dest.Window.Bind();
     var added = new List<object>();
-    var owned=new Dictionary<int,List<(int Id,string? Text)>>();
-    bool Untouched(object item)
+    var owned=new Dictionary<int,List<ShapeState>>();
+    var backgrounds=new Dictionary<int,int>();
+    bool Untouched(object item,bool detailed=false)
     {
       dynamic slide=item;
       int id=slide.SlideID;
       if((int)view.View.Slide.SlideID==id || !owned.TryGetValue(id,out var shapes) ||
          (int)slide.Shapes.Count!=shapes.Count)return false;
+      if(detailed && backgrounds.TryGetValue(id,out var background) &&
+        ((int)slide.Background.Fill.Type!=1 || (int)slide.Background.Fill.ForeColor.RGB!=background ||
+         (int)slide.DisplayMasterShapes!=0 || (int)slide.FollowMasterBackground!=0))return false;
       for(int i=0;i<shapes.Count;i++)
       {
         dynamic shape=slide.Shapes[i+1];
-        var (expected,text)=shapes[i];
-        if((int)shape.Id!=expected || (text!=null && (string)shape.TextFrame.TextRange.Text!=text))return false;
+        var expected=shapes[i];
+        if((int)shape.Id!=expected.Id || (detailed ? Snapshot((object)shape,expected.Text)!=expected :
+          expected.Text!=null && (string)shape.TextFrame.TextRange.Text!=expected.Text))return false;
       }
       return true;
     }
@@ -86,8 +118,12 @@ internal static class Storyboard
       dynamic master=slides[dest.Index].Design.SlideMaster;
       string titleFont=style.Font,bodyFont="Aptos";
       float inset=.075f;
+      int paper=0xFFFFFF;
+      int TextColor(int color)=>Ink(paper,color);
       if(style.Look==Look.Native)
       {
+        dynamic fill=master.Background.Fill;
+        if((int)fill.Type==1 && (float)fill.Transparency==0)paper=(int)fill.ForeColor.RGB;
         dynamic fonts=master.Theme.ThemeFontScheme;
         string major=fonts.MajorFont(1).Name,minor=fonts.MinorFont(1).Name;
         if(!string.IsNullOrWhiteSpace(major))titleFont=major;
@@ -95,7 +131,7 @@ internal static class Storyboard
         if((int)master.Shapes.HasTitle==-1)
           inset=Math.Clamp((float)master.Shapes.Title.Left/w,.05f,.1f);
       }
-      void Guard()
+      void Guard(bool detailed=false)
       {
         if (!valid() || (string)view.Presentation.FullName != dest.Document ||
             (int)slides.Count != original + added.Count || (int)slides[dest.Index].SlideID != dest.Id ||
@@ -108,7 +144,7 @@ internal static class Storyboard
         if(anchor==null && added.Count==0 && (int)view.View.Slide.SlideID!=dest.Id)
           throw new InvalidOperationException("Folie gewechselt");
         for(int i=0;i<added.Count;i++)
-          if((int)slides[dest.Index+i+1].SlideID!=(int)((dynamic)added[i]).SlideID || !Untouched(added[i]))
+          if((int)slides[dest.Index+i+1].SlideID!=(int)((dynamic)added[i]).SlideID || !Untouched(added[i],detailed))
             throw new InvalidOperationException("Folie geändert oder übernommen");
       }
       if (!Matches()) throw new InvalidOperationException();
@@ -117,25 +153,25 @@ internal static class Storyboard
         Guard();
         dynamic slide = slides.Add(dest.Index + added.Count + 1, 12);
         added.Add((object)slide);
-        var created=new List<(int Id,string? Text)>();
+        var created=new List<ShapeState>();
         owned.Add((int)slide.SlideID,created);
         Guard();
         slide.DisplayMasterShapes=0;
         slide.FollowMasterBackground = 0;
         slide.Background.Fill.Solid();
-        slide.Background.Fill.ForeColor.RGB = 0xFFFFFF;
+        slide.Background.Fill.ForeColor.RGB = paper;
+        backgrounds.Add((int)slide.SlideID,paper);
         int accent = style.Look == Look.Native
           ? (int)master.Theme.ThemeColorScheme.Colors(5).RGB : style.Palette[0];
         dynamic rule = slide.Shapes.AddShape(1, w*inset,h*.104f,w*.055f,h*.009f);
-        created.Add(((int)rule.Id,null));
         rule.Line.Visible = 0;
         rule.Fill.Solid();
         rule.Fill.ForeColor.RGB = accent;
+        created.Add(Snapshot((object)rule,null));
         void Box(string value, float x, float y, float width, float height, float size, int color, bool bold)
         {
-          if((int)view.View.Slide.SlideID==(int)slide.SlideID)throw new InvalidOperationException("Folie übernommen");
+          if(!valid() || (int)view.View.Slide.SlideID==(int)slide.SlideID)throw new InvalidOperationException("Folie übernommen");
           dynamic shape = slide.Shapes.AddTextbox(1,w*x,h*y,w*width,h*height);
-          created.Add(((int)shape.Id,value));
           dynamic frame = shape.TextFrame;
           frame.AutoSize = 0;
           frame.WordWrap = -1;
@@ -143,7 +179,7 @@ internal static class Storyboard
           dynamic range = frame.TextRange;
           range.Text = value;
           range.Font.Name = bold ? titleFont : bodyFont;
-          range.Font.Color.RGB = color;
+          range.Font.Color.RGB = TextColor(color);
           range.Font.Size = h*size;
           range.Font.Bold = bold ? -1 : 0;
           range.ParagraphFormat.Bullet.Visible = 0;
@@ -157,7 +193,7 @@ internal static class Storyboard
             range.Font.Size=Math.Max(minimum,before-1);
             if((float)range.Font.Size>=before)throw new InvalidOperationException();
           }
-          if ((string)range.Text != value) throw new InvalidOperationException("Text prüfen");
+          created.Add(Snapshot((object)shape,value));
         }
         Box($"{added.Count:00}   /   {pages.Length:00}",inset+.075f,.088f,.32f,.048f,.031f,0x645344,true);
         Box(page.Heading,inset,.18f,1-2*inset,.24f,.075f,0x302117,true);
@@ -167,11 +203,12 @@ internal static class Storyboard
           // reduce contrast for the number or the source statement.
           Box(number,inset-.007f,.43f,.43f,.29f,.19f,0x302117,true);
           Box(page.Points[0],.52f,.49f,.40f,.32f,.054f,0x453526,false);
+          if(!valid())throw new InvalidOperationException();
           dynamic underline=slide.Shapes.AddShape(1,w*inset,h*.81f,w*(1-2*inset),h*.006f);
-          created.Add(((int)underline.Id,null));
           underline.Line.Visible=0;
           underline.Fill.Solid();
           underline.Fill.ForeColor.RGB=accent;
+          created.Add(Snapshot((object)underline,null));
           continue;
         }
         float step = .47f / page.Points.Length;
@@ -182,12 +219,12 @@ internal static class Storyboard
           Box(page.Points[i],inset+.075f,top,1-2*inset-.075f,step*.94f,page.Points.Length == 1 ? .065f : .046f,0x453526,false);
         }
       }
-      Guard();
+      Guard(true);
     }
     catch
     {
       foreach (object slide in added.AsEnumerable().Reverse())
-        try { if(Untouched(slide))((dynamic)slide).Delete(); } catch { /* Never delete on an uncertain read. */ }
+        try { if(Untouched(slide,true))((dynamic)slide).Delete(); } catch { /* Never delete on an uncertain read. */ }
       throw;
     }
     finally { Marshal.ReleaseComObject(view); }

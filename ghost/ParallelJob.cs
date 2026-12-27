@@ -1,10 +1,25 @@
 namespace GhostCursor;
 
+internal sealed record ParkedTarget(nint Handle,WorkItem Item,TextReview Review,string Note,string? Revision)
+{
+  internal bool Current(ParallelPlan plan)=>Review.Remaining>0 && plan.Note==Note && plan.Revision==Revision;
+}
+
 internal sealed class ParallelJob(int number,ParallelPlan plan,Dictionary<WorkItem,byte[]> files)
 {
   internal int Number=>number;
   internal ParallelPlan Plan=>plan;
   internal Dictionary<WorkItem,byte[]> Files=>files;
+  private readonly CancellationTokenSource lifetime=new();
+  internal CancellationToken Lifetime=>lifetime.Token;
+  internal ParkedTarget? Parked;
+  internal void Discard()
+  {
+    Cancel();
+    Parked=null;
+    lifetime.Cancel();
+    lifetime.Dispose();
+  }
   internal string Query="";
   internal string Status="Lokal vorbereitet";
   internal CancellationTokenSource? Search;
@@ -32,7 +47,7 @@ internal sealed partial class Panel
     }
     using var cancel=new CancellationTokenSource();
     job.Search=cancel;
-    WorkStatus("Europe PMC wird durchsucht …");
+    WorkStatus("Suche und Abgleich mit PubMed …");
     try
     {
       var result=await Literature.Search(job.Query.Trim(),cancel.Token);
@@ -42,7 +57,7 @@ internal sealed partial class Panel
     }
     catch(ArgumentException) { job.Status="Ein bis sechs Suchwörter eingeben"; }
     catch(Exception) when(cancel.IsCancellationRequested) { return; }
-    catch { job.Status="Keine passenden Belege oder Dienst nicht erreichbar"; }
+    catch { job.Status="Kein bestätigter Beleg oder Dienst nicht erreichbar"; }
     finally
     {
       if(job.Search==cancel)

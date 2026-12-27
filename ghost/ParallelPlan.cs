@@ -21,6 +21,7 @@ internal sealed record WorkInput(SourceText[] Sources, Design Style, TaskKind Go
     return Drafts.Allowed(text) ? new([new(Tool.Excel,text)],style,TaskKind.ChartTable,false,Data:data) : null;
   }
 
+  internal Topic OutputTopic=>Data is {} grid ? Preferences.Shape(grid) : Topic.General;
   internal bool AllowProvider => CanAsk && Sources.Length == 1 && Data == null &&
     Sources[0].App is Tool.Word or Tool.Browser or Tool.Notes or Tool.Opensky &&
     Drafts.Allowed(Sources[0].Text) && !TextTable.LooksLikeTable(Sources[0].Text);
@@ -81,7 +82,7 @@ internal sealed class ParallelPlan
     var pick = next==Tool.Word && Input.Data!=null ? Items.FirstOrDefault(x=>x.Kind==TaskKind.Brief) : Items.FirstOrDefault(x=>Fits(next,x.Kind));
     if(pick!=null) Current=pick;
   }
-  internal bool CanAsk => Waiting==null && Variant==null && Input.AllowProvider && Current.ModelTask!=null;
+  internal bool CanAsk => Current.Name!="Fundstellen" && Waiting==null && Variant==null && Input.AllowProvider && Current.ModelTask!=null;
   internal int Begin(int id)
   {
     if(!CanAsk || id<=serial) throw new InvalidOperationException();

@@ -30,6 +30,7 @@ internal static class Check
         review.Commit(()=>true);
         return 0;
       }
+      if(args is ["--field-edge",var edgeFolder]) return FieldEdge.Run(edgeFolder);
       if(args is ["--field-parallel",var parallelFolder]) return FieldParallel.Run(parallelFolder);
       if(args is ["--field-slides",var slidesFolder]) return FieldSlides.Run(slidesFolder);
       if(args is ["--field-mail",var mailFolder]) return FieldMail.Run(mailFolder);

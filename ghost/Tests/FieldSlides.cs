@@ -241,6 +241,22 @@ internal static class FieldSlides
       try { Storyboard.Insert(first,draft,Design.Default,()=>Active() && (int)slides.Count==initial); }
       catch(InvalidOperationException) { cancelled=true; }
       Test("Abbruch entfernt nur die unberührte Ergänzung",cancelled && (int)slides.Count==initial);
+      bool moved=false,kept=false;
+      bool Reposition()
+      {
+        if(!moved && (int)slides.Count>initial && (int)slides[2].Shapes.Count>=3)
+        {
+          slides[2].Shapes[3].Left=147f;
+          moved=true;
+          return false;
+        }
+        return Active();
+      }
+      try { Storyboard.Insert(first,draft,Design.Default,Reposition); }
+      catch(InvalidOperationException) { kept=true; }
+      Test("Nur verschobener Titel überlebt den Abbruch",moved && kept && (int)slides.Count==initial+1 &&
+        Math.Abs((float)slides[2].Shapes[3].Left-147f)<.1f);
+      initial=(int)slides.Count;
       bool takeover=false,stopped=false;
       bool Adopt()
       {

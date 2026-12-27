@@ -15,10 +15,14 @@ internal sealed partial class Panel
   private void RememberOutput(ParallelPlan plan,WorkItem item)
   {
     if(plan.Items.Contains(item) && item.Name!="Fundstellen")
-      profile.Learn([plan.Input.Sources[0].App,Tool.ParallelOutput],item.Kind,true);
+      profile.Learn([plan.Input.Sources[0].App,Tool.ParallelOutput],item.Kind,true,plan.Input.OutputTopic);
   }
   private void ShowJob(ParallelJob job)
   {
+    if(job.Parked is {} target && !target.Current(job.Plan))job.Parked=null;
+    notice=0;
+    var active=OfficeWindow.GetForegroundWindow();
+    KeepEditorActive(active!=self && OfficeWindow.Class(active) is "PPTFrameClass" or "XLMAIN" or "OpusApp");
     work=job.Plan;
     workHint=job.Status;
     confirmUntil=0;
@@ -42,7 +46,7 @@ internal sealed partial class Panel
     ++parallelId;
     work=null;
     pendingSheet=null;recentApp=null;
-    foreach(var job in jobs)job.Cancel();
+    foreach(var job in jobs)job.Discard();
     jobs.Clear();
     studio=false;
     confirmUntil=0;
@@ -97,7 +101,7 @@ internal sealed partial class Panel
         return copy;
       });
       if(input==null) throw new InvalidOperationException();
-      var preferred=await worker.InvokeAsync(()=>profile.PreferredOutput(input.Sources[0].App));
+      var preferred=await worker.InvokeAsync(()=>profile.PreferredOutput(input.Sources[0].App,input.OutputTopic));
       int number=++nextJob;
       var batch=await Task.Run(()=>
       {
@@ -151,6 +155,8 @@ internal sealed partial class Panel
     if(action!="forget")confirmUntil=0;
     switch(action)
     {
+      case "resume": ResumeTarget(ActiveJob);return;
+      case "unpark": ActiveJob.Parked=null;ActiveJob.Status="Ziel verworfen";ShowJob(ActiveJob);return;
       case "search": Search(ActiveJob);return;
       case "back": BackToLive();return;
       case "text": ReviewText();return;
@@ -164,7 +170,7 @@ internal sealed partial class Panel
         }
         if(jobs.Count==1) { ResetWork();BackToLive();return; }
         if(plan.Waiting!=null)Send(new {kind="cancel",parallel=true,version});
-        ActiveJob.Cancel();
+        ActiveJob.Discard();
         jobs.Remove(ActiveJob);
         ShowJob(jobs[^1]);return;
       case "cancel":
@@ -203,19 +209,28 @@ internal sealed partial class Panel
         try
         {
           string ext=item.Extension;
-          var dialog=new SaveFileDialog {DefaultExt=ext,AddExtension=true,OverwritePrompt=false,
-            Filter=ext==".pptx"?"PowerPoint (*.pptx)|*.pptx":"Word (*.docx)|*.docx|Editor (*.txt)|*.txt",
-            Title="Als neue Datei speichern",FileName="GhostCursor - "+item.Name+ext};
+          var dialog=new SaveFileDialog {AddExtension=false,OverwritePrompt=false,
+            Filter=ext==".pptx"?"PowerPoint (*.pptx)|*.pptx":"Word (*.docx)|*.docx|Editor (*.txt)|*.txt"+
+              (item.Kind==TaskKind.Reply?"|Mailentwurf (*.eml)|*.eml":""),
+            Title="Als neue Datei speichern",FileName="GhostCursor - "+item.Name};
           if(dialog.ShowDialog(card)!=true || plan!=work || !enabled) return;
+          string destination=dialog.FileName;
+          if(string.IsNullOrEmpty(Path.GetExtension(destination)))
+            destination+=dialog.FilterIndex switch { 2=>".txt",3=>".eml",_=>ext };
+          if(item.Kind==TaskKind.Reply && dialog.FilterIndex==3)
+          {
+            ReviewFile(plan,item,note,new DraftFile(destination));
+            return;
+          }
           if(ext==".docx" && dialog.FilterIndex==2)
           {
-            ReviewFile(plan,item,note,new EditorFile(dialog.FileName));
+            ReviewFile(plan,item,note,new EditorFile(destination));
             return;
           }
           var bytes=note.Length==0 && preparedFiles.TryGetValue(item,out var ready) ? ready :
             await Task.Run(()=>ParallelDocuments.Build(item,plan.Input.Style,note));
           if(plan!=work || !enabled || plan.ForExport!=item || plan.Note!=note) return;
-          ParallelDocuments.SaveNew(dialog.FileName,item,bytes);
+          ParallelDocuments.SaveNew(destination,item,bytes);
           await worker.InvokeAsync(()=>RememberOutput(plan,item));
           WorkStatus("Neue Datei gespeichert");
         }

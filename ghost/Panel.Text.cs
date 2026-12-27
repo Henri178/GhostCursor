@@ -26,6 +26,9 @@ internal sealed partial class Panel
     }
     nint handle=OfficeWindow.GetForegroundWindow();
     if(handle==self)handle=lastSlides;
+    parkReview=null;
+    card.ClearSideWrite();
+    ActiveJob.Parked=null;
     var id=placement.Reset();
     reviewingSlides=studio=true;
     KeepEditorActive(true);
@@ -49,9 +52,7 @@ internal sealed partial class Panel
       if(!placement.Active(id) || plan!=work || !enabled)return;
       if(!InPresentation(handle))throw new InvalidOperationException();
       lastSlides=handle;
-      card.ReviewText(review,()=>ApproveText(id,handle,plan,item,review),()=>ReviewSlides(-1));
-      await Task.Delay(TimeSpan.FromMinutes(2),preparation!.Token);
-      if(placement.Active(id) && !writing)ReviewNotice("Vorschau abgelaufen · Ziel erneut wählen");
+      await PresentText(id,ActiveJob,new(handle,item,review,plan.Note,plan.Revision));
     }
     catch(OperationCanceledException) { }
     catch
@@ -60,7 +61,7 @@ internal sealed partial class Panel
     }
   }
 
-  private async void ReviewFile(ParallelPlan plan,WorkItem item,string note,EditorFile target)
+  private async void ReviewFile(ParallelPlan plan,WorkItem item,string note,ITextTarget target)
   {
     var id=placement.Reset();
     string body=item.Body+(string.IsNullOrWhiteSpace(note)?"":"\n\n"+note);
@@ -73,7 +74,7 @@ internal sealed partial class Panel
     if(placement.Active(id) && !writing)ReviewNotice("Vorschau abgelaufen · Neu speichern");
   }
 
-  private async void ApproveText(long id,nint handle,ParallelPlan plan,WorkItem item,TextReview review)
+  private async void ApproveText(long id,nint handle,ParallelPlan plan,WorkItem item,TextReview review,OfficeWindow? beside=null)
   {
     if(!enabled || writing || work!=plan || !placement.Active(id) || !review.Claim())return;
     writing=placingSlides=true;
@@ -82,7 +83,10 @@ internal sealed partial class Panel
     {
       await worker.InvokeAsync(()=>
       {
-        review.Commit(()=>placement.Active(id) && (handle==0 || InPresentation(handle)));
+        bool Focused()=>beside==null ? handle==0 || InPresentation(handle) :
+          review.OtherApp!=null && beside.App!=review.OtherApp && OfficeWindow.GetForegroundWindow()==beside.Handle &&
+          OfficeWindow.Inspect(beside.Handle)==beside;
+        review.Commit(()=>placement.Active(id) && Focused());
         if(handle==0 || OfficeWindow.Inspect(handle)?.App is "WINWORD" or "EXCEL")
           RememberOutput(plan,item);
       });

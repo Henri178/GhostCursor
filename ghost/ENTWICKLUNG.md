@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.6 für Windows
+# GhostCursor 0.6.0-preview.7 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -8,6 +8,14 @@ Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Dat
 
 ## Neu in dieser Vorschau
 
+### Im anderen Programm weiterschreiben
+
+Wenn du die Einfügestelle in Word oder Excel geprüft hast, wähle im selben Dokument einen anderen Absatz oder eine andere Zelle. Du kannst jetzt in einer anderen Office-App weiterarbeiten. Ist etwa PowerPoint vorn, schreibt **Nebenbei in Excel** den sichtbaren Text in die zuvor geprüfte Zelle. **Nebenbei in Word** ergänzt einen vorgemerkten Absatz. Die andere Office-App muss während des Vorgangs vorn bleiben. Bei einem Konflikt prüfe beide Fenster.
+
+Mit **Ziel parken** kannst du pro Auftrag eine Word- oder Excel-Stelle zurückstellen. **Ziel wieder anzeigen** zeigt den vorgemerkten Text erneut. Die zwei Minuten beginnen bei der ursprünglichen Zielwahl. Ändert sich dein Beitrag oder der bearbeitete Text, wähle das Ziel erneut. Eine neue Textzielprüfung für diesen Auftrag ersetzt die bisherige Stelle. **Ziel verwerfen** lässt den Entwurf stehen.
+
+Die Befehle funktionieren in der Leiste und bei erkannten lokalen Sprachbefehlen. „Ghost, zeig mir Auftrag zwei“, „Ghost, lieber als E-Mail“, „Ghost, zeig mir den Bericht“ und „Ghost, zeig mir die Folien“ wechseln zu vorhandenen Entwürfen. Mit „Ghost, Ziel parken“ und „Ghost, Ziel wieder anzeigen“ wechselst du zwischen Textvorschau und Auftrag. „Ghost, stopp die Recherche“ beendet die Suche des aktuellen Auftrags. Zur Freigabe musst du die Vorschau selbst bestätigen.
+
 ### Excel, Word und mehrere Aufträge
 
 1. Markiere in Excel eine zusammenhängende Tabelle mit Beschriftungen und Zahlen. Öffne **Parallel → Bericht**. Du kannst zwischen Tabelle, Bericht, Folien und Mail wechseln. Die Daten entsprechen dem Zeitpunkt der Auswahl.
@@ -16,21 +24,21 @@ Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Dat
 4. In Excel wählst du eine einzelne leere, sichtbare Standard- oder Textzelle außerhalb einer Tabelle. Nutze **Textziel prüfen** oder **Ghost Excel hier** und wechsle im selben Blatt in eine andere Zelle. Wähle nur ein Arbeitsblatt aus. Erst **Zelle füllen** schreibt den Text. Der gesamte Text landet in einer einzigen Zelle. Du kannst die Spaltenbreite und den Zeilenumbruch danach selbst einstellen.
 5. Mit **Ghost Vorschau abbrechen** verwirfst du die aktuelle Einfügestelle. Eine neue Vorschau ersetzt die vorherige. Bei einem Konflikt prüfe das Dokument vor einem neuen Versuch. Die Prüfungen und der einzelne Office-Schreibzugriff sind getrennte Schritte. Gleichzeitige Änderungen im letzten Augenblick können unentdeckt bleiben.
 
-Über **Im Hintergrund** und **+** bei einer weiteren erkannten Auswahl hältst du bis zu vier Aufträge offen. Die Schaltflächen oben wechseln den Auftrag. Jeder hat seinen eigenen Beitrag und eigene Fundstellen. **Löschen** zweimal entfernt den gewählten Auftrag, **Pause** verwirft alle. Eine Modellanfrage für Parallel und eine Einfügevorschau sind jeweils zur selben Zeit möglich. Bei aktivierter Speicherung merkt sich das aktuelle Projekt die verwendeten Ausgabearten als lokale Zähler. Nach zwei gleichartigen Ausgaben kann die häufigste Variante vorausgewählt werden.
+Über **Im Hintergrund** und **+** bei einer weiteren erkannten Auswahl hältst du bis zu vier Aufträge offen. Die Schaltflächen oben wechseln den Auftrag. Jeder hat seinen eigenen Beitrag und eigene Fundstellen. **Löschen** zweimal entfernt den gewählten Auftrag, **Pause** verwirft alle. Eine Modellanfrage und eine sichtbare Einfügevorschau sind jeweils zur selben Zeit möglich. Bei aktiviertem Lernen merkt sich das aktuelle Projekt die verwendeten Ausgabearten als lokale Zähler. Bei Excel unterscheidet es Zeitreihen und Kategorien mit einer oder mehreren Datenreihen. Nach zwei gleichartigen Ausgaben kann die häufigste Variante vorausgewählt werden.
 
 ### Öffentliche Literatur
 
-Öffne **Literatur suchen · Europe PMC**. Gib selbst ein bis sechs Suchwörter ein, etwa **wind power Germany**. Mit **Suchen** übermittelst du die Suchwörter an Europe PMC bei EMBL-EBI. **Stoppen** verwirft eine laufende Suche. Du kannst währenddessen an einem anderen Auftrag arbeiten. Öffne danach **Fundstellen** für bis zu drei datierte Abstract-Ausschnitte. Pro Auftrag sind drei erfolgreiche Suchen möglich.
+Öffne **Literatur · Europe PMC und PubMed**. Gib selbst ein bis sechs Suchwörter ein, etwa **wind power Germany**. Mit **Suchen** übermittelst du die Suchwörter an Europe PMC bei EMBL-EBI. Für die Textprüfung gehen bis zu zehn öffentliche Artikelnummern an PubMed bei NCBI. **Stoppen** verwirft eine laufende Suche. Du kannst währenddessen an einem anderen Auftrag arbeiten. Öffne danach **Fundstellen** für bis zu drei datierte Abstract-Ausschnitte. Pro Auftrag sind drei erfolgreiche Suchen möglich.
 
-Die Suche prüft die Suchwörter im Abstract, die Kennung und das Erstpublikationsdatum. Gegenläufige englische Begriffe lösen einen Hinweis aus. Prüfe im Original, ob Messgröße, Zeitraum und Vergleichsgruppe zusammenpassen. Für den gewählten Ausschnitt gibt es die Textvorschau und den Word-Export.
+Die Suche prüft die Suchwörter im Abstract, die Kennung und das Erstpublikationsdatum. Sie gleicht die Kennung, den Titel und den Belegsatz mit [PubMed](https://pmc.ncbi.nlm.nih.gov/tools/get-metadata/) ab. Das ist eine Kontrolle derselben Veröffentlichung. Ein Treffer fehlt, wenn der Satz abweicht oder der Abgleich scheitert. Zwei verschiedene Auszüge mit gegenläufigen englischen Begriffen können einen nummerierten Prüfhinweis auslösen. Prüfe im Original, ob Messgröße, Zeitraum und Vergleichsgruppe zusammenpassen. Für den gewählten Ausschnitt gibt es die Textvorschau und den Word-Export.
 
 ### Weitere Ziele
 
-Mit **Textziel prüfen** kannst du bei aktivierter Feldübergabe ein fokussiertes leeres Browser-Textfeld prüfen oder einen Mailtext in einem neuen Entwurfsfenster im klassischen Outlook öffnen. Die Mail startet ohne Empfänger. Für einen Code-Editor wähle **Speichern unter … → Editor (*.txt)**, gib einen neuen Namen ein und prüfe die Dateivorschau. Der [Beispieladapter](ADAPTER.md) beschreibt die Schnittstelle.
+Mit **Textziel prüfen** kannst du bei aktivierter Feldübergabe ein fokussiertes leeres Browser-Textfeld prüfen oder einen Mailtext in einem neuen Entwurfsfenster im klassischen Outlook öffnen. Die Mail startet ohne Empfänger. Du kannst auch im Reiter **Mail** über **Speichern unter … → Mailentwurf (*.eml)** eine lokale Datei wählen und **Entwurf speichern** bestätigen. Sie enthält nur den Nachrichtentext und öffnet kein Mailprogramm. Ob die Datei als bearbeitbarer Entwurf geöffnet wird, hängt vom Mailprogramm ab. Für einen Code-Editor wähle **Speichern unter … → Editor (*.txt)**, gib einen neuen Namen ein und prüfe die Dateivorschau. Der [Beispieladapter](ADAPTER.md) beschreibt die Schnittstelle.
 
 Mit der [optionalen VS-Code-Erweiterung](vscode/README.md) kannst du vor dem Export eine leere Zeile im offenen Dokument reservieren. Wähle **GhostCursor: Leere Zeile vormerken → Auf nächsten Export warten** und den Zielordner. Schreibe im selben Dokument weiter. Speichere aus GhostCursor eine neue Datei wie **GhostCursor - Bericht.txt** in diesen Ordner. In VS Code prüfst du den Text über die Statusleiste und bestätigst die Einfügung. Das Zeitfenster beträgt zwei Minuten. Die Freigabe für die Datei und die für den Editor gelten jeweils für einen Vorgang.
 
-Im Stil **Office** orientiert sich die Folienserie an der Überschrifts- und Textschrift, der Akzentfarbe und dem linken Titelrand des Zielmasters. Sie nutzt einen weißen Hintergrund und prüft den Platz mit PowerPoints Textmaßen.
+Im Stil **Office** orientiert sich die Folienserie an der Überschrifts- und Textschrift, der Akzentfarbe und dem linken Titelrand des Zielmasters. Sie übernimmt einfarbige, deckende Masterhintergründe und passt die Schriftfarbe an. Bei anderen Hintergründen verwendet sie Weiß. Grafiken aus dem Master sind ausgeblendet. PowerPoints Textmaße helfen bei der Prüfung des Platzes.
 
 ## Seit Vorschau 5
 

@@ -1,5 +1,17 @@
 # GhostCursor im Praxistest
 
+## Vorschau 7 · Zwei Programme auf demselben Desktop
+
+Der [Test über die Bedienoberfläche](Tests/FieldReview.cs) erstellte zwei Aufträge für einen Jahresvergleich. Nach dem Wechsel zum zweiten Auftrag wurde das geparkte Ziel des ersten wieder angezeigt. Bei aktiver PowerPoint-Präsentation ergänzte die gesonderte Schaltfläche den Bericht in Excel. Der Windows-Fokusmonitor registrierte dabei keinen Wechsel. Eine vorher absichtlich belegte Zelle behielt ihren Inhalt. Das erneute Öffnen der Präsentation bestätigte beide Datenreihen und die eingefügten Folien. Alle 30 Prüfungen bestanden.
+
+Im [Word- und Excel-Versuch](Tests/FieldParallel.cs) ergänzte ein Office-Thread einen freien Absatz in Word. Ein zweiter Thread bearbeitete gleichzeitig fünf Zellen einer eigenen Excel-Instanz. Die Eingaben und die Textposition in Word blieben erhalten. Der Versuch enthält außerdem die Prüfung einer Maildatei ohne Empfänger, eine ausdrücklich gestartete Suche nach „wind power Germany“ und die Kontrolle einer Präsentation mit dunklem Master. Beim Prüfen der Suchergebnisse werden Titel und Ausschnitte mit der PubMed-Fassung derselben Publikation verglichen.
+
+Bei einem weiteren [PowerPoint-Test](Tests/FieldSlides.cs) änderte der zweite Zugriff ausschließlich die Position eines Titels. Vor der Korrektur entfernte der Abbruch diese Folie. Nach der Korrektur blieb die Änderung erhalten. Alle 41 Prüfungen bestanden. Das Verfahren prüft ausgewählte Merkmale der Formen. Änderungen an Animationen, Kommentaren oder einzelnen Zeichenformaten können unentdeckt bleiben.
+
+Im [lokalen Edge-Formular](Tests/FieldEdge.cs) blieben das zweite Textfeld und die Zwischenablage unverändert. Die in einem isolierten VS-Code-Profil installierte Erweiterung 0.2.0 bestand elf Prüfungen einschließlich zweier offener Dokumente und des Tabwechsels während der Vorschau.
+
+Die Testtreiber arbeiten mit eigens angelegten Dateien. Die Freigaben stammen aus dem Testablauf. Die Prüfungen ersetzen weder den Versuch mit einer Person am Desktop noch Tests mit einem echten Postfach oder wechselnden Webanwendungen.
+
 ## VS Code · Übergabe in eine vorgemerkte Zeile
 
 Die optionale Erweiterung 0.1.0 wurde in einem isolierten Profil von VS Code 1.150.0 unter Windows installiert. Der [Integrationstest](Tests/editor.cjs) lud den installierten Code im Erweiterungshost und prüfte die drei Befehle. Der Windows-Testtreiber erzeugte mit dem normalen Editor-Adapter einen neuen Bericht im temporären Übergabeordner. Die leere Zielzeile wanderte beim Einfügen einer Überschrift mit. Die Einfügung erhielt den eigenen Text und die Cursorposition.

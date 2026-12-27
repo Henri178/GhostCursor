@@ -106,6 +106,32 @@ internal static class FieldReview
         Ui("1 · Excel",true);
         Ui("2 · Excel");
         test("Beide Aufträge getrennt erreichbar",true);
+        Ui("Bericht",true);
+        FieldEnergy.Front(source);
+        sheet.Range["G7"].Select();
+        Thread.Sleep(520);
+        Ui("Textziel prüfen",true);
+        Ui("Ziel parken");
+        sheet.Range["F7"].Select();
+        Ui("Ziel parken",true);
+        Ui("Ziel wieder anzeigen");
+        Ui("2 · Excel",true);
+        win.Activate();
+        FieldEnergy.Front(target);
+        Direct("Ghost, zeig mir Auftrag eins.");
+        Ui("Ziel wieder anzeigen");
+        Direct("Ghost, Ziel wieder anzeigen.");
+        Ui("Nebenbei in Excel");
+        Thread.Sleep(520);
+        using(var focus=new FieldSlides.Monitor(target.Handle))
+        {
+          Ui("Nebenbei in Excel",true);
+          Ui("Übernommen · Excel · Netzeinspeisung.xlsx · Netzeinspeisung · G7");
+          test("Excel-Eintrag beim Arbeiten in PowerPoint",((string)sheet.Range["G7"].Value2).Contains("Photovoltaik"));
+          test("PowerPoint bleibt durchgehend vorn",focus.Switches==0 && OfficeWindow.GetForegroundWindow()==target.Handle);
+        }
+        Direct("Ghost, lieber als Mail.");
+        Ui("Textziel prüfen");
       }
       finally { Marshal.ReleaseComObject(excel); }
       Ui("Folien",true);
@@ -119,6 +145,8 @@ internal static class FieldReview
         Ui("Einfügestelle in PowerPoint prüfen",true);
         Ui("Nach Folie 1 einfügen");
         Thread.Sleep(150);
+        var active=OfficeWindow.GetForegroundWindow();
+        Console.WriteLine("Review focus: "+(active==target.Handle?"PowerPoint":active==child.MainWindowHandle?"Companion":"other")+" · "+direct.Switches);
         test("Direkte Prüfung ohne Fokuswechsel",direct.Switches==0 && OfficeWindow.GetForegroundWindow()==target.Handle);
       }
       Direct("Ghost Folien abbrechen");

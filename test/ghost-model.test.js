@@ -34,6 +34,29 @@ function hostFixture(generate, additional = {}) {
   return { host, events, send };
 }
 
+test("local job directions switch or park previews without executing actions", () => {
+  const { slideDirection } = require("../app/ghost");
+  for (const [phrase, action] of [
+    ["Ghost, zeig mir Auftrag zwei.", "job:2"],
+    ["Ghost, wechsle zu Auftrag 17", "job:17"],
+    ["Ghost, lieber als Mail", "mail"],
+    ["Ghost, zeig mir den Bericht", "report"],
+    ['"Güßt!" Zeig mir den Bericht', "report"],
+    ["Güßt! Zeig mir den Bericht und senden", -2],
+    ["Güßt! Word hier", undefined],
+    ["Ghost, zeig mir die Folien", "deck"],
+    ["Ghost, stopp die Recherche", "stop-search"],
+    ["Ghost, Ziel parken", "park"],
+    ["Ghost, Ziel wieder anzeigen", "resume"],
+    ["Ghost, Auftrag zwei freigeben", -2],
+    ["Ghost, lieber als Mail senden", -2],
+    ["Ghost, Ziel parken und speichern", -2],
+    ["Ghost, zeig mir Auftrag 0", -2],
+    ["Zeig mir Auftrag zwei", undefined],
+  ])
+    assert.equal(slideDirection(phrase), action, phrase);
+});
+
 test("local slide directions only reserve an anchor and never grant a write", () => {
   const { slideDirection } = require("../app/ghost");
   assert.equal(
@@ -90,6 +113,23 @@ test("local slide directions only reserve an anchor and never grant a write", ()
   const { host, events, send } = hostFixture(() => assert.fail("no inference"));
   assert.equal(host.slides(2), false);
   send({ kind: "state", enabled: true });
+  for (const action of [
+    "approve",
+    "write",
+    "job:0",
+    "job:1 send",
+    "job:99999",
+    "search",
+    null,
+    [],
+  ])
+    assert.equal(host.job(action), false);
+  assert.equal(host.job("job:2"), true);
+  assert.deepEqual(JSON.parse(events.at(-1)), {
+    kind: "job",
+    version: 1,
+    action: "job:2",
+  });
   assert.equal(host.textReview("approve"), false);
   assert.equal(host.textReview("word"), true);
   assert.deepEqual(JSON.parse(events.at(-1)), {
@@ -106,6 +146,7 @@ test("local slide directions only reserve an anchor and never grant a write", ()
     [0, 2, 7, -1].map((index) => ({ kind: "slideReview", version: 1, index })),
   );
   host.pause();
+  assert.equal(host.job("resume"), false);
   assert.equal(host.slides(2), false);
 });
 

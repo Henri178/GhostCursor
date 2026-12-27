@@ -73,6 +73,12 @@ internal sealed partial class Panel
         return;
       }
       if (v != version) return;
+      if(kind=="job")
+      {
+        if(m.TryGetProperty("action",out var action) && action.ValueKind==JsonValueKind.String)
+          DirectJob(action.GetString()!);
+        return;
+      }
       if(kind=="textReview")
       {
         if(m.TryGetProperty("target",out var target))

@@ -18,6 +18,8 @@ internal sealed class TextReview(ITextTarget target,string body,long until)
   internal string Label { get; }=target.Label;
   internal string Action { get; }=target.Action;
   internal bool MoveAway=>target is OfficeText;
+  internal string? OtherApp=>target is OfficeText office ? office.App : null;
+  internal long Remaining=>Math.Max(0,until-Environment.TickCount64);
   internal string Body=>body;
   internal bool Claim()=>Environment.TickCount64<until && Interlocked.CompareExchange(ref consumed,1,0)==0;
   internal void Commit(Func<bool> current)
@@ -35,6 +37,7 @@ internal sealed class OfficeText : ITextTarget
   private readonly object owner,range;
   private readonly string document,address;
   private readonly string? sheetName;
+  internal string App=>window.App;
   private bool Word=>window.App=="WINWORD";
   public string Label { get; }
   public string Action=>Word?"Absatz ergänzen":"Zelle füllen";

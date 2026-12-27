@@ -45,6 +45,10 @@ internal static class FieldParallel
       var plan=ParallelPlan.Prepare(input,default);
       Check(plan.Items.Any(x=>x.Kind==TaskKind.Brief),"Word-Bericht zur Excel-Auswahl");
       var report=plan.Items.Single(x=>x.Kind==TaskKind.Brief).Body;
+      var mail=plan.Items.Single(x=>x.Kind==TaskKind.Reply);
+      var draftFile=new TextReview(new DraftFile(FileAt("Entwurf.eml")),mail.Body,Environment.TickCount64+120000);
+      Check(draftFile.Claim(),"Empfängerloser Mailentwurf aus Jahresvergleich");
+      draftFile.Commit(()=>true);
       Check(report.Contains("Nord") && report.Contains("+14,0"),"Jahresvergleich im Bericht");
       sheet.Range["E2"].Select();
       var cell=OfficeText.Capture(xl);
@@ -81,6 +85,10 @@ internal static class FieldParallel
       sheet=book.Worksheets[2];
       Check((string)sheet.Range["E2"].Value2=="Meine Eingabe" && (bool)sheet.Range["E3"].HasFormula &&
         (string)sheet.Range["E4"].Value2==report,"Excel nach erneutem Öffnen");
+      // Reopen the test workbook only once the Word review is ready.
+      // This separates application startup from the monitored edit.
+      book.Close(false);book=null;
+      excel.Visible=false;
       word=Activator.CreateInstance(Type.GetTypeFromProgID("Word.Application",true)!)!;
       if((int)word.Documents.Count!=0)throw new Exception("Word busy");
       doc=word.Documents.Add();
@@ -98,7 +106,69 @@ internal static class FieldParallel
       word.Selection.TypeText("Weiterarbeiten · ");
       var review=new TextReview(paragraph,report,Environment.TickCount64+120000);
       Check(review.Claim() && !review.Claim(),"Einmalige Word-Freigabe");
-      review.Commit(()=>true);
+      // Keep Word's live range on this STA. A second STA edits our Excel
+      // workbook while the reviewed Word operation is in progress.
+      book=excel.Workbooks.Open(FileAt("Testpark.xlsx"));
+      sheet=book.Worksheets[2];
+      excel.Visible=true;
+      book.Activate();
+      var front=OfficeWindow.Inspect((nint)(int)excel.Hwnd)!;
+      Check(front.Pid==pid,"Arbeitsmappe weiter in Testinstanz");
+      // Wait until Excel has finished activating its reopened workbook.
+      Thread.Sleep(1500);
+      FieldEnergy.Front(front);
+      Check(OfficeWindow.GetForegroundWindow()==front.Handle && (bool)excel.Ready && (string)excel.ActiveWorkbook.FullName==FileAt("Testpark.xlsx"),
+        "Testmappe aktiv und bearbeitbar");
+      using(var monitor=new FieldSlides.Monitor(front.Handle))
+      using(var started=new ManualResetEventSlim())
+      using(var entered=new ManualResetEventSlim())
+      {
+        Exception? error=null;
+        string expected=FileAt("Testpark.xlsx");
+        var editor=new Thread(()=>
+        {
+          try
+          {
+            if(!started.Wait(10000))throw new TimeoutException();
+            dynamic view=front.Bind();
+            try
+            {
+              for(int i=1;i<=5;i++)
+              {
+                dynamic active=view.ActiveSheet;
+                if((string)active.Parent.FullName!=expected || OfficeWindow.GetForegroundWindow()!=front.Handle ||
+                   active.Range["G"+i].Value2!=null)throw new InvalidOperationException();
+                active.Range["G"+i].Value2="Bearbeitung "+i;
+                entered.Set();
+              }
+            }
+            finally { Marshal.ReleaseComObject(view); }
+          }
+          catch(Exception ex) { error=ex;entered.Set(); }
+        });
+        editor.SetApartmentState(ApartmentState.STA);
+        editor.Start();
+        bool Focused()
+        {
+          started.Set();
+          return entered.Wait(10000) && error==null && OfficeWindow.GetForegroundWindow()==front.Handle &&
+            OfficeWindow.Inspect(front.Handle)==front;
+        }
+        try { review.Commit(Focused); }
+        catch when(error!=null) { throw new InvalidOperationException("Parallele Eingabe abgebrochen",error); }
+        finally { if(!editor.Join(10000))throw new TimeoutException(); }
+        if(error!=null)throw error;
+        var current=OfficeWindow.GetForegroundWindow();
+        Console.WriteLine("Fokuswechsel "+monitor.Switches+" · Ende "+(current==front.Handle?"Test-Excel":current==win.Handle?"Test-Word":"anderes Fenster"));
+        Check(monitor.Switches==0 && current==front.Handle,
+          "Word-Bericht ohne Wechsel aus Excel");
+        Check(Enumerable.Range(1,5).All(i=>(string)sheet.Range["G"+i].Value2=="Bearbeitung "+i),
+          "Parallele Eingaben in Excel erhalten");
+      }
+      book.Save();
+      book.Close(false);book=null;
+      book=excel.Workbooks.Open(FileAt("Testpark.xlsx"));
+      Check((string)book.Worksheets[2].Range["G5"].Value2=="Bearbeitung 5","Excel-Bearbeitung nach erneutem Öffnen");
       word.Selection.TypeText("Fortsetzung ");
       Check(((string)doc.Content.Text).Contains("Weiterarbeiten · Fortsetzung Meine Notizen"),"Word-Cursor erhalten");
       Reject(()=>paragraph.Insert(report,()=>true),"Ausgefüllter Absatz gesperrt");
@@ -108,12 +178,14 @@ internal static class FieldParallel
       Check(((string)doc.Content.Text).ReplaceLineEndings("\n").Contains("Projekt Testpark\n"+report+"\nWeiterarbeiten"),
         "Mitgewanderter Absatz nach erneutem Öffnen");
       var result=research.GetAwaiter().GetResult();
-      Check(result.Body.Contains("https://europepmc.org/article/MED/"),"Öffentliche Recherche mit Fundstellen");
+      Check(result.Body.Contains("https://pubmed.ncbi.nlm.nih.gov/") && result.Body.Contains("https://europepmc.org/article/MED/"),"Öffentliche Recherche mit Fundstellen");
       File.WriteAllText(FileAt("Recherche.txt"),result.Body);
       ppt=Activator.CreateInstance(Type.GetTypeFromProgID("PowerPoint.Application",true)!)!;
       if((int)ppt.Presentations.Count!=0)throw new Exception("PowerPoint busy");
       deck=ppt.Presentations.Add(-1);
       for(int i=1;i<=3;i++)deck.Slides.Add(i,12);
+      deck.SlideMaster.Background.Fill.Solid();
+      deck.SlideMaster.Background.Fill.ForeColor.RGB=0x382315;
       deck.Windows[1].View.GotoSlide(3);
       var power=OfficeWindow.Inspect(Process.GetProcessesByName("POWERPNT").Single().MainWindowHandle)!;
       var placement=new SlidePlacement();
@@ -133,6 +205,8 @@ internal static class FieldParallel
         dynamic slide=deck.Slides[i+3];
         slide.Export(FileAt($"Seite-{i}.png"),"PNG",1200,675);
         var page=draft.Pages[i];
+        Check((int)slide.Background.Fill.ForeColor.RGB==0x382315 &&
+          (int)slide.Shapes[3].TextFrame.TextRange.Font.Color.RGB==0xFFFFFF,"Dunkler Master und heller Titel "+i);
         Check((string)slide.Shapes[3].TextFrame.TextRange.Text==page.Heading &&
           (string)slide.Shapes[3].TextFrame.TextRange.Font.Name==(string)slide.Design.SlideMaster.Theme.ThemeFontScheme.MajorFont(1).Name,
           "Titel und Masterschrift "+i);
@@ -143,6 +217,11 @@ internal static class FieldParallel
             (float)shape.TextFrame.TextRange.BoundHeight<=(float)shape.Height+1,"Text und Platz "+i+"."+p);
         }
       }
+    }
+    catch(Exception ex)
+    {
+      Console.Error.WriteLine("Office-Prüfung gestoppt: "+ex.GetType().Name+" · "+ex.Message);
+      throw;
     }
     finally
     {
