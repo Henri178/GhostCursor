@@ -1,5 +1,11 @@
 # GhostCursor im Praxistest
 
+## VS Code · Übergabe in eine vorgemerkte Zeile
+
+Die optionale Erweiterung 0.1.0 wurde in einem isolierten Profil von VS Code 1.150.0 unter Windows installiert. Der [Integrationstest](Tests/editor.cjs) lud den installierten Code im Erweiterungshost und prüfte die drei Befehle. Der Windows-Testtreiber erzeugte mit dem normalen Editor-Adapter einen neuen Bericht im temporären Übergabeordner. Die leere Zielzeile wanderte beim Einfügen einer Überschrift mit. Die Einfügung erhielt den eigenen Text und die Cursorposition.
+
+Alle neun Prüfschritte bestanden. Dazu gehörten eine belegte oder aktive Zielzeile, ein veränderter Bericht, ein Dokumentwechsel, eine Änderung während der Vorschau, der Ablauf der Vormerkung und der Abbruch. Die Testdateien enthielten Beispieldaten. Der Test rief die Logik hinter der Bestätigung direkt auf. Eine Person am Bestätigungsdialog und andere Betriebssysteme stehen aus.
+
 ## Vorschau 6 · Parallele Aufträge am Windows-Desktop
 
 **Word, Excel und PowerPoint.** Die 36 Prüfungen in [FieldParallel](Tests/FieldParallel.cs) verwenden drei fiktive Standorte. Der Test erfasste eine echte Excel-Tabelle, erstellte einen Bericht und startete die öffentliche Suche nach *wind power Germany*. Eine nachträglich belegte Zelle, eine Formel mit leerem Ergebnis, der aktive Bereich, ein anderes Blatt, gruppierte Arbeitsblätter, eine versteckte Zeile und Blattschutz blockierten die Einfügung. In Word verschob eine Ergänzung weiter oben den reservierten Absatz. Vor und nach der Freigabe wurde im Folgeabsatz am selben Cursor geschrieben. Nach dem Wiederöffnen stimmten Textreihenfolge, Excel-Inhalte, Folienposition, Masterschrift und die neun Textblöcke der Serie.

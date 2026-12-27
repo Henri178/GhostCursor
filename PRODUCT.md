@@ -1,5 +1,7 @@
 # The Opensky product guide
 
+An optional [VS Code extension](ghost/vscode/README.md) can reserve a blank line for two minutes and watch a selected directory for a new GhostCursor text export. The user can keep editing elsewhere in the same editor. A separate confirmation in VS Code applies a single text edit. The extension cancels when the editor changes or the reserved line is occupied.
+
 Parallel supports up to four pinned jobs in the Windows preview. Local documents are prepared concurrently. Each job owns its notes, drafts and cancelable Europe PMC searches. Only a separate, manually entered search goes to EMBL-EBI. A dated abstract excerpt is a lead for review. One pending insertion and one pinned model request are allowed across jobs. Successful local saves and Office text transfers can influence the initial output choice through project counters. The [German walkthrough](ghost/ENTWICKLUNG.md) covers the Word, Excel, Outlook, browser and editor paths.
 
 In the Windows development preview, **Parallel** can place a slide series in the open PowerPoint window. Pin an eligible selection, review an insertion point, and keep editing a different slide. Use the card or a German command such as **Ghost Folien nach Folie zwei** to set the position. Only the single-use review button approves insertion. The preview expires after two minutes. A cancellation during a write takes effect at a checkpoint. Check the presentation for any slides already edited. See the [walkthrough](ghost/ENTWICKLUNG.md).

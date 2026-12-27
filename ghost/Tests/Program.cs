@@ -17,6 +17,19 @@ internal static class Check
   {
     try
     {
+      if(args is ["--editor-sample",var editorFolder])
+      {
+        var folder=new System.IO.DirectoryInfo(editorFolder);
+        if(!string.Equals(folder.Parent?.FullName,System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetTempPath()),
+          StringComparison.OrdinalIgnoreCase) ||
+          !folder.Name.StartsWith("ghostcursor-editor-",StringComparison.Ordinal) || !folder.Exists ||
+          folder.Attributes.HasFlag(System.IO.FileAttributes.ReparsePoint))return 2;
+        var target=new EditorFile(System.IO.Path.Combine(folder.FullName,"GhostCursor - Bericht.txt"));
+        var review=new TextReview(target,"Nord +14 MWh, Süd −4 MWh",Environment.TickCount64+10000);
+        if(!review.Claim())return 2;
+        review.Commit(()=>true);
+        return 0;
+      }
       if(args is ["--field-parallel",var parallelFolder]) return FieldParallel.Run(parallelFolder);
       if(args is ["--field-slides",var slidesFolder]) return FieldSlides.Run(slidesFolder);
       if(args is ["--field-mail",var mailFolder]) return FieldMail.Run(mailFolder);

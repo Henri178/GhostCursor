@@ -28,6 +28,8 @@ Die Suche prüft die Suchwörter im Abstract, die Kennung und das Erstpublikatio
 
 Mit **Textziel prüfen** kannst du bei aktivierter Feldübergabe ein fokussiertes leeres Browser-Textfeld prüfen oder einen Mailtext in einem neuen Entwurfsfenster im klassischen Outlook öffnen. Die Mail startet ohne Empfänger. Für einen Code-Editor wähle **Speichern unter … → Editor (*.txt)**, gib einen neuen Namen ein und prüfe die Dateivorschau. Der [Beispieladapter](ADAPTER.md) beschreibt die Schnittstelle.
 
+Mit der [optionalen VS-Code-Erweiterung](vscode/README.md) kannst du vor dem Export eine leere Zeile im offenen Dokument reservieren. Wähle **GhostCursor: Leere Zeile vormerken → Auf nächsten Export warten** und den Zielordner. Schreibe im selben Dokument weiter. Speichere aus GhostCursor eine neue Datei wie **GhostCursor - Bericht.txt** in diesen Ordner. In VS Code prüfst du den Text über die Statusleiste und bestätigst die Einfügung. Das Zeitfenster beträgt zwei Minuten. Die Freigabe für die Datei und die für den Editor gelten jeweils für einen Vorgang.
+
 Im Stil **Office** orientiert sich die Folienserie an der Überschrifts- und Textschrift, der Akzentfarbe und dem linken Titelrand des Zielmasters. Sie nutzt einen weißen Hintergrund und prüft den Platz mit PowerPoints Textmaßen.
 
 ## Seit Vorschau 5

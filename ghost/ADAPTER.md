@@ -20,4 +20,17 @@ Für den Integrationstest müssen Word und PowerPoint geschlossen sein. Der Test
 dotnet run --project ghost/Tests/GhostChecks.csproj -c Release -- --field-parallel ../work/field/beispiel-01
 ```
 
-Der Adapter wird mit dem Programm kompiliert. Die Textdatei lässt sich in einem Editor öffnen. Der Adapter hat keinen Zugriff auf offene Editorpuffer.
+## VS Code
+
+Der Windows-Adapter stellt die Datei bereit. Die [optionale Erweiterung](vscode/README.md) verwaltet die Einfügestelle im Editor. `Transfer` verfolgt Änderungen anhand der Textpositionen und Dokumentversion. Mit der Vorschau wird der Text festgehalten. Bei der Freigabe prüft die Erweiterung Dateizustand, Inhalt, Zeitfenster, Dokument, aktive Auswahl und die leere Zeile erneut. Der Schreibzugriff erfolgt als eine versionierte Editoränderung.
+
+Für den lokalen Test in einer eigenen VS-Code-Instanz zuerst `dotnet build ghost/Tests/GhostChecks.csproj -c Release` ausführen. Der [Integrationstest](Tests/editor.cjs) verwendet den echten Windows-Dateiadapter und ungespeicherte Testdokumente. Er ruft die Einfügungslogik direkt auf. Die Bestätigung im modalen Dialog bleibt eine manuelle Prüfung.
+
+```powershell
+$testRoot = Join-Path $env:TEMP ([guid]::NewGuid().ToString("N"))
+$extension = (Resolve-Path ghost/vscode).Path
+$tests = (Resolve-Path ghost/Tests/editor.cjs).Path
+code.cmd --new-window --disable-extensions --user-data-dir "$testRoot/profile" --extensions-dir "$testRoot/extensions" --extensionDevelopmentPath="$extension" --extensionTestsPath="$tests"
+```
+
+Zum lokalen Paketbau im Ordner `ghost/vscode` mit installiertem VSCE `vsce package --no-dependencies` verwenden. Die Erweiterung hat keine Laufzeitabhängigkeiten außerhalb von VS Code und Node.js.
