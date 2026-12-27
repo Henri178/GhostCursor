@@ -1,5 +1,15 @@
 # GhostCursor im Praxistest
 
+## Vorschau 6 · Parallele Aufträge am Windows-Desktop
+
+**Word, Excel und PowerPoint.** Die 36 Prüfungen in [FieldParallel](Tests/FieldParallel.cs) verwenden drei fiktive Standorte. Der Test erfasste eine echte Excel-Tabelle, erstellte einen Bericht und startete die öffentliche Suche nach *wind power Germany*. Eine nachträglich belegte Zelle, eine Formel mit leerem Ergebnis, der aktive Bereich, ein anderes Blatt, gruppierte Arbeitsblätter, eine versteckte Zeile und Blattschutz blockierten die Einfügung. In Word verschob eine Ergänzung weiter oben den reservierten Absatz. Vor und nach der Freigabe wurde im Folgeabsatz am selben Cursor geschrieben. Nach dem Wiederöffnen stimmten Textreihenfolge, Excel-Inhalte, Folienposition, Masterschrift und die neun Textblöcke der Serie.
+
+**Über die Oberfläche.** In [FieldReview](Tests/FieldReview.cs) blieb Excel beim Konflikt und bei der erfolgreichen Einfügung aktiv. Das zweite Ziel kam über den lokalen Befehlskanal. Zwei festgehaltene Auswahlen blieben getrennt erreichbar. Beim Wechsel zu PowerPoint ließ sich das Folienziel korrigieren. Alle 28 Prüfungen einschließlich Diagramm und erneutem Öffnen bestanden. In einem getrennten Lauf mit zwei Zugriffen auf dieselbe Präsentation kamen alle elf Texteingaben während der Einfügung an. Alle 40 Prüfungen bestanden.
+
+**Lokale Sprache.** Im letzten Lauf mit Microsoft Hedda und lokalem Whisper wurden je vier Folienbefehle mit „Ghost“ und „Ghost Cursor“ sowie vier Text- und Abbruchbefehle zugeordnet. Vier Kontrollsätze lösten keine Einfügevorschau aus. Die Auswertung berücksichtigt einzelne beobachtete Transkriptionsfehler nur in begrenzten Befehlsformen. Die Stichprobe stammt von einer synthetischen Stimme. Mikrofon und andere Stimmen sind offen.
+
+**Reproduzierbarkeit.** Die Office-Tests brauchen den Vordergrund. Bei einem Wechsel des aktiven Fensters können sie vorzeitig stoppen. Warte vor dem nächsten Durchlauf, bis die eigene Testinstanz beendet ist. Die Tests verwenden lokale Automatisierung. Ein gleichzeitiger Versuch mit einer Person, Cloud-Koautorenschaft, weitere Office-Versionen und der neue Outlook-Weg an einem echten Konto stehen aus. Der Chromium-Test verwendet ein temporäres Electron-Fenster und eine simulierte Modellantwort.
+
 ## Vorschau 5 · Ziel vormerken und weiterarbeiten
 
 **Vom Excel-Bereich zur Präsentation.** Der Test öffnete eine eigene Arbeitsmappe mit sechs Energieträgern und zwei Jahreswerten je Zeile. Er hielt A5:C11 über die GhostCursor-Oberfläche fest. Die erste Vorschau hinter Folie 1 wurde verworfen, die zweite von Folie 1 auf 2 umgelenkt. Bis dahin blieben alle drei Ausgangsfolien unverändert. Während auf der ursprünglichen dritten Folie Text markiert war, bestätigte der Test die drei neuen Folien. Die markierte Stelle blieb aktiv. Das Verschieben der Zielfolie vor einer weiteren Bestätigung blockierte die Einfügung. Alle 23 Prüfungen einschließlich Wiederöffnen bestanden.

@@ -22,6 +22,10 @@ const samples = [
   ["Zeig mir bitte Folie zwei.", undefined],
   ["Schreibe über Ghost Folien.", undefined],
   ["Öffne den Kalender.", undefined],
+  ["Ghost, Word hier.", "word"],
+  ["Ghost, Excel hier.", "excel"],
+  ["Ghost, Vorschau abbrechen.", -1],
+  ["Ghost, bitte in Word hier einfügen.", "word"],
 ];
 
 async function main() {
@@ -60,7 +64,7 @@ async function main() {
       },
     );
     usePackagedWhisper(server, () => true);
-    const scores = [0, 0, 0];
+    const scores = [0, 0, 0, 0];
     for (const [i, [, expected]] of samples.entries()) {
       const clip = fs.readFileSync(file(i)).toString("base64");
       const words = await transcribe(
@@ -74,7 +78,7 @@ async function main() {
       if (actual === expected) scores[Math.floor(i / 4)]++;
       else if (actual !== undefined) throw Error("Unexpected direction");
     }
-    console.log("Ghost / Ghost Cursor / controls (each of 4)", scores);
+    console.log("Ghost / Ghost Cursor / controls / text (each of 4)", scores);
     assert.equal(scores[0], 4);
     assert.equal(scores[2], 4);
   } finally {

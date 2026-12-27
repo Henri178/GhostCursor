@@ -22,7 +22,12 @@ internal sealed partial class Panel
   {
     if(message==0x6 && studio && (w&0xffff)!=0 && l!=0 && l!=self)
       lastSlides=l; // WM_ACTIVATE identifies the window that handed us focus.
-    if(message!=0x21 || !(reviewingSlides || studio && card.OverSlideReview))return 0;
+    if(message!=0x21)return 0;
+    if(!reviewingSlides && !(studio && card.OverSlideReview))
+    {
+      if(studio)KeepEditorActive(false);
+      return 0;
+    }
     handled=true;
     return 3; // WM_MOUSEACTIVATE / MA_NOACTIVATE
   }

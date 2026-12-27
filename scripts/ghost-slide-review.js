@@ -1,5 +1,5 @@
 // Explicit Windows acceptance run using new local Office documents.
-// Only the test driver's three literal directions can request a preview.
+// Only the test driver's literal directions can request a preview.
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
 const { once } = require("node:events");
@@ -53,11 +53,12 @@ async function main() {
       console.log(line);
       if (!line.startsWith("LOCAL ")) return;
       const direction = slideDirection(line.slice(6));
+      if (direction === "excel" && host.textReview(direction)) commands++;
       if ([-1, 1, 2].includes(direction) && host.slides(direction)) commands++;
     });
     const [code] = await once(driver, "exit");
     assert.equal(code, 0);
-    assert.equal(commands, 4);
+    assert.equal(commands, 5);
   } finally {
     host.close();
     await closed;

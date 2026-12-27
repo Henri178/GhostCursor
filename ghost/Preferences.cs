@@ -79,6 +79,13 @@ internal sealed class Preferences
     return counts.TryGetValue(key,out var c) && c.No >= 3 && c.No >= 3 * (c.Yes + 1);
   }
 
+  internal TaskKind? PreferredOutput(Tool source)
+  {
+    var top=counts.Values.Where(c=>c.Path.Source==source && c.Path.Target==Tool.ParallelOutput && c.Yes>=2)
+      .OrderByDescending(c=>c.Yes).Take(2).ToArray();
+    return top.Length==0 || top.Length==2 && top[0].Yes==top[1].Yes?null:top[0].Path.Kind;
+  }
+
   internal static Topic Shape(Selection x) => (x.Temporal,x.Series > 1) switch
   {
     (true,true)=>Topic.MultiTimeSeries, (true,false)=>Topic.TimeSeries,
@@ -114,7 +121,7 @@ internal sealed class Preferences
   // observed intermediate application when the route has enough evidence.
   internal Tool[] Forecast(IReadOnlyList<Tool> route, IReadOnlyCollection<TaskKind> available, Topic topic)
   {
-    var eligible = counts.Values.Where(c => c.Path.Source == route[0] && !route.Contains(c.Path.Target) &&
+    var eligible = counts.Values.Where(c => c.Path.Source == route[0] && c.Path.Target!=Tool.ParallelOutput && !route.Contains(c.Path.Target) &&
         available.Contains(c.Path.Kind)).ToArray();
     var specific = eligible.Where(c => c.Path.Topic == topic).ToArray();
     var relevant = specific.Length > 0 ? specific : eligible.Where(c => c.Path.Topic == Topic.General).ToArray();

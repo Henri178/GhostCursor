@@ -126,7 +126,15 @@ async function check() {
         : "ghost/bin/Release/net10.0-windows/publish",
     ),
     () => {},
-    (...args) => (child = spawn(...args)),
+    (file, args, opts) =>
+      (child = spawn(file, args, {
+        ...opts,
+        env: {
+          ...opts.env,
+          APPDATA: app.getPath("userData"),
+          LOCALAPPDATA: app.getPath("userData"),
+        },
+      })),
     undefined,
     {
       describe: () => ({ provider: "chatgpt" }),
@@ -275,7 +283,7 @@ async function check() {
       await ui("Mail", true);
       await ui("KI-Entwurf", true);
       await ui("KI-Entwurf bearbeiten", "checkRevision");
-      await ui("Word speichern");
+      await ui("Speichern unter …");
       await ui("Dein Beitrag zum Entwurf", "checkNote");
       assert.equal(calls, 2);
       await ui("Parallele Arbeit löschen", true);

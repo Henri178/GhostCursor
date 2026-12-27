@@ -17,6 +17,7 @@ internal static class Check
   {
     try
     {
+      if(args is ["--field-parallel",var parallelFolder]) return FieldParallel.Run(parallelFolder);
       if(args is ["--field-slides",var slidesFolder]) return FieldSlides.Run(slidesFolder);
       if(args is ["--field-mail",var mailFolder]) return FieldMail.Run(mailFolder);
       if(args is ["--field-energy",var outFolder]) return FieldEnergy.Run(outFolder);
@@ -59,7 +60,9 @@ internal static class Check
         catch (InvalidOperationException) { Expect(true, "Abgelaufener Entwurf gesperrt"); }
         try { (field with { Identity = "invalid" }).Fill("Falsches Feld",0,()=>true); throw new Exception("Ziel ignoriert"); }
         catch (InvalidOperationException) { Expect(true, "Andere Feldkennung gesperrt"); }
-        field.Fill("GhostCursor Testfeld",0,()=>true);
+        var browserReview=new TextReview(new BrowserText(field),"GhostCursor Testfeld",Environment.TickCount64+10000);
+        Expect(browserReview.Claim(),"Browser-Textvorschau freigegeben");
+        browserReview.Commit(()=>true);
         Expect(FieldTarget.Inspect(active)==null, "Kein Überschreiben des Feldes");
         return 0;
       }
@@ -90,6 +93,7 @@ internal static class Check
       PlanningChecks.Run(Expect);
       ParallelChecks.Run(Expect,args.Contains("--artifacts"));
       PlacementChecks.Run(Expect);
+      TargetChecks.Run(Expect);
       if(args.Contains("--parallel-demo")) ParallelChecks.Examples("../work/parallel-beispiel");
       if (args.Contains("--preview")) Panel.RenderSample(x, y);
       if (args.Contains("--office")) Real(args.Contains("--timer"));

@@ -36,6 +36,29 @@ function hostFixture(generate, additional = {}) {
 
 test("local slide directions only reserve an anchor and never grant a write", () => {
   const { slideDirection } = require("../app/ghost");
+  assert.equal(
+    slideDirection("Ghost, den Bericht in Word hier einfügen."),
+    "word",
+  );
+  assert.equal(slideDirection("Ghost, doch Excel hier"), "excel");
+  assert.equal(slideDirection("Ghost Excel hier und senden"), -2);
+  assert.equal(slideDirection("Ghost Vorschau abbrechen"), -1);
+  assert.equal(
+    slideDirection("Ghost, Körse? Bitte die Folien nach Folie 2 einfügen"),
+    2,
+  );
+  assert.equal(slideDirection("Ghost, Körzer, Folien hier"), 0);
+  assert.equal(slideDirection("Ghost, Körse, Folien, Abbrechen"), -1);
+  assert.equal(
+    slideDirection("GhostCursor? Bitte die Folien nach Folie 2 einfügen"),
+    2,
+  );
+  assert.equal(slideDirection("Göst. Bitte in Word hier einfügen"), "word");
+  assert.equal(
+    slideDirection("Göst. Bitte in Word hier einfügen und senden"),
+    undefined,
+  );
+  assert.equal(slideDirection("Ghost, kürzer, bitte"), undefined);
   assert.equal(slideDirection("Ghost, Folien hier."), 0);
   assert.equal(
     slideDirection("Ghost, bitte die Folien nach Folie zwei einfügen."),
@@ -67,6 +90,13 @@ test("local slide directions only reserve an anchor and never grant a write", ()
   const { host, events, send } = hostFixture(() => assert.fail("no inference"));
   assert.equal(host.slides(2), false);
   send({ kind: "state", enabled: true });
+  assert.equal(host.textReview("approve"), false);
+  assert.equal(host.textReview("word"), true);
+  assert.deepEqual(JSON.parse(events.at(-1)), {
+    kind: "textReview",
+    version: 1,
+    target: "word",
+  });
   const start = events.length;
   for (const n of ["2", NaN, 2.1, 10000, -2, {}, true])
     assert.equal(host.slides(n), false);

@@ -8,7 +8,8 @@ namespace GhostCursor;
 
 internal sealed partial class Card
 {
-  internal Action? OpenParallel;
+  internal Action? OpenParallel,AddJob;
+  internal Action<ParallelJob>? SwitchJob;
   internal Action<string>? ParallelCommand;
   private Button? parallelBadge;
   private string? pinned;
@@ -30,6 +31,13 @@ internal sealed partial class Card
   {
     parallelBadge=null;
     if(OpenParallel==null || !allow && pinned==null) return;
+    if(pinned!=null && allow)
+    {
+      var add=Btn("+",()=>AddJob?.Invoke(),false,"Weitere Auswahl festhalten");
+      add.Margin=new(0,0,6,0);
+      DockPanel.SetDock(add,Dock.Right);
+      row.Children.Add(add);
+    }
     var chip=Btn(pinned??"Parallel",()=>OpenParallel?.Invoke(),false,
       pinned==null?"Parallel vorbereiten":"Parallele Arbeit öffnen");
     chip.ToolTip=pinned==null?"Auswahl lokal festhalten und weitere Entwürfe vorbereiten":"Festgehaltene Entwürfe öffnen";
@@ -40,7 +48,7 @@ internal sealed partial class Card
     parallelBadge=chip;
   }
 
-  internal void Studio(ParallelPlan plan,string status)
+  internal void Studio(ParallelPlan plan,string status,List<ParallelJob>? jobs=null)
   {
     Header(true,studio:true);
     Width=Math.Min(504,SystemParameters.WorkArea.Width-24);
@@ -55,16 +63,37 @@ internal sealed partial class Card
     var source=Label(sources+"   ·   "+plan.Input.Style.Name+"   ·   Bis zur Pause",12,secondary);
     source.Margin=new(3,3,0,10);
     surface.Children.Add(source);
-    var tabs=new WrapPanel();
-    foreach(var item in plan.Items)
+    var job=jobs?.Single(j=>j.Plan==plan);
+    if(jobs?.Count>1)
     {
-      var tab=Segment(item.Name,()=>{plan.Choose(item);ParallelCommand?.Invoke("show");},plan.Current==item);
-      tab.Padding=new(10,5,10,5);tab.Margin=new(1,2,1,2);
-      tabs.Children.Add(tab);
+      var switcher=new WrapPanel();
+      foreach(var other in jobs)
+      {
+        string name=other.Number+" · "+Flow.Name(other.Plan.Input.Sources[0].App);
+        var button=Segment(name,()=>SwitchJob?.Invoke(other),other==job);
+        button.Padding=new(10,5,10,5);
+        button.Margin=new(1,2,1,6);
+        button.ToolTip=other.Status;
+        switcher.Children.Add(button);
+      }
+      surface.Children.Add(switcher);
     }
+    var tabs=new WrapPanel();
+    int tabCount=0,sourceCount=0;
+    void RefreshTabs()
+    {
+      foreach(var item in plan.Items.Skip(tabCount))
+      {
+        tabCount++;
+        string name=item.Name=="Fundstellen"?item.Name+" "+(++sourceCount):item.Name;
+        var tab=Segment(name,()=>{plan.Choose(item);ParallelCommand?.Invoke("show");},plan.Current==item);
+        tab.Padding=new(10,5,10,5);tab.Margin=new(1,2,1,2);
+        tabs.Children.Add(tab);
+      }
+    }
+    RefreshTabs();
     surface.Children.Add(Well(tabs,new(0,0,0,11)));
     var itemNow=plan.Current;
-    slideReview=null;
     if(itemNow.Pages!=null) {
       var pages=PageList(itemNow.Pages);
       pages.MaxHeight=192;
@@ -84,6 +113,12 @@ internal sealed partial class Card
         MaxHeight=182,MinHeight=80};
       AutomationProperties.SetName(preview,plan.CanRevise?"KI-Entwurf bearbeiten":"Paralleler Entwurf");
       surface.Children.Add(new Border {Background=Brushes.White,Child=preview,Padding=new(14,11,13,12),CornerRadius=new(13)});
+      var review=slideReview=Btn("Textziel prüfen",()=>ParallelCommand?.Invoke("text"));
+      review.Focusable=false;
+      review.Foreground=ice;
+      review.Margin=new(0,6,0,0);
+      review.ToolTip="Leeren Word-Absatz oder Excel-Zelle wählen. Für Mail Outlook öffnen.";
+      surface.Children.Add(review);
       if(plan.CanRevise)
       {
         var counter=Label("",12,secondary);
@@ -107,8 +142,34 @@ internal sealed partial class Card
     actions.Children.Add(model);
     parallelMessage=Label(status,12,secondary);
     actions.Children.Add(parallelMessage);
+    Button? search=null;
+    TextBox? query=null;
+    if(job!=null)
+    {
+      var section=new Expander {Header="Literatur suchen · Europe PMC",Margin=new(1,2,1,10),FontSize=13};
+      var stack=new StackPanel();
+      stack.Children.Add(Label("Nur die hier eingegebenen Suchwörter gehen an Europe PMC (EMBL-EBI).",13,secondary));
+      var row=new DockPanel {Margin=new(0,6,0,0)};
+      search=Btn("Suchen",()=>ParallelCommand?.Invoke("search"));
+      DockPanel.SetDock(search,Dock.Right);
+      row.Children.Add(search);
+      query=new TextBox {Text=job.Query,MaxLength=80,Padding=new(6),Margin=new(0,0,6,0)};
+      AutomationProperties.SetName(query,"Öffentliche Suchwörter für Europe PMC");
+      query.TextChanged+=(_,_)=>job.Query=query.Text;
+      row.Children.Add(query);
+      stack.Children.Add(row);
+      section.Content=stack;
+      surface.Children.Add(section);
+    }
     updateParallel=()=>
     {
+      RefreshTabs();
+      if(search!=null && query!=null)
+      {
+        search.Content=job?.Search!=null?"Stoppen":"Suchen";
+        AutomationProperties.SetName(search,(string)search.Content);
+        query.IsReadOnly=job?.Search!=null;
+      }
       string action=plan.Waiting!=null?"KI stoppen":plan.Variant!=null?"KI-Entwurf":"Mit "+Provider;
       model.Visibility=plan.Waiting!=null || plan.Variant!=null && itemNow!=plan.Variant ||
         plan.CanAsk && CanUseModel && Hosted ? Visibility.Visible : Visibility.Collapsed;
@@ -127,14 +188,40 @@ internal sealed partial class Card
     AutomationProperties.SetName(own,"Dein Beitrag zum Entwurf");
     own.TextChanged+=(_,_)=>plan.Note=own.Text;
     block.Children.Add(own);
-    block.Children.Add(Label("Bleibt lokal und ergänzt die gespeicherte Datei.",12,secondary));
+    block.Children.Add(Label("Ergänzt die Ausgabe und erscheint vor dem Einfügen in der Vorschau.",12,secondary));
     surface.Children.Add(new Border {Child=block,Padding=new(14,10,14,10),Background=Brushes.White,CornerRadius=new(14)});
     var bottom=new DockPanel {Margin=new(0,13,0,0)};
     var clear=Btn("Löschen",()=>ParallelCommand?.Invoke("forget"),false,"Parallele Arbeit löschen");
     var back=Btn("Im Hintergrund",()=>ParallelCommand?.Invoke("back"));
     foreach(var b in new[]{clear,back}) { b.Margin=new(0,0,6,0); bottom.Children.Add(b); }
-    bottom.Children.Add(Btn(itemNow.Extension==".pptx"?"PowerPoint speichern":"Word speichern",()=>ParallelCommand?.Invoke("save"),true));
+    bottom.Children.Add(Btn(itemNow.Extension==".pptx"?"PowerPoint speichern":"Speichern unter …",()=>ParallelCommand?.Invoke("save"),true));
     root.Children.Add(bottom);
+  }
+
+  internal void ReviewText(TextReview review,Action accept,Action discard)
+  {
+    Header(true,studio:true);
+    Width=Math.Min(504,SystemParameters.WorkArea.Width-24);
+    var content=new StackPanel();
+    root.Children.Add(new ScrollViewer {Content=content,MaxHeight=Math.Max(160,SystemParameters.WorkArea.Height-170),
+      VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+    var title=Label(review.Label,16,ice,true);
+    title.Margin=new(0,12,0,10);
+    content.Children.Add(title);
+    content.Children.Add(new Border {Background=Brushes.White,Padding=new(14),CornerRadius=new(13),
+      Child=Label(review.Body,14)});
+    var hint=Label(review.MoveAway?"In diesem Dokument an eine andere Stelle wechseln. Die Vorschau gilt zwei Minuten.":
+      "Die Vorschau gilt zwei Minuten.",13,secondary);
+    hint.Margin=new(0,9,0,12);
+    content.Children.Add(hint);
+    var row=new DockPanel();
+    var cancel=Btn("Verwerfen",discard);
+    cancel.Margin=new(0,0,6,0);
+    row.Children.Add(cancel);
+    var confirm=Btn(review.Action,accept,true);
+    cancel.Focusable=confirm.Focusable=false;
+    row.Children.Add(confirm);
+    root.Children.Add(row);
   }
 
   internal void ReviewPlacement(SlideReview review,Action acceptReview,Action discardReview)

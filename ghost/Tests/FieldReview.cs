@@ -75,6 +75,39 @@ internal static class FieldReview
       FieldEnergy.Front(source);
       if(OfficeWindow.Inspect(source.Handle)?.Capture()?.Data.Count!=6)throw new Exception("Missing Excel selection");
       Ui("Parallel vorbereiten",true);
+      Ui("Bericht",true);
+      Ui("Textziel prüfen");
+      dynamic excel=source.Bind();
+      try
+      {
+        dynamic sheet=excel.ActiveSheet;
+        FieldEnergy.Front(source);
+        sheet.Range["G5"].Select();
+        Thread.Sleep(520);
+        Ui("Textziel prüfen",true);
+        Ui("Zelle füllen");
+        sheet.Range["G6"].Select();
+        sheet.Range["G5"].Value2="Redaktion";
+        Ui("Zelle füllen",true);
+        Ui("Gestoppt · Ziel und Eingabeposition prüfen");
+        test("Excel-Eingabe im Prüfzeitraum bewahrt",(string)sheet.Range["G5"].Value2=="Redaktion");
+        test("Excel-Fenster nach Konflikt aktiv",OfficeWindow.GetForegroundWindow()==source.Handle);
+        FieldEnergy.Front(source);
+        Console.WriteLine("LOCAL Ghost Excel hier");
+        Console.Out.Flush();
+        Ui("Zelle füllen");
+        sheet.Range["A5:C11"].Select();
+        Ui("Zelle füllen",true);
+        Ui("Übernommen · Excel · Netzeinspeisung.xlsx · Netzeinspeisung · G6");
+        test("Excel-Text über den lokalen Befehlskanal",((string)sheet.Range["G6"].Value2).Contains("Photovoltaik"));
+        test("Excel-Fenster nach Einfügung aktiv",OfficeWindow.GetForegroundWindow()==source.Handle);
+        FieldEnergy.Front(source);
+        Ui("Weitere Auswahl festhalten",true);
+        Ui("1 · Excel",true);
+        Ui("2 · Excel");
+        test("Beide Aufträge getrennt erreichbar",true);
+      }
+      finally { Marshal.ReleaseComObject(excel); }
       Ui("Folien",true);
       Ui("Einfügestelle in PowerPoint prüfen");
       win.Activate();

@@ -3250,15 +3250,19 @@ ipcMain.on("next", (event, act, updateRequest) => {
 function directSlides(index, restricted = false) {
   if (restricted || windowOnly.active || reviewing() || lesson) {
     ghost?.slides(-1);
-    return "Folien nur im freien Assistentenmodus.";
+    return "Einfügen nur im freien Assistentenmodus.";
   }
   if (index === -2) {
     ghost?.slides(-1);
     return "Beispiel · Ghost Folien nach Folie 2";
   }
+  if (index === "word" || index === "excel")
+    return ghost?.textReview(index)
+      ? "Textziel in GhostCursor prüfen"
+      : "GhostCursor · Vorschläge aktivieren";
   if (!ghost?.slides(index)) return "GhostCursor · Vorschläge aktivieren";
   return index === -1
-    ? "Folienvorschau schließen"
+    ? "Vorschau schließen"
     : "Folienziel in GhostCursor prüfen";
 }
 

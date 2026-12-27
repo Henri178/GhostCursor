@@ -109,6 +109,7 @@ internal sealed partial class Card : Window
     updateParallel=null;
     parallelMessage=null;
     parallelBadge=null;
+    slideReview=null;
     inSettings=false;
     Width = mini && pinned==null && !parallel ? 354 : 448;
     frame.Padding = new Thickness(16, mini ? 9 : 18, 16, mini ? 10 : 19);

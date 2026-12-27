@@ -83,6 +83,18 @@ internal static class Storyboard
       int original = slides.Count;
       float w = presentation.PageSetup.SlideWidth, h = presentation.PageSetup.SlideHeight;
       if (w/h is < 1.15f or > 2.2f) throw new InvalidOperationException("Folienformat prüfen");
+      dynamic master=slides[dest.Index].Design.SlideMaster;
+      string titleFont=style.Font,bodyFont="Aptos";
+      float inset=.075f;
+      if(style.Look==Look.Native)
+      {
+        dynamic fonts=master.Theme.ThemeFontScheme;
+        string major=fonts.MajorFont(1).Name,minor=fonts.MinorFont(1).Name;
+        if(!string.IsNullOrWhiteSpace(major))titleFont=major;
+        if(!string.IsNullOrWhiteSpace(minor))bodyFont=minor;
+        if((int)master.Shapes.HasTitle==-1)
+          inset=Math.Clamp((float)master.Shapes.Title.Left/w,.05f,.1f);
+      }
       void Guard()
       {
         if (!valid() || (string)view.Presentation.FullName != dest.Document ||
@@ -108,12 +120,13 @@ internal static class Storyboard
         var created=new List<(int Id,string? Text)>();
         owned.Add((int)slide.SlideID,created);
         Guard();
+        slide.DisplayMasterShapes=0;
         slide.FollowMasterBackground = 0;
         slide.Background.Fill.Solid();
         slide.Background.Fill.ForeColor.RGB = 0xFFFFFF;
         int accent = style.Look == Look.Native
-          ? (int)slide.Design.SlideMaster.Theme.ThemeColorScheme.Colors(5).RGB : style.Palette[0];
-        dynamic rule = slide.Shapes.AddShape(1, w*.075f,h*.104f,w*.055f,h*.009f);
+          ? (int)master.Theme.ThemeColorScheme.Colors(5).RGB : style.Palette[0];
+        dynamic rule = slide.Shapes.AddShape(1, w*inset,h*.104f,w*.055f,h*.009f);
         created.Add(((int)rule.Id,null));
         rule.Line.Visible = 0;
         rule.Fill.Solid();
@@ -129,24 +142,32 @@ internal static class Storyboard
           frame.MarginLeft = frame.MarginTop = frame.MarginRight = frame.MarginBottom = 0f;
           dynamic range = frame.TextRange;
           range.Text = value;
-          range.Font.Name = bold ? style.Font : "Aptos";
+          range.Font.Name = bold ? titleFont : bodyFont;
           range.Font.Color.RGB = color;
           range.Font.Size = h*size;
           range.Font.Bold = bold ? -1 : 0;
           range.ParagraphFormat.Bullet.Visible = 0;
           range.ParagraphFormat.Alignment = 1;
-          shape.TextFrame2.AutoSize = 2;
+          // Measure the actual PowerPoint glyphs, including fallback fonts.
+          float minimum=Math.Min(h*size,14f);
+          while((float)range.BoundHeight>height*h+1 || (float)range.BoundWidth>width*w+1)
+          {
+            float before=range.Font.Size;
+            if(before<=minimum)throw new InvalidOperationException("Text zu lang");
+            range.Font.Size=Math.Max(minimum,before-1);
+            if((float)range.Font.Size>=before)throw new InvalidOperationException();
+          }
           if ((string)range.Text != value) throw new InvalidOperationException("Text prüfen");
         }
-        Box($"{added.Count:00}   /   {pages.Length:00}",.15f,.088f,.32f,.048f,.031f,0x645344,true);
-        Box(page.Heading,.075f,.18f,.85f,.265f,.075f,0x302117,true);
+        Box($"{added.Count:00}   /   {pages.Length:00}",inset+.075f,.088f,.32f,.048f,.031f,0x645344,true);
+        Box(page.Heading,inset,.18f,1-2*inset,.24f,.075f,0x302117,true);
         if (page.Metric is string number)
         {
           // Use the theme only for decoration. A pale brand color must not
           // reduce contrast for the number or the source statement.
-          Box(number,.068f,.43f,.43f,.29f,.19f,0x302117,true);
+          Box(number,inset-.007f,.43f,.43f,.29f,.19f,0x302117,true);
           Box(page.Points[0],.52f,.49f,.40f,.32f,.054f,0x453526,false);
-          dynamic underline=slide.Shapes.AddShape(1,w*.075f,h*.81f,w*.85f,h*.006f);
+          dynamic underline=slide.Shapes.AddShape(1,w*inset,h*.81f,w*(1-2*inset),h*.006f);
           created.Add(((int)underline.Id,null));
           underline.Line.Visible=0;
           underline.Fill.Solid();
@@ -157,8 +178,8 @@ internal static class Storyboard
         for (int i=0;i<page.Points.Length;i++)
         {
           float top = .46f + i*step;
-          Box($"{i+1:00}",.075f,top,.06f,step*.94f,.035f,0x695748,true);
-          Box(page.Points[i],.15f,top,.77f,step*.94f,page.Points.Length == 1 ? .065f : .046f,0x453526,false);
+          Box($"{i+1:00}",inset,top,.06f,step*.94f,.035f,0x695748,true);
+          Box(page.Points[i],inset+.075f,top,1-2*inset-.075f,step*.94f,page.Points.Length == 1 ? .065f : .046f,0x453526,false);
         }
       }
       Guard();

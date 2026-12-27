@@ -58,7 +58,8 @@ internal sealed record WorkItem(string Name, TaskKind Kind, string Body, SlidePa
 internal sealed class ParallelPlan
 {
   internal WorkInput Input { get; }
-  internal WorkItem[] Items { get; }
+  internal WorkItem[] Items { get; private set; }
+  internal void AddSources(WorkItem result) => Items=[..Items,result];
   internal WorkItem Current { get; private set; }
   internal WorkItem? Variant { get; private set; }
   internal string? Revision { get; private set; }
@@ -77,7 +78,7 @@ internal sealed class ParallelPlan
   }
   internal void Follow(Tool next)
   {
-    var pick = Items.FirstOrDefault(x=>Fits(next,x.Kind));
+    var pick = next==Tool.Word && Input.Data!=null ? Items.FirstOrDefault(x=>x.Kind==TaskKind.Brief) : Items.FirstOrDefault(x=>Fits(next,x.Kind));
     if(pick!=null) Current=pick;
   }
   internal bool CanAsk => Waiting==null && Variant==null && Input.AllowProvider && Current.ModelTask!=null;
@@ -143,6 +144,7 @@ internal sealed class ParallelPlan
         pages=[comparison,..pages];
       string summary=string.Join("\n\n",pages.Select(p=>p.Text));
       items.Add(new("Folien",TaskKind.Deck,summary,pages));
+      items.Add(new("Bericht",TaskKind.Brief,"Auswertung · "+grid.Category+"\n\n"+summary));
       items.Add(new("Mail",TaskKind.Reply,style.Mail(summary)));
     }
     else

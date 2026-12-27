@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.5 für Windows
+# GhostCursor 0.6.0-preview.6 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -7,6 +7,30 @@ Für den lokalen Test brauchst du Windows x64 und die .NET 10 Desktop Runtime. B
 Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
 
 ## Neu in dieser Vorschau
+
+### Excel, Word und mehrere Aufträge
+
+1. Markiere in Excel eine zusammenhängende Tabelle mit Beschriftungen und Zahlen. Öffne **Parallel → Bericht**. Du kannst zwischen Tabelle, Bericht, Folien und Mail wechseln. Die Daten entsprechen dem Zeitpunkt der Auswahl.
+2. Setze den Cursor in einen leeren Absatz im Haupttext von Word. Wähle **Textziel prüfen** oder sage **Ghost Word hier**. Bei einer Excel-Quelle wählt dieser Sprachbefehl den Bericht. Prüfe Dokument und Text.
+3. Schreibe im selben Dokument in einem anderen Absatz weiter. Klicke innerhalb von zwei Minuten auf **Absatz ergänzen**. Ein aktiver, belegter, geschützter oder ausgeblendeter Absatz stoppt den Vorgang. Tabellen und die Änderungsverfolgung werden hier nicht unterstützt.
+4. In Excel wählst du eine einzelne leere, sichtbare Standard- oder Textzelle außerhalb einer Tabelle. Nutze **Textziel prüfen** oder **Ghost Excel hier** und wechsle im selben Blatt in eine andere Zelle. Wähle nur ein Arbeitsblatt aus. Erst **Zelle füllen** schreibt den Text. Der gesamte Text landet in einer einzigen Zelle. Du kannst die Spaltenbreite und den Zeilenumbruch danach selbst einstellen.
+5. Mit **Ghost Vorschau abbrechen** verwirfst du die aktuelle Einfügestelle. Eine neue Vorschau ersetzt die vorherige. Bei einem Konflikt prüfe das Dokument vor einem neuen Versuch. Die Prüfungen und der einzelne Office-Schreibzugriff sind getrennte Schritte. Gleichzeitige Änderungen im letzten Augenblick können unentdeckt bleiben.
+
+Über **Im Hintergrund** und **+** bei einer weiteren erkannten Auswahl hältst du bis zu vier Aufträge offen. Die Schaltflächen oben wechseln den Auftrag. Jeder hat seinen eigenen Beitrag und eigene Fundstellen. **Löschen** zweimal entfernt den gewählten Auftrag, **Pause** verwirft alle. Eine Modellanfrage für Parallel und eine Einfügevorschau sind jeweils zur selben Zeit möglich. Bei aktivierter Speicherung merkt sich das aktuelle Projekt die verwendeten Ausgabearten als lokale Zähler. Nach zwei gleichartigen Ausgaben kann die häufigste Variante vorausgewählt werden.
+
+### Öffentliche Literatur
+
+Öffne **Literatur suchen · Europe PMC**. Gib selbst ein bis sechs Suchwörter ein, etwa **wind power Germany**. Mit **Suchen** übermittelst du die Suchwörter an Europe PMC bei EMBL-EBI. **Stoppen** verwirft eine laufende Suche. Du kannst währenddessen an einem anderen Auftrag arbeiten. Öffne danach **Fundstellen** für bis zu drei datierte Abstract-Ausschnitte. Pro Auftrag sind drei erfolgreiche Suchen möglich.
+
+Die Suche prüft die Suchwörter im Abstract, die Kennung und das Erstpublikationsdatum. Gegenläufige englische Begriffe lösen einen Hinweis aus. Prüfe im Original, ob Messgröße, Zeitraum und Vergleichsgruppe zusammenpassen. Für den gewählten Ausschnitt gibt es die Textvorschau und den Word-Export.
+
+### Weitere Ziele
+
+Mit **Textziel prüfen** kannst du bei aktivierter Feldübergabe ein fokussiertes leeres Browser-Textfeld prüfen oder einen Mailtext in einem neuen Entwurfsfenster im klassischen Outlook öffnen. Die Mail startet ohne Empfänger. Für einen Code-Editor wähle **Speichern unter … → Editor (*.txt)**, gib einen neuen Namen ein und prüfe die Dateivorschau. Der [Beispieladapter](ADAPTER.md) beschreibt die Schnittstelle.
+
+Im Stil **Office** orientiert sich die Folienserie an der Überschrifts- und Textschrift, der Akzentfarbe und dem linken Titelrand des Zielmasters. Sie nutzt einen weißen Hintergrund und prüft den Platz mit PowerPoints Textmaßen.
+
+## Seit Vorschau 5
 
 **Weiterarbeiten, bevor GhostCursor einfügt**
 

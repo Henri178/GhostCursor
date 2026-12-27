@@ -1,6 +1,6 @@
 namespace GhostCursor;
 
-internal enum Tool { Browser, Mail, Files, Code, Word, Slides, Blender, Photoshop, Notes, Excel, Opensky, Other, Chat, Notebook, Canvas }
+internal enum Tool { Browser, Mail, Files, Code, Word, Slides, Blender, Photoshop, Notes, Excel, Opensky, Other, Chat, Notebook, Canvas, ParallelOutput }
 internal enum TaskKind { Brief, Slides, Reply, Calendar, Fix, Polish, Organize, Render, Layers, Notes, Tasks, Combine,
   Message, Creative, ChartColumn, ChartLine, ChartBar, ChartTable, Deck }
 internal record Surface(nint Handle, int Pid, long Born, Tool Tool);

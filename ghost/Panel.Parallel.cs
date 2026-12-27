@@ -8,7 +8,23 @@ internal sealed partial class Panel
 {
   private CancellationTokenSource? preparation;
   private ParallelPlan? work;
-  private Dictionary<WorkItem,byte[]> preparedFiles=[];
+  private readonly List<ParallelJob> jobs=[];
+  private int nextJob;
+  private ParallelJob ActiveJob=>jobs.Single(x=>x.Plan==work);
+  private Dictionary<WorkItem,byte[]> preparedFiles=>ActiveJob.Files;
+  private void RememberOutput(ParallelPlan plan,WorkItem item)
+  {
+    if(plan.Items.Contains(item) && item.Name!="Fundstellen")
+      profile.Learn([plan.Input.Sources[0].App,Tool.ParallelOutput],item.Kind,true);
+  }
+  private void ShowJob(ParallelJob job)
+  {
+    work=job.Plan;
+    workHint=job.Status;
+    confirmUntil=0;
+    UpdateBadge();
+    card.Studio(work,workHint,jobs);
+  }
   private bool studio, saving;
   private int parallelId;
   private Source? pendingSheet;
@@ -22,11 +38,12 @@ internal sealed partial class Panel
     preparation?.Cancel();
     preparation?.Dispose();
     preparation=null;
-    if(work?.Waiting!=null) Send(new {kind="cancel",parallel=true,version});
+    if(jobs.Any(x=>x.Plan.Waiting!=null)) Send(new {kind="cancel",parallel=true,version});
     ++parallelId;
     work=null;
     pendingSheet=null;recentApp=null;
-    preparedFiles=[];
+    foreach(var job in jobs)job.Cancel();
+    jobs.Clear();
     studio=false;
     confirmUntil=0;
     card.Badge(null);
@@ -34,31 +51,37 @@ internal sealed partial class Panel
   private void WorkStatus(string text)
   {
     workHint=text;
-    if(studio) card.ParallelStatus(text);
+    if(work!=null)ActiveJob.Status=text;
+    if(studio && !reviewingSlides) card.ParallelStatus(text);
   }
   private string WorkSummary() => work?.Waiting!=null?"KI arbeitet im Hintergrund …":
     work?.Variant!=null?"KI-Entwurf bereit":"Lokal vorbereitet";
   private void UpdateBadge() => card.Badge(work?.Waiting!=null?"KI arbeitet":work?.Variant!=null?"KI bereit":"Parallel · "+work?.Current.Name);
-  private async void OpenWork()
+  private async void OpenWork(bool add=false)
   {
     if(!enabled || writing || saving || studio || preparation!=null && work==null) return;
     var plan=proposal;
     var item=choice;
     var office=displayed;
     var sheet=pendingSheet;
-    if(work==null && (plan==null || item==null) && office==null && sheet==null) return;
+    if(add && jobs.Count>=4)
+    {
+      WorkStatus("Vier Aufträge offen · Zuerst einen löschen");
+      add=false;
+    }
+    if((add || work==null) && (plan==null || item==null) && office==null && sheet==null) return;
     studio=true;
     long rev=++revision;
     DropProposal();
     displayed=null;caption=null;pendingSheet=null;
-    if(work!=null)
+    if(work!=null && !add)
     {
       if(plan!=null) work.Follow(plan.Target.Tool);
       else if(office!=null) work.Follow(office.To.Word?Tool.Word:Tool.Slides);
-      card.Studio(work,workHint);
+      ShowJob(ActiveJob);
       return;
     }
-    preparation=new();
+    preparation??=new();
     var token=preparation.Token;
     card.Idle("Entwürfe werden lokal vorbereitet …");
     try
@@ -74,26 +97,26 @@ internal sealed partial class Panel
         return copy;
       });
       if(input==null) throw new InvalidOperationException();
+      var preferred=await worker.InvokeAsync(()=>profile.PreferredOutput(input.Sources[0].App));
+      int number=++nextJob;
       var batch=await Task.Run(()=>
       {
         var result=ParallelPlan.Prepare(input,token);
-        var files=new Dictionary<WorkItem,byte[]>();
-        foreach(var draft in result.Items)
-        {
-          token.ThrowIfCancellationRequested();
-          files[draft]=ParallelDocuments.Build(draft,input.Style,"");
-        }
-        return (result,files);
+        if(preferred!=null && result.Items.FirstOrDefault(x=>x.Kind==preferred) is {} pick)result.Choose(pick);
+        var files=new System.Collections.Concurrent.ConcurrentDictionary<WorkItem,byte[]>();
+        Parallel.ForEach(result.Items,new ParallelOptions { CancellationToken=token,MaxDegreeOfParallelism=3 },
+          draft=>files[draft]=ParallelDocuments.Build(draft,input.Style,""));
+        return new ParallelJob(number,result,new(files));
       },token);
       if(token.IsCancellationRequested || rev!=revision || !enabled) return;
-      (work,preparedFiles)=batch;
-      confirmUntil=0;
-      UpdateBadge();
-      card.Studio(work,workHint=WorkSummary());
+      jobs.Add(batch);
+      ShowJob(batch);
     }
     catch(Exception) when(!token.IsCancellationRequested)
     {
-      ResetWork();
+      if(rev!=revision)return;
+      if(work==null)ResetWork();
+      else BackToLive();
       notice=Environment.TickCount64+2500;
       Status("Bitte die Auswahl erneut markieren");
     }
@@ -112,17 +135,25 @@ internal sealed partial class Panel
     if(!enabled || work==null || kind is not ("failed" or "result")) return;
     var id=message.GetProperty("id").GetInt32();
     string? text=kind=="result"?message.GetProperty("text").GetString():null;
-    if(!work.Resolve(id,text)) return;
+    var job=jobs.FirstOrDefault(x=>x.Plan.Resolve(id,text));
+    if(job==null)return;
+    if(job.Plan!=work)
+    {
+      job.Status=job.Plan.Variant==null?"KI nicht verfügbar":"KI-Entwurf bereit";
+      return;
+    }
     UpdateBadge();
     WorkStatus(work.Variant!=null?"KI-Entwurf bereit · Dein Text bleibt erhalten":"KI nicht verfügbar · Erneut versuchen");
   }
   private async void WorkCommand(string action)
   {
-    if(!studio || work is not {} plan || !enabled || saving) return;
+    if(!studio || work is not {} plan || !enabled || saving || writing || reviewingSlides) return;
     if(action!="forget")confirmUntil=0;
     switch(action)
     {
+      case "search": Search(ActiveJob);return;
       case "back": BackToLive();return;
+      case "text": ReviewText();return;
       case "review": ReviewSlides(0);return;
       case "forget":
         if(confirmUntil<=Environment.TickCount64)
@@ -131,8 +162,11 @@ internal sealed partial class Panel
           WorkStatus("Zum Löschen erneut klicken");
           return;
         }
-        ResetWork();
-        BackToLive();return;
+        if(jobs.Count==1) { ResetWork();BackToLive();return; }
+        if(plan.Waiting!=null)Send(new {kind="cancel",parallel=true,version});
+        ActiveJob.Cancel();
+        jobs.Remove(ActiveJob);
+        ShowJob(jobs[^1]);return;
       case "cancel":
         if(plan.Resolve(parallelId,null))
         {
@@ -142,6 +176,7 @@ internal sealed partial class Panel
         return;
       case "ask":
         if(!plan.CanAsk || !card.CanUseModel || channel==null) return;
+        if(jobs.Any(x=>x.Plan.Waiting!=null)) { WorkStatus("Eine KI-Anfrage läuft bereits");return; }
         var style=useStyle?new {look=plan.Input.Style.Look.ToString(),points=plan.Input.Style.Points,formal=plan.Input.Style.Formal}:null;
         var id=plan.Begin(++parallelId);
         Send(new {kind="draft",parallel=true,version,id,task=plan.Current.ModelTask.ToString(),
@@ -149,17 +184,17 @@ internal sealed partial class Panel
         WorkStatus(WorkSummary());UpdateBadge();
         try { await Task.Delay(TimeSpan.FromSeconds(48),preparation!.Token); }
         catch(OperationCanceledException) { return; }
-        if(work==plan && plan.Resolve(id,null))
+        if(jobs.Any(x=>x.Plan==plan) && plan.Resolve(id,null))
         {
           Send(new {kind="cancel",parallel=true,version});
-          UpdateBadge();WorkStatus("Zeit abgelaufen · Noch einmal versuchen");
+          if(work==plan){ UpdateBadge();WorkStatus("Zeit abgelaufen · Noch einmal versuchen"); }
         }
         return;
       case "variant":
         if(plan.Variant!=null) plan.Choose(plan.Variant);
         goto case "show";
       case "show":
-        card.Studio(plan,workHint=WorkSummary());return;
+        ShowJob(ActiveJob);return;
       case "save":
         saving=true;
         var item=plan.ForExport;
@@ -169,13 +204,19 @@ internal sealed partial class Panel
         {
           string ext=item.Extension;
           var dialog=new SaveFileDialog {DefaultExt=ext,AddExtension=true,OverwritePrompt=false,
-            Filter=ext==".pptx"?"PowerPoint (*.pptx)|*.pptx":"Word (*.docx)|*.docx",
+            Filter=ext==".pptx"?"PowerPoint (*.pptx)|*.pptx":"Word (*.docx)|*.docx|Editor (*.txt)|*.txt",
             Title="Als neue Datei speichern",FileName="GhostCursor - "+item.Name+ext};
           if(dialog.ShowDialog(card)!=true || plan!=work || !enabled) return;
+          if(ext==".docx" && dialog.FilterIndex==2)
+          {
+            ReviewFile(plan,item,note,new EditorFile(dialog.FileName));
+            return;
+          }
           var bytes=note.Length==0 && preparedFiles.TryGetValue(item,out var ready) ? ready :
             await Task.Run(()=>ParallelDocuments.Build(item,plan.Input.Style,note));
           if(plan!=work || !enabled || plan.ForExport!=item || plan.Note!=note) return;
           ParallelDocuments.SaveNew(dialog.FileName,item,bytes);
+          await worker.InvokeAsync(()=>RememberOutput(plan,item));
           WorkStatus("Neue Datei gespeichert");
         }
         catch(Exception) { if(plan==work) WorkStatus("Bitte einen neuen Dateinamen oder Ordner wählen"); }

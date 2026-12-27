@@ -49,11 +49,36 @@ function slideDirection(text) {
     .trim()
     .toLowerCase()
     .replace(/\s+/g, " ")
-    .replace(/^ghost(?: ?cursor)? ?[,.:–-] ?(?=[a-z])/u, "ghost ")
+    .replace(
+      /^göst[,.] (?=(?:bitte )?in (?:word|excel) hier einfügen[.!?]?$)/u,
+      "ghost ",
+    )
+    .replace(/^ghost(?: ?cursor)? ?[,.:?–-] ?(?=[a-z])/u, "ghost ")
     .replace(/^ghost cursor /, "ghost ")
+    .replace(
+      /^ghost (?:körse|körzer)[,?] (?=(?:bitte |doch |die )*(?:folien?[, ]|hinter folie ))/u,
+      "ghost ",
+    )
     .replace(/\bhinterfolie\b/u, "hinter folie")
     .replace(/\b(folien?), /u, "$1 ")
     .replace(/[.!?]+$/, "");
+  const target = phrase.match(
+    /^ghost(?:cursor)?[ ,]+(?:(?:doch|bitte|den|meinen|bericht|text) )*(?:in |nach |für )?(word|excel)(?: (.*))?$/u,
+  );
+  if (target) {
+    if (/^(?:abbrechen|verwerfen|stoppen)$/.test(target[2])) return -1;
+    return /^(?:hier|dort|hier einfügen|vormerken|prüfen|einfügen)$/.test(
+      target[2],
+    )
+      ? target[1]
+      : -2;
+  }
+  if (
+    /^ghost (?:einfügen|vorschau|auftrag) (?:stoppen|abbrechen|verwerfen)$/.test(
+      phrase,
+    )
+  )
+    return -1;
   if (
     !/^ghost(?:cursor)?[ ,]+(?:bitte |doch |die |meine )*(?:folien?\b|(?:nach|hinter) folie\b)/u.test(
       phrase,
@@ -392,6 +417,16 @@ function ghostHost(
       }
     },
     status: () => (child ? "open" : exists(exe) ? "ready" : null),
+    textReview(target) {
+      if (
+        !active ||
+        !child?.stdin.writable ||
+        !["word", "excel"].includes(target)
+      )
+        return false;
+      publish({ kind: "textReview", version, target });
+      return true;
+    },
     slides(index) {
       if (
         !active ||

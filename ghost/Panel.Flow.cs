@@ -73,6 +73,15 @@ internal sealed partial class Panel
         return;
       }
       if (v != version) return;
+      if(kind=="textReview")
+      {
+        if(m.TryGetProperty("target",out var target))
+        {
+          if(target.GetString()=="word")ReviewText(Tool.Word);
+          else if(target.GetString()=="excel")ReviewText(Tool.Excel);
+        }
+        return;
+      }
       if(kind=="slideReview")
       {
         if(m.TryGetProperty("index",out var index) && index.TryGetInt32(out int after))ReviewSlides(after);

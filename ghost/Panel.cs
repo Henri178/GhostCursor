@@ -57,7 +57,12 @@ internal sealed partial class Panel
     card.ScanSkills = () => Send(new { kind = "skills", version });
     card.ActionRequested = ActOnDraft;
     card.Selected = SelectDraft;
-    card.OpenParallel = OpenWork;
+    card.OpenParallel = ()=>OpenWork();
+    card.AddJob = ()=>OpenWork(true);
+    card.SwitchJob = job=>
+    {
+      if(enabled && studio && !writing && !saving && !reviewingSlides && jobs.Contains(job))ShowJob(job);
+    };
     card.ParallelCommand = WorkCommand;
     card.SourceInitialized += (_, _) =>
     {
@@ -184,7 +189,7 @@ internal sealed partial class Panel
       // Remember only a handle. No content sampling while Parallel is open.
       var previous=OfficeWindow.GetForegroundWindow();
       if(previous!=self)lastSlides=previous;
-      if(!reviewingSlides)KeepEditorActive(previous!=self && OfficeWindow.Class(previous)=="PPTFrameClass");
+      if(!reviewingSlides)KeepEditorActive(previous!=self && OfficeWindow.Class(previous) is "PPTFrameClass" or "XLMAIN" or "OpusApp");
       return;
     }
     long start = revision;
@@ -214,7 +219,7 @@ internal sealed partial class Panel
       if (start != revision || !enabled) return;
       var current = OfficeWindow.GetForegroundWindow();
       if (current != hwnd && current != self) { Status("Fenster gewechselt"); return; }
-      if(hwnd!=self)lastSlides=state.Active==Tool.Slides?hwnd:0;
+      if(hwnd!=self)lastSlides=state.Active is Tool.Slides or Tool.Word or Tool.Excel or Tool.Mail or Tool.Browser?hwnd:0;
       if(state.Active is {} app && app!=recentApp)
       {
         recentApp=app;
