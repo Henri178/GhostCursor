@@ -25,6 +25,23 @@
   const names = field.getAttribute("aria-labelledby")?.trim().split(/\s+/);
   const labels = names?.map((id) => document.getElementById(id));
   const associated = field.labels?.[0];
+  // A wrapping label's textContent can include the textarea's default
+  // content or another field. Never forward editable text as a caption.
+  function caption(node) {
+    if (!node) return "";
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    let value = "";
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      if (
+        !text.parentElement?.closest(
+          "textarea,select,option,script,style,[hidden],[aria-hidden=true i],[contenteditable],[role=textbox i]",
+        )
+      )
+        value += text.data;
+      if (value.length > 512) return "";
+    }
+    return value;
+  }
   function label() {
     if (
       names &&
@@ -42,16 +59,44 @@
       return "";
     if (associated !== field.labels?.[0]) return "";
     const name = labels
-      ? labels.map((node) => node.textContent).join(" ")
+      ? labels.map(caption).join(" ")
       : field.getAttribute("aria-label") ||
-        associated?.textContent ||
+        caption(associated) ||
         field.placeholder ||
         "";
     return name.trim().replace(/\s+/g, " ");
   }
-  // Rich text and third-party editor models cannot safely be treated as a
-  // plain value. Only accept an explicit, empty browser-native editing host.
-  function empty() {
+  // Only an interior blank line with the caret on it qualifies. Keep the
+  // exact text in this document's isolated world for comparison only.
+  let reserved = null;
+  if (!plain && field.value !== "") {
+    const offset = field.selectionStart;
+    const value = field.value;
+    if (
+      value.length > 16000 ||
+      offset !== field.selectionEnd ||
+      offset < 1 ||
+      value.slice(offset - 1, offset + 1) !== "\n\n" ||
+      !value.slice(0, offset).trim() ||
+      !value.slice(offset).trim() ||
+      /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(
+        value,
+      )
+    )
+      return null;
+    reserved = {
+      value,
+      offset,
+      line: value.slice(0, offset).split("\n").length,
+    };
+  }
+  function vacant() {
+    if (reserved)
+      return (
+        field.value === reserved.value &&
+        field.selectionStart === reserved.offset &&
+        field.selectionEnd === reserved.offset
+      );
     if (!plain) return field.value === "" && field.defaultValue === "";
     return (
       field.contentEditable === "plaintext-only" &&
@@ -113,7 +158,7 @@
       field.parentElement?.closest("[contenteditable]") ||
       owner() !== form ||
       location.href !== url ||
-      !empty() ||
+      !vacant() ||
       field.matches(":disabled, [disabled], [readonly], [is]") ||
       field.closest(
         "[hidden],[inert],fieldset[disabled],[aria-hidden=true i],[aria-disabled=true i],[aria-readonly=true i]",
@@ -252,6 +297,13 @@
     field.addEventListener(event, cancel, opts);
   for (const event of ["pagehide", "hashchange", "popstate"])
     window.addEventListener(event, cancel, opts);
+  if (reserved) {
+    const moved = () => {
+      if (!vacant()) cancel();
+    };
+    field.addEventListener("select", moved, opts);
+    document.addEventListener("selectionchange", moved, opts);
+  }
   window.navigation?.addEventListener("navigate", cancel, opts);
   document.addEventListener(
     "visibilitychange",
@@ -263,26 +315,35 @@
   if (form)
     for (const event of ["reset", "submit"])
       EventTarget.prototype.addEventListener.call(form, event, cancel, opts);
-  async function commit(text) {
+  async function commit(text, line) {
     const stale =
       changed(observer.takeRecords()) || captions.takeRecords().length > 0;
     cancel();
     if (Date.now() >= expires || performance.now() - start >= 120000)
       return "expired";
     if (!document.hidden || document.hasFocus()) return "visible";
-    if (stale || !eligible()) return "field";
+    if (stale || !eligible() || (reserved?.line ?? null) !== (line ?? null))
+      return "field";
+    const existing = reserved?.value.length ?? 0;
     if (
       typeof text !== "string" ||
       !text.trim() ||
       text.length > 4000 ||
-      (field.maxLength >= 0 && text.length > field.maxLength) ||
-      (field.minLength > 0 && text.length < field.minLength)
+      (field.maxLength >= 0 && text.length + existing > field.maxLength) ||
+      (field.minLength > 0 && text.length + existing < field.minLength)
     )
       return "length";
-    // Nothing from the file is parsed as markup. Never emulate typing,
-    // move a selection or retry a write after the site's input handlers.
+    // Nothing from the file is parsed as markup. Insert at a zero-width
+    // position. Never retry a write after the site's input handlers.
+    const expected = reserved
+      ? reserved.value.slice(0, reserved.offset) +
+        text +
+        reserved.value.slice(reserved.offset)
+      : text;
     const node = plain ? document.createTextNode(text) : null;
     if (plain) field.replaceChildren(node);
+    else if (reserved)
+      field.setRangeText(text, reserved.offset, reserved.offset, "preserve");
     else field.value = text;
     field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     // Controlled forms can reset their value on the next render. Observe
@@ -295,7 +356,7 @@
           node.data === text &&
           field.contentEditable === "plaintext-only" &&
           field.isContentEditable
-        : field.value === text) &&
+        : field.value === expected) &&
       location.href === url &&
       owner() === form &&
       describe() === signature
@@ -307,6 +368,7 @@
     key,
     origin,
     label: label(),
+    ...(reserved ? { line: reserved.line } : {}),
     kind: plain ? "Nur-Text-Editor" : "Mehrzeiliges Textfeld",
     expires,
   };

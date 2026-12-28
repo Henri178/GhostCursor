@@ -30,6 +30,8 @@ Im normalen Modus bleibt der Prüftab vorn. Nach ausdrücklicher Freigabe für e
 
 Ein normaler Textbereich erhält einen Wert. Ein leeres, als mehrzeilige Nur-Text-Eingabe ausgezeichnetes `div` erhält genau einen Textknoten. Der Adapter prüft die tatsächliche Editierbarkeit und die Darstellung von Leerzeichen. Er verwendet weder die Zwischenablage noch simulierte Tastatureingaben. Die vollständigen Bedingungen und die lokale Übung stehen in der [Anleitung](browser/README.md).
 
+Ab Version 0.3 kann ein vorhandener Textbereich eine zusätzliche, explizit bestätigte Leerzeile anbieten. Die Vergleichsfassung bleibt im isolierten Kontext des Zieldokuments. Die Einfügung erfolgt mit `setRangeText` an einer Position ohne Markierung. Das Skript kontrolliert danach das gesamte erwartete Ergebnis. Die Prüfansicht hält die gewählte Quelle getrennt von einer lokalen Überarbeitung. Bei einem Wechsel der Datei oder einer Korrektur verfällt die Zeilenbestätigung.
+
 ## Erweiterungen lokal bauen
 
 Mit PowerShell ab 7.3 im Projektordner erzeugt `./scripts/ghost-addons.ps1 -OutputDirectory ../ghost-addons` in einem neuen Ordner die entpackte Erweiterung, eine ZIP und die VSIX für VS Code. Das Skript nimmt nur benannte Dateien auf und prüft beim erneuten Lesen die Hashwerte aller Einträge. Es veröffentlicht nichts. Der [Praxistest](PRAXISTEST.md) beschreibt die Prüfung mit einem eigenen Testprofil.

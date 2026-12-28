@@ -30,10 +30,25 @@
         <div class="columns">
           <section>
             <div class="line">
-              <h2>Dein Text</h2>
+              <h2 id="draft-title">Dein Text</h2>
+              <button id="edit" hidden>Bearbeiten</button>
+              <button id="apply" hidden>Änderung prüfen</button>
+              <button id="reset" hidden>Original</button>
               <span id="length"></span>
             </div>
-            <pre id="preview">Wähle einen lokalen Text aus GhostCursor.</pre>
+            <div class="copy">
+              <pre id="preview" tabindex="0" aria-label="Vollständiger Entwurf">
+Wähle einen lokalen Text aus GhostCursor.</pre>
+              <textarea
+                id="revision"
+                aria-label="Entwurf überarbeiten"
+                aria-describedby="status"
+                spellcheck="false"
+                autocomplete="off"
+                autocapitalize="off"
+                hidden
+              ></textarea>
+            </div>
             <div class="choose">
               <input
                 id="source"
@@ -50,6 +65,10 @@
             <div class="target">
               <b id="field"></b><span id="kind"></span><span id="site"></span>
             </div>
+            <label id="line-choice" class="mode" hidden>
+              <input id="keep" type="checkbox" autocomplete="off" />
+              <span id="position"></span>
+            </label>
             <p>
               Die Seite kann auf die Eingabe reagieren und den Text automatisch
               speichern oder versenden. Prüfe, ob du ihr vertraust.

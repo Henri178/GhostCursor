@@ -1,5 +1,16 @@
 # GhostCursor im Praxistest
 
+## Browser 0.3.0 · Einen vorhandenen Entwurf ergänzen
+
+Zwei getrennte lokale Paketbauten haben dieselbe ZIP-Datei erzeugt. Der [Browsertest](Tests/browser.cjs) hat die entpackten Dateien mit den Quellen verglichen. 82 Prüfungen liefen mit einer lokalen Übungsseite im sichtbaren Chromium für Tests. Die Eingaben wurden über die Testverbindung dieses eigenen Browserprozesses ausgelöst.
+
+- Vorhandene Einleitung und Schlussnotiz blieben im Zieltab. Im Prüftab erschienen die richtige Zeilennummer und die Feldbezeichnung. Eine Korrektur im Prüftab hob die Zeilenbestätigung auf. Erst nach erneuter Bestätigung wurde genau ein Text eingefügt.
+- Beim Wechsel zum Arbeitstab traf die Korrektur nach 1.455 ms innerhalb eines Eingabeintervalls von 2.363 ms ein. Drei eigene Ergänzungen, Cursorposition und Vordergrund blieben bestehen. Die Quelldatei war bytegleich. Die Übungsseite erhielt keinen Formularversand.
+- Nach einer Änderung des vorhandenen Texts, einer anderen Cursorposition oder einer zu geringen Gesamtlänge des Feldes blieb das Ziel unverändert. Kontrollen für geschützte Felder, Rückkehr zum Formular, Navigation, Ablauf und unklare Rückmeldungen blieben aktiv.
+- In der Gegenrichtung blieben vier Eingaben im Browser erhalten, während Word und Excel die freigegebenen Beiträge aufnahmen. Bei aktiver Word-Bearbeitung kam die Eingabe im Hintergrund in beiden Feldtypen an. Der erste Start des Word-Tests für den Nur-Text-Editor überschritt die 25 Sekunden bis zur Bereitschaft, noch vor der Freigabe. Zwei getrennte Wiederholungen mit unveränderter Zeitgrenze liefen durch.
+
+Die [Zustandstests](../test/ghost-browser-review.test.js) prüfen zusätzlich Abbruch, Auswahl und Bearbeitung mit kontrollierten Ereignissen. Die Messwerte stammen aus diesen lokalen Praxisläufen und sind keine Laufzeitgarantie für andere Rechner oder Webseiten.
+
 ## Vorschau 13 · Eingabe unmittelbar vor der Übernahme
 
 [FieldText](Tests/FieldText.cs) erzeugt eine Prüfliste in Excel und einen Prüfplan in Word. Änderungen werden an festgelegten Stellen des laufenden Einfügevorgangs über die jeweilige Office-Schnittstelle ausgelöst. So lassen sich Konflikte ohne zeitlich abgestimmte Tastatureingaben wiederholen. Die 24 Prüfungen umfassen unter anderem folgende Fälle.

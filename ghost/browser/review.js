@@ -2,8 +2,11 @@
 const el = (id) => document.getElementById(id);
 const file = el("source"),
   submit = el("insert"),
+  keep = el("keep"),
+  revision = el("revision"),
   timing = el("timing");
 let binding,
+  confirmedLine = false,
   review,
   snapshot,
   workTab,
@@ -22,6 +25,8 @@ function selectedMode() {
 }
 function button() {
   if (phase !== "review") return;
+  submit.disabled =
+    !snapshot || (binding.line != null && (!confirmedLine || !keep.checked));
   const mode = selectedMode();
   submit.textContent =
     mode === "tab"
@@ -29,6 +34,10 @@ function button() {
       : mode === "window"
         ? "Für Fensterwechsel freigeben"
         : "Im Hintergrund einfügen";
+  if (snapshot && submit.disabled)
+    return status(
+      "Prüfe die Zeilennummer. Bestätige, dass dein Text dort ergänzt werden darf.",
+    );
   if (snapshot)
     status(
       mode === "tab"
@@ -68,6 +77,9 @@ function finish(state, title, message) {
   }
   document.body.dataset.state = phase = state;
   snapshot = binding = workTab = approval = null;
+  revision.value = "";
+  confirmedLine = keep.checked = false;
+  el("position").textContent = "";
   file.value = "";
   el("length").textContent =
     el("filename").textContent =
@@ -126,6 +138,15 @@ function tick() {
     ":" +
     String(seconds % 60).padStart(2, "0");
 }
+function readable(text) {
+  return Boolean(
+    text.trim() &&
+    text.length <= 4000 &&
+    !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(
+      text,
+    ),
+  );
+}
 async function read(source) {
   if (
     !source ||
@@ -138,20 +159,79 @@ async function read(source) {
   const text = new TextDecoder("utf-8", { fatal: true })
     .decode(bytes)
     .replace(/\r\n?/g, "\n");
-  if (
-    !text.trim() ||
-    text.length > 4000 ||
-    /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(
-      text,
-    )
-  )
-    throw Error();
+  if (!readable(text)) throw Error();
   return text;
+}
+function clearLine() {
+  confirmedLine = keep.checked = false;
+  keep.disabled = true;
+}
+function preview(body) {
+  phase = "review";
+  snapshot.body = body;
+  clearLine();
+  keep.disabled = file.disabled = timing.disabled = false;
+  revision.hidden = el("apply").hidden = true;
+  revision.value = "";
+  el("edit").hidden = el("preview").hidden = false;
+  el("preview").textContent = body;
+  el("preview").scrollTop = 0;
+  el("preview").className = "ready";
+  el("reset").textContent = "Original";
+  el("reset").hidden = body === snapshot.original;
+  el("draft-title").textContent =
+    body === snapshot.original ? "Dein Text" : "Deine Fassung";
+  el("length").textContent = body.length + " Zeichen";
+  button();
+}
+function count() {
+  if (phase !== "editing") return;
+  const ok = readable(revision.value);
+  el("apply").disabled = !ok;
+  el("length").textContent = revision.value.length + " / 4.000";
+  status(
+    ok
+      ? "Ändere den Text für diese Einfügung. Die Datei bleibt unverändert."
+      : "Bitte verwende lesbaren Text mit 1 bis 4.000 Zeichen.",
+  );
+}
+function canEdit(event) {
+  return (
+    event.isTrusted &&
+    !!snapshot &&
+    !document.hidden &&
+    document.hasFocus() &&
+    Date.now() < deadline
+  );
+}
+function edit(event) {
+  if (phase !== "review" || !canEdit(event)) return;
+  phase = "editing";
+  clearLine();
+  submit.disabled = file.disabled = timing.disabled = true;
+  el("edit").hidden = el("preview").hidden = true;
+  el("reset").textContent = "Verwerfen";
+  el("apply").hidden = el("reset").hidden = revision.hidden = false;
+  revision.value = snapshot.body;
+  count();
+}
+function reset(event) {
+  if (!canEdit(event)) return;
+  if (phase === "editing") preview(snapshot.body);
+  else if (phase === "review") preview(snapshot.original);
+}
+function apply(event) {
+  if (phase !== "editing" || !canEdit(event) || !readable(revision.value))
+    return;
+  preview(revision.value);
 }
 async function choose() {
   if (phase !== "review") return;
   const n = ++version;
   snapshot = null;
+  clearLine();
+  el("edit").hidden = el("reset").hidden = true;
+  el("draft-title").textContent = "Dein Text";
   submit.disabled = true;
   el("pick").textContent = "Textdatei auswählen";
   el("preview").className = "";
@@ -163,14 +243,10 @@ async function choose() {
   try {
     const body = await read(source);
     if (n !== version) return;
-    snapshot = { source, body };
-    el("preview").textContent = body;
-    el("preview").className = "ready";
-    el("length").textContent = body.length + " Zeichen";
+    snapshot = { source, original: body };
     el("filename").textContent = source.name;
     el("pick").textContent = "Datei wechseln";
-    submit.disabled = false;
-    button();
+    preview(body);
   } catch {
     if (n !== version) return;
     file.value = "";
@@ -260,14 +336,14 @@ async function commit() {
   if (phase !== (approval === "now" ? "review" : "switching") || !snapshot)
     return;
   phase = "checking";
-  file.disabled = timing.disabled = submit.disabled = true;
+  keep.disabled = file.disabled = timing.disabled = submit.disabled = true;
   const n = version;
-  const { source, body } = snapshot;
-  const { tabId, windowId, documentId, key } = binding;
+  const { source, body, original } = snapshot;
+  const { tabId, windowId, documentId, key, line } = binding;
   try {
     const fresh = await read(source).catch(() => null);
     if (n !== version) return;
-    if (fresh !== body) return stop("file");
+    if (fresh !== original || file.files[0] !== source) return stop("file");
     const [target, controller, win, working] = await Promise.all([
       chrome.tabs.get(tabId),
       chrome.tabs.getCurrent(),
@@ -319,13 +395,13 @@ async function commit() {
     }, 5000);
     const [response] = await chrome.scripting.executeScript({
       target: { tabId, documentIds: [documentId] },
-      func: (expected, text, until) => {
+      func: (expected, text, until, approvedLine) => {
         const slot = globalThis.ghostCursorField;
         if (Date.now() >= until) return "expired";
         if (!slot || slot.key !== expected) return "revoked";
-        return slot.commit(text);
+        return slot.commit(text, approvedLine);
       },
-      args: [key, body, until],
+      args: line == null ? [key, body, until] : [key, body, until, line],
     });
     if (n !== version) return;
     if (response?.documentId === documentId && response.result === "inserted")
@@ -358,14 +434,16 @@ function approve(event) {
     !document.hasFocus() ||
     phase !== "review" ||
     !snapshot ||
+    (binding.line != null && (!confirmedLine || !keep.checked)) ||
     submit.disabled
   )
     return;
   if (Date.now() >= deadline) return stop("expired");
+  el("edit").disabled = el("reset").disabled = true;
   approval = selectedMode();
   if (approval === "now") return void commit();
   phase = "armed";
-  file.disabled = timing.disabled = submit.disabled = true;
+  keep.disabled = file.disabled = timing.disabled = submit.disabled = true;
   deadline = Math.min(deadline, Date.now() + 12000);
   tick();
   status(
@@ -413,7 +491,36 @@ async function init() {
   el("field").textContent = binding.label;
   el("kind").textContent = binding.kind;
   el("site").textContent = binding.origin;
+  if (binding.line != null) {
+    if (
+      !Number.isSafeInteger(binding.line) ||
+      binding.line < 2 ||
+      binding.line > 16000
+    )
+      throw Error();
+    el("line-choice").hidden = false;
+    el("position").textContent =
+      "Nur in Leerzeile " +
+      binding.line +
+      " einfügen. Vorhandener Text bleibt stehen.";
+    clearLine();
+    keep.addEventListener("change", (event) => {
+      if (phase !== "review") return;
+      confirmedLine =
+        event.isTrusted &&
+        !!snapshot &&
+        keep.checked &&
+        !document.hidden &&
+        document.hasFocus();
+      keep.checked = confirmedLine;
+      button();
+    });
+  }
   file.addEventListener("change", choose);
+  el("edit").addEventListener("click", edit);
+  el("reset").addEventListener("click", reset);
+  el("apply").addEventListener("click", apply);
+  revision.addEventListener("input", count);
   timing.addEventListener("change", button);
   submit.addEventListener("click", approve);
   el("cancel").addEventListener("click", cancel);
@@ -426,6 +533,6 @@ init().catch(() =>
   finish(
     "blocked",
     "Kein freies Textfeld",
-    "Klicke auf einer HTTPS-Seite in ein leeres, beschriftetes mehrzeiliges Textfeld. Öffne GhostCursor dann über das Erweiterungssymbol.",
+    "Klicke auf einer HTTPS-Seite in ein leeres mehrzeiliges Textfeld oder in eine Leerzeile zwischen zwei Absätzen. Öffne GhostCursor dann über das Erweiterungssymbol.",
   ),
 );

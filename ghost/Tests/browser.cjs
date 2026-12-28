@@ -311,14 +311,22 @@ async function run(office) {
             .catch(() => false),
         "preview",
       );
-      const choose = async (valid = true) => {
+      const choose = async (valid = true, mode = "") => {
         const { root } = await ui.call("DOM.getDocument");
         const { nodeId } = await ui.call("DOM.querySelector", {
           nodeId: root.nodeId,
           selector: "#source",
         });
         await ui.call("DOM.setFileInputFiles", { nodeId, files: [source] });
-        if (valid)
+        if (mode === "line")
+          await until(
+            () =>
+              ui.evaluate(
+                "document.getElementById('preview').className==='ready'",
+              ),
+            "draft with existing text",
+          );
+        else if (valid)
           await until(
             () => ui.evaluate("!document.querySelector('#insert').disabled"),
             "draft",
@@ -333,7 +341,19 @@ async function run(office) {
           );
       };
       const click = async (button) => {
-        assert(["insert", "switch", "tab", "cancel"].includes(button));
+        assert(
+          [
+            "insert",
+            "switch",
+            "tab",
+            "cancel",
+            "keep",
+            "edit",
+            "apply",
+            "reset",
+            "revision",
+          ].includes(button),
+        );
         const point = await ui.evaluate(`(()=>{
          if(location.href!==${JSON.stringify(uiURL)} || document.hidden || !document.hasFocus())return null;
          const el=document.getElementById("${button}");
@@ -516,6 +536,40 @@ async function run(office) {
     await first.close();
 
     const log = (message) => console.log("OK " + message);
+    const opening = "Prüfplan 📝\nEigene Einleitung\n";
+    const closing = "\nMeine Notiz bleibt hier.";
+    const draft = opening + closing;
+    const reserveLine =
+      "target.defaultValue=target.value=" +
+      JSON.stringify(draft) +
+      ";target.setSelectionRange(" +
+      opening.length +
+      "," +
+      opening.length +
+      ");";
+    async function revise(panel, text) {
+      await panel.click("edit");
+      assert.equal(
+        await panel.evaluate("document.getElementById('insert').disabled"),
+        true,
+      );
+      await panel.click("revision");
+      assert.equal(
+        await panel.evaluate("document.activeElement.id"),
+        "revision",
+      );
+      await panel.evaluate("document.getElementById('revision').select()");
+      await panel.call("Input.insertText", { text });
+      assert.equal(
+        await panel.evaluate("document.getElementById('revision').value"),
+        text,
+      );
+      await panel.click("apply");
+      assert.equal(
+        await panel.evaluate("document.getElementById('preview').textContent"),
+        text,
+      );
+    }
     async function otherTab() {
       const local = url + "?case=41031";
       const { targetId } = await send("Target.createTarget", {
@@ -606,6 +660,63 @@ async function run(office) {
       );
       console.log("Parallel (ms)", inserted - firstEdit, lastEdit - firstEdit);
       await panel.close();
+
+      const line = await review(reserveLine);
+      await line.choose(false, "line");
+      await line.click("keep");
+      const revised = "Bitte die Werte für Nord bis Freitag prüfen.\n\n" + body;
+      const savedSource = fs.readFileSync(source);
+      await revise(line, revised);
+      assert.equal(
+        await line.evaluate("document.getElementById('insert').disabled"),
+        true,
+      );
+      await line.click("keep");
+      await line.click("tab");
+      if (process.env.GHOST_LINE_PREVIEW) {
+        const { cssContentSize } = await line.call("Page.getLayoutMetrics");
+        fs.writeFileSync(
+          process.env.GHOST_LINE_PREVIEW,
+          Buffer.from(
+            (
+              await line.call("Page.captureScreenshot", {
+                format: "png",
+                captureBeyondViewport: true,
+                clip: { ...cssContentSize, scale: 1 },
+              })
+            ).data,
+            "base64",
+          ),
+        );
+      }
+      await line.click("insert");
+      await activate();
+      await work.evaluate(
+        "notes.focus();notes.setSelectionRange(notes.value.length,notes.value.length);window.blurs=0;true",
+      );
+      await edit(" Kosten");
+      const before = await work.evaluate("Date.now()");
+      assert.equal(await read("target.value"), draft);
+      await edit(" überprüfen");
+      assert.equal(await line.state(), "done");
+      await edit(".");
+      const after = await work.evaluate("Date.now()");
+      const filled = await read("window.inserted");
+      assert(filled > before && filled < after);
+      assert.equal(await work.evaluate("blurs"), 0);
+      assert.equal(await read("target.value"), opening + revised + closing);
+      assert.deepEqual(await read("counts"), { input: 1, submit: 0, focus: 0 });
+      assert.deepEqual(fs.readFileSync(source), savedSource);
+      assert.equal(
+        await line.evaluate("document.getElementById('revision').value"),
+        "",
+      );
+      assert.equal(submissions(), 0);
+      log(
+        "Korrektur in Leerzeile zwischen drei eigenen Eingaben, Quelldatei und Arbeitsposition unverändert",
+      );
+      console.log("Leerzeile (ms)", filled - before, after - before);
+      await line.close();
 
       const blocked = await begin();
       await activate();
@@ -716,6 +827,68 @@ async function run(office) {
     assert.equal(await read("counts.input"), 1);
     await blankLine.close();
     log("Leere Editorzeile im Hintergrund befüllt");
+    const restore = await review();
+    await restore.choose();
+    await revise(restore, "Neue Zeile mit <Entwurf> & 💡");
+    await restore.click("edit");
+    await restore.click("reset");
+    assert.equal(
+      await restore.evaluate("document.getElementById('preview').textContent"),
+      "Neue Zeile mit <Entwurf> & 💡",
+    );
+    await restore.click("reset");
+    assert.equal(
+      await restore.evaluate("document.getElementById('preview').textContent"),
+      body,
+    );
+    await restore.click("insert");
+    assert.equal(await restore.state(), "done");
+    assert.equal(await read("target.value"), body);
+    assert.deepEqual(await read("counts"), { input: 1, submit: 0, focus: 0 });
+    await restore.close();
+    log(
+      "Änderung verwerfen und anschließend die geladene Originalfassung übernehmen",
+    );
+    const middle = await review(reserveLine);
+    assert.equal(
+      await middle.evaluate("document.getElementById('review').hidden"),
+      false,
+      "Leere Zeile in bestehendem Text angeboten",
+    );
+    assert.equal(
+      await middle.evaluate("document.getElementById('field').textContent"),
+      "Jahresvergleich",
+    );
+    assert.equal(await middle.evaluate("binding.line"), 3);
+    assert.equal(
+      await middle.evaluate(
+        "JSON.stringify(binding).includes('Eigene Einleitung') || document.body.textContent.includes('Meine Notiz')",
+      ),
+      false,
+    );
+    await middle.choose(false, "line");
+    assert.equal(
+      await middle.evaluate("document.getElementById('insert').disabled"),
+      true,
+    );
+    await middle.evaluate(
+      "document.getElementById('keep').checked=true;document.getElementById('keep').dispatchEvent(new Event('change'))",
+    );
+    assert.equal(
+      await middle.evaluate("document.getElementById('insert').disabled"),
+      true,
+    );
+    await middle.evaluate("document.getElementById('keep').checked=false");
+    await middle.click("keep");
+    await middle.click("insert");
+    assert.equal(await middle.state(), "done");
+    assert.equal(await read("target.value"), opening + body + closing);
+    assert.deepEqual(await read("counts"), { input: 1, submit: 0, focus: 0 });
+    assert.equal(submissions(), 0);
+    await middle.close();
+    log(
+      "Freigegebene Leerzeile, kein umgebender Text im Prüftab, keine Änderung an den Absätzen",
+    );
     async function conflict(
       label,
       edit,
@@ -724,7 +897,10 @@ async function run(office) {
       expectedState = "blocked",
     ) {
       const panel = await review(setup);
-      await panel.choose();
+      if (setup.startsWith(reserveLine)) {
+        await panel.choose(false, "line");
+        await panel.click("keep");
+      } else await panel.choose();
       await read(edit + ";true");
       const inputs = await read("counts.input");
       await panel.click("insert");
@@ -748,6 +924,24 @@ async function run(office) {
       log(label);
       await panel.close();
     }
+    await conflict(
+      "Nachträgliche Ergänzung des bestehenden Textes geschützt",
+      "target.value+=' Abends'",
+      draft + " Abends",
+      reserveLine,
+    );
+    await conflict(
+      "Cursorwechsel bei gleicher Leerzeile gesperrt",
+      "target.setSelectionRange(0,0)",
+      draft,
+      reserveLine,
+    );
+    await conflict(
+      "Gesamtlänge mit umgebendem Text geprüft",
+      "void 0",
+      draft,
+      reserveLine + "target.maxLength=" + (body.length + draft.length - 1),
+    );
     await conflict(
       "Zwischenzeitlich geänderte Zuordnung bleibt ungültig",
       "const label=document.getElementById('brief-title').firstChild;const old=label.data;label.data='Andere Aufgabe';label.data=old",
@@ -1003,6 +1197,19 @@ async function run(office) {
       ["Feld mit anderer Rolle", "target.setAttribute('role','combobox')"],
       ["Vollständig überdeckte Eingabe", "target.style.opacity='0'"],
       ["bereits ausgefülltes Feld", "target.value='Privat'"],
+      ["Markierter Absatz", reserveLine + "target.select()"],
+      [
+        "Ziel mit Leerzeichen statt leerer Zeile",
+        "target.value='A\\n \\nB';target.setSelectionRange(2,2)",
+      ],
+      [
+        "Leere erste Zeile vor bestehendem Inhalt",
+        "target.value='\\nSchon da';target.setSelectionRange(0,0)",
+      ],
+      [
+        "Sehr langer bestehender Text",
+        "target.value='A\\n\\n'+'X'.repeat(16000);target.setSelectionRange(2,2)",
+      ],
     ]) {
       const result = await review(setup);
       assert.equal(

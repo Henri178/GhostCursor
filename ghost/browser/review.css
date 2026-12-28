@@ -102,20 +102,52 @@ footer {
   font-size: 14px;
   unicode-bidi: isolate;
 }
-pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  overflow: auto;
-  max-height: 42vh;
+.copy {
+  position: relative;
   min-height: 180px;
   flex: 1;
   margin: 20px 0;
+}
+pre,
+#revision {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
   font: inherit;
   line-height: 1.65;
   color: #647470;
 }
 pre.ready {
   color: #192f31;
+}
+#revision {
+  border: 1px solid #599086;
+  border-radius: 9px;
+  color: #192f31;
+  background: #fcfdfc;
+  resize: none;
+  padding: 12px;
+  width: 100%;
+}
+.line {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.line button {
+  font-size: 13px;
+  padding: 6px 9px;
+  background: #edf3f0;
+  color: #174e49;
+}
+.line button:hover:not(:disabled) {
+  background: #dcece4;
+}
+.line button:disabled {
+  opacity: 0.65;
 }
 button,
 #pick {
@@ -196,6 +228,11 @@ button:disabled,
   accent-color: #125853;
   margin: 2px 0;
 }
+#line-choice {
+  color: #16514d;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
 footer {
   padding: 18px 4px;
 }
@@ -219,7 +256,7 @@ footer {
   #timing {
     margin-bottom: 12px;
   }
-  pre {
+  .copy {
     margin: 12px 0;
   }
   footer {
@@ -241,7 +278,7 @@ body[data-state="inspect"] #status {
   .choose {
     flex-wrap: wrap;
   }
-  pre {
-    min-height: 80px;
+  .copy {
+    min-height: clamp(150px, 40vh, 320px);
   }
 }

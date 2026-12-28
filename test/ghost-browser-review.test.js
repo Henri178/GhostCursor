@@ -23,7 +23,7 @@ function event() {
   };
 }
 
-async function fixture({ ack = "inserted" } = {}) {
+async function fixture({ ack = "inserted", line } = {}) {
   const events = {};
   const elements = new Map();
   function element(id) {
@@ -74,6 +74,7 @@ async function fixture({ ack = "inserted" } = {}) {
         kind: "Mehrzeiliges Textfeld",
         origin: "https://example.invalid",
         label: "Bericht",
+        line,
         expires: 121000,
       }),
     },
@@ -118,7 +119,7 @@ async function fixture({ ack = "inserted" } = {}) {
   };
   element("source").files = [file];
   await events["source.change"]();
-  assert.equal(element("insert").disabled, false);
+  assert.equal(element("insert").disabled, line != null);
   function approve(mode = "now", trusted = true) {
     element(mode).checked = true;
     events["insert.click"]({ isTrusted: trusted });
@@ -130,6 +131,8 @@ async function fixture({ ack = "inserted" } = {}) {
     tabs.onActivated.fire({ windowId: 3, tabId: id });
   }
   return {
+    element,
+    file,
     approve,
     changeTab,
     writes,
@@ -153,6 +156,73 @@ async function fixture({ ack = "inserted" } = {}) {
     value: (id) => element(id).textContent,
   };
 }
+
+test("inserting into an existing draft requires a separate trusted line confirmation", async () => {
+  const f = await fixture({ line: 3 });
+  const keep = f.element("keep");
+  assert.equal(f.element("insert").disabled, true);
+  keep.checked = true;
+  f.events["keep.change"]({ isTrusted: false });
+  f.approve();
+  assert.equal(f.writes.length, 0);
+  keep.checked = true;
+  f.events["keep.change"]({ isTrusted: true });
+  f.approve();
+  await flush();
+  assert.deepEqual(f.writes[0].args, ["one", "Jahresvergleich", 3000, 3]);
+  assert.equal(f.value("position"), "");
+});
+
+test("reviewed edits stay separate from the original and need a new line confirmation", async () => {
+  const f = await fixture({ line: 2 });
+  const trusted = { isTrusted: true };
+  function confirm() {
+    f.element("keep").checked = true;
+    f.events["keep.change"](trusted);
+  }
+  confirm();
+  f.events["edit.click"](trusted);
+  f.approve();
+  assert.equal(f.writes.length, 0);
+  f.element("revision").value = "Eigene Änderung\nNeu";
+  f.events["revision.input"]();
+  f.events["apply.click"](trusted);
+  assert.equal(f.value("preview"), "Eigene Änderung\nNeu");
+  f.approve();
+  assert.equal(f.writes.length, 0);
+  confirm();
+  f.approve();
+  await flush();
+  assert.deepEqual(f.writes[0].args, ["one", "Eigene Änderung\nNeu", 3000, 2]);
+  assert.equal(f.element("revision").value, "");
+});
+
+test("unsafe edits, loss of the original and cancellation never deliver a correction", async () => {
+  const trusted = { isTrusted: true };
+  for (const body of ["  ", "a".repeat(4001), "Nord\u202eSüd", "a\u0000b"]) {
+    const f = await fixture();
+    f.events["edit.click"](trusted);
+    f.element("revision").value = body;
+    f.events["revision.input"]();
+    f.events["apply.click"](trusted);
+    f.approve();
+    await flush();
+    assert.equal(f.writes.length, 0);
+    f.events["cancel.click"]();
+    assert.equal(f.element("revision").value, "");
+  }
+  const f = await fixture();
+  f.events["edit.click"](trusted);
+  f.element("revision").value = "Zusatz";
+  f.events["revision.input"]();
+  f.events["apply.click"](trusted);
+  f.file.arrayBuffer = async () =>
+    new TextEncoder().encode("Neue Fassung").buffer;
+  f.approve();
+  await flush();
+  assert.equal(f.state(), "blocked");
+  assert.equal(f.writes.length, 0);
+});
 
 test("a brief foreground change during a direct recheck revokes approval", async () => {
   for (const lose of [

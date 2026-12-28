@@ -1,6 +1,6 @@
 # GhostCursor für den Browser
 
-Mit dieser separaten Erweiterung kannst du einen lokal gespeicherten Entwurf einmal in ein **leeres mehrzeiliges Textfeld** eines anderen Tabs einfügen. Sie funktioniert unabhängig von der Windows-Leiste. Version 0.2.0 unterstützt Textbereiche und ausdrücklich als reine Texteingabe ausgewiesene Editoren. Du kannst im selben Browserfenster an einer anderen Seite weiterschreiben.
+Mit dieser separaten Erweiterung kannst du einen Entwurf im Hintergrund in ein leeres mehrzeiliges Textfeld einfügen. Version 0.3.0 kann außerdem eine **Leerzeile zwischen zwei Absätzen** eines Textbereichs füllen. Währenddessen kannst du in einem anderen Tab oder in Word weiterschreiben. Die Erweiterung funktioniert unabhängig von der Windows-Leiste.
 
 ## Einrichten
 
@@ -15,8 +15,9 @@ Eine Installation über einen Store gibt es für diesen Teststand noch nicht. Di
 1. Wähle in GhostCursor **Parallel → Bericht → Speichern unter … → Editor (\*.txt)**. Prüfe Inhalt und Pfad und bestätige **Textdatei anlegen**. Eine vorhandene UTF-8-Textdatei geht ebenfalls. Wähle nur Inhalte, die die Zielseite erhalten darf.
 2. Klicke auf einer vertrauten HTTPS-Seite in ein leeres, beschriftetes mehrzeiliges Textfeld. Klicke dann auf das Symbol von GhostCursor. Das Formular bleibt im vorherigen Tab geöffnet.
 3. Prüfe **Website, Feldtyp und Feldbezeichnung** im neuen Tab. Wähle die Datei. Vergleiche den vollständigen Entwurf mit dem gewünschten Text. Du hast ab der Feldwahl zwei Minuten.
-4. Wähle die passende Arbeitsweise und bestätige mit der grünen Schaltfläche. Die Wahl gilt nur für diese Einfügung.
-5. Kehre nach der Bestätigung zum Formular zurück. Kontrolliere den Text direkt auf der Seite. Bei einer unklaren Rückmeldung prüfe zuerst das Feld. GhostCursor wiederholt die Eingabe nicht.
+4. Bei Bedarf wähle **Bearbeiten**, ändere den Entwurf und klicke **Änderung prüfen**. **Verwerfen** verwirft die laufende Bearbeitung. **Original** stellt die geladene Fassung wieder her. Die Quelldatei bleibt unverändert. Eine andere Datei ersetzt die bisherige Fassung.
+5. Wähle die passende Arbeitsweise und bestätige mit der grünen Schaltfläche. Die Wahl gilt nur für diese Einfügung.
+6. Kehre nach der Bestätigung zum Formular zurück. Kontrolliere den Text direkt auf der Seite. Bei einer unklaren Rückmeldung prüfe zuerst das Feld. GhostCursor wiederholt die Eingabe nicht.
 
 | Arbeitsweise | Was danach passiert |
 | --- | --- |
@@ -25,6 +26,14 @@ Eine Installation über einen Store gibt es für diesen Teststand noch nicht. Di
 | **Beim Wechsel des Fensters** | Wähle **Für Fensterwechsel freigeben** und wechsle innerhalb von zwölf Sekunden in ein anderes Fenster, zum Beispiel nach Word. Lass die Prüfung als ausgewählten Tab im Browser geöffnet. |
 
 **Abbrechen** oder **Esc** im Prüftab verwirft die Prüfung vor dem Einfügen. Die Rückkehr zum Formular, ein erneuter Wechsel während der Wartezeit und das Schließen oder Verschieben der beteiligten Tabs in ein anderes Fenster beenden die Vormerkung. Eine bereits übertragene Eingabe kann GhostCursor nicht zurückholen. Prüfe bei fehlender Rückmeldung zuerst das Formular.
+
+## Eine Lücke im Entwurf ergänzen
+
+1. Schreibe im Feld **Jahresvergleich** der Übung einen Titel. Drücke zweimal Enter und schreibe einen Schlusssatz. Setze den Cursor wieder in die vollständig leere zweite Zeile. Markiere dabei keinen Text.
+2. Klicke auf GhostCursor. Wähle die Textdatei und korrigiere sie bei Bedarf. Prüfe, dass **Leerzeile 2** angezeigt wird. Gezählt werden Zeilenumbrüche, unabhängig davon, wie der Browser den Text auf dem Bildschirm umbricht.
+3. Bestätige die Zeile über das Kontrollkästchen. Jede Überarbeitung und jeder Dateitausch erfordern eine neue Bestätigung. Wähle eine Arbeitsweise und gib die Einfügung frei.
+
+Der Text vor und nach der Lücke bleibt im Zieltab. Erst wenn Inhalt und Cursorposition noch übereinstimmen, wird an der vorgemerkten Stelle eingefügt. Die Zeile darf keine Leerzeichen enthalten. Die erste und die letzte Zeile sind ausgeschlossen. Das vorhandene Feld darf bis zu 16.000 UTF-16-Einheiten enthalten. Das Gesamtergebnis muss in das Feld passen. Bei Nur-Text-Editoren ist weiterhin ein vollständig leeres Ziel erforderlich.
 
 ## Lokale Übung
 
@@ -41,5 +50,6 @@ Mit Strg+C beendest du den lokalen Server. Nach 15 Minuten endet er automatisch.
 - Die Erweiterung erhält mit `activeTab` und `scripting` nach deinem Klick Zugriff auf den ausgewählten Tab. Sie nutzt keine dauerhaften Website-Rechte, keine Zwischenablage, keinen eigenen Netzwerkdienst und keinen Zugriff auf andere lokale Dateien. Die gewählte Datei bleibt auf deiner Festplatte.
 - Die Prüfung bindet die Eingabe an das ursprüngliche Dokument und das konkrete Element. Sie legt keine Historie an. Beim Abbrechen oder Abschließen werden der Entwurf und die Zielanzeige im Prüftab geleert. Der Browser kann besuchte Seiten und zuletzt gewählte Dateien selbst verwalten.
 - Unterstützt sind sichtbare `textarea`-Felder und leere `div`-Elemente mit `contenteditable="plaintext-only"`, `role="textbox"`, `aria-multiline="true"` und einer eindeutigen Beschriftung über `aria-label` oder `aria-labelledby`. Eine einzelne leere `br`-Zeile ohne Attribute ist zulässig. Der Inhalt wird als reiner Text eingesetzt.
-- Die Eingabe muss im Hauptdokument einer HTTPS-Seite oder der lokalen Übung liegen. Es gelten höchstens 4.000 UTF-16-Einheiten, 16.000 Byte und die Grenzen des Felds. Einfache Eingabefelder, Rich-Text-Editoren, eingebettete Frames, ausgefüllte, gesperrte und verdeckte Felder bleiben außen vor. Passwort-, Zahlungs- und Codefelder werden nach erkennbaren Merkmalen abgelehnt. Die Prüfung kann vertrauliche Inhalte nicht zuverlässig erkennen.
+- Bei der Leerzeile hält die Erweiterung zum Vergleich den vorhandenen Feldinhalt vorübergehend im isolierten Skript des Zieltabs. Der Prüftab erhält die Zeilennummer. Die ursprüngliche Datei wird auch bei einer Überarbeitung vor dem Einfügen erneut geprüft.
+- Die Eingabe muss im Hauptdokument einer HTTPS-Seite oder der lokalen Übung liegen. Für den Entwurf gelten höchstens 4.000 UTF-16-Einheiten, 16.000 Byte und die Grenzen des Felds. Einfache Eingabefelder, Rich-Text-Editoren, eingebettete Frames, gesperrte und verdeckte Felder bleiben außen vor. Passwort-, Zahlungs- und Codefelder werden nach erkennbaren Merkmalen abgelehnt. Die Prüfung kann vertrauliche Inhalte nicht zuverlässig erkennen.
 - GhostCursor setzt einen Feldwert und meldet der Seite eine Eingabe. Es klickt auf keine Senden-Schaltfläche. **Die Website kann den Text sofort automatisch speichern, weitergeben oder versenden.** Verwende die Erweiterung nur auf Seiten, denen du vertraust. Eine spätere Änderung durch die Website, Synchronisierung oder eine weitere Erweiterung bleibt möglich.
