@@ -139,6 +139,7 @@ Die Ausgabe für das Opensky-Menü liegt unter ghost/bin/Release/net10.0-windows
 node scripts/check-lockfile.js
 npm ci --ignore-scripts
 npm run ghost:build
+dotnet build ghost/Tests/GhostChecks.csproj -c Release
 npm run check
 node scripts/ghost-smoke.js
 node scripts/start.js scripts/ghost-window.js --selection

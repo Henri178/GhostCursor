@@ -1,7 +1,7 @@
 {
   "name": "ghostcursor-editor",
   "displayName": "GhostCursor für VS Code",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "henri178",
   "description": "Eine leere Zeile beim Weiterschreiben vormerken und einen lokalen GhostCursor-Text nach Prüfung einfügen.",
   "license": "MIT",
@@ -39,6 +39,11 @@
         "command": "ghostcursor.review",
         "category": "GhostCursor",
         "title": "Text prüfen"
+      },
+      {
+        "command": "ghostcursor.reviewBeside",
+        "category": "GhostCursor",
+        "title": "Text im zweiten Editor prüfen"
       },
       {
         "command": "ghostcursor.cancel",

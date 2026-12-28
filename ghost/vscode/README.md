@@ -14,7 +14,18 @@ Mit dieser Erweiterung kannst du in einem lokalen Dokument weiterschreiben, wäh
 
 ## Während der Vorbereitung in andere Tabs wechseln
 
-Wähle ab Version 0.2 **GhostCursor: Zeile auch bei Tabwechsel vormerken**. Damit kannst du in bis zu vier geöffneten Dokumenten je eine Stelle vormerken. Nutze beim Warten je einen eigenen Ordner. Kehre vor der Prüfung zum ursprünglichen Tab zurück und lass das Dokument in nur einer Editorgruppe sichtbar. Nach dem Öffnen der Vorschau beendet ein erneuter Wechsel den Vorgang. In der Statusleiste siehst du die Vormerkung des gerade aktiven Dokuments.
+Wähle ab Version 0.2 **GhostCursor: Zeile auch bei Tabwechsel vormerken**. Damit kannst du in bis zu vier geöffneten Dokumenten je eine Stelle vormerken. Nutze beim Warten je einen eigenen Ordner. Für **Text prüfen** kehrst du zum ursprünglichen Tab zurück. Nach dem Öffnen der Vorschau beendet ein erneuter Wechsel den Vorgang.
+
+## Im zweiten Editor einfügen
+
+Ab Version 0.3 kannst du rechts an deinen Notizen arbeiten und links einen Bericht ergänzen. Beide Dokumente müssen im selben VS-Code-Fenster sichtbar sein.
+
+1. Öffne den Bericht links. Setze den Cursor in eine leere Zeile und wähle **GhostCursor: Zeile auch bei Tabwechsel vormerken**. Wähle eine Textdatei oder warte auf einen neuen Export.
+2. Setze den Cursor im Bericht in eine andere Zeile. Öffne deine Notizen in der zweiten Editorgruppe und arbeite dort weiter.
+3. Sobald der Export vorliegt, wähle **GhostCursor: Text im zweiten Editor prüfen**. Ohne eigene Vormerkung rechts erscheint auch **GhostCursor · Zweiten Editor prüfen** in der Statusleiste. Gibt es mehrere geeignete Ziele, wähle die gewünschte Datei.
+4. Vergleiche Zeile, Zielpfad, Quelle und Text. **Im anderen Editor einfügen** ergänzt den Bericht und lässt die Notizen aktiv. Zum Rückgängigmachen wechsle zuerst zum Bericht. **Strg+Z** wirkt im aktiven Dokument.
+
+Die Bestätigung öffnet einen Dialog. Die Zielansicht muss während der Prüfung genau einmal sichtbar bleiben. Wechselst du den Editor, schließt die Ansicht oder bearbeitest das Zieldokument, verfällt die Freigabe. Ein verdeckter Tab lässt sich mit diesem Befehl nicht beschreiben.
 
 ## Grenzen
 

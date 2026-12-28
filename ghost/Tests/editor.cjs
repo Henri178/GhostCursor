@@ -33,9 +33,15 @@ async function run() {
       path.join(extension.extensionPath, "transfer.js"),
     );
     const commands = await vscode.commands.getCommands();
-    for (const action of ["reserve", "reserveAcross", "review", "cancel"])
+    for (const action of [
+      "reserve",
+      "reserveAcross",
+      "review",
+      "reviewBeside",
+      "cancel",
+    ])
       assert(commands.includes("ghostcursor." + action));
-    console.log("OK Erweiterung aktiv, vier Befehle verfügbar");
+    console.log("OK Erweiterung aktiv, fünf Befehle verfügbar");
     cursor(1);
     let resolve;
     const ready = new Promise((done) => {
@@ -179,10 +185,195 @@ async function run() {
     } finally {
       second.stop();
     }
+    // Two visible editor groups, with the insertion in the inactive one.
+    const targetDoc = await vscode.workspace.openTextDocument({
+      content: "Jahresvergleich\n\nNotizen",
+      language: "plaintext",
+    });
+    const target = await ui.showTextDocument(targetDoc, vscode.ViewColumn.One);
+    const mark = (across = true) => {
+      target.selection = new vscode.Selection(1, 0, 1, 0);
+      job = new Transfer(target, () => {}, across);
+      job.setFile(source);
+      target.selection = new vscode.Selection(2, 1, 2, 1);
+    };
+    fs.writeFileSync(file, body);
+    mark();
+    const work = await ui.showTextDocument(next, vscode.ViewColumn.Beside);
+    assert.equal(ui.activeTextEditor, work);
+    assert(ui.visibleTextEditors.includes(target));
+    assert.throws(() => job.preview());
+    assert.equal(job.previewBeside(work), body);
+    assert(
+      await work.edit((b) => b.insert(new vscode.Position(0, 0), "Parallel ")),
+    );
+    work.selection = new vscode.Selection(0, 2, 0, 7);
+    const before = next.getText();
+    const version = next.version;
+    const selection = work.selection;
+    assert(await job.insert());
+    assert.equal(ui.activeTextEditor, work);
+    assert.equal(next.getText(), before);
+    assert.equal(next.version, version);
+    assert(work.selection.isEqual(selection));
+    assert.equal(targetDoc.lineAt(1).text, body);
+    assert.equal(targetDoc.lineAt(2).text, "Notizen");
+    assert.equal(target.selection.active.line, 2);
+    await assert.rejects(job.insert());
+    console.log(
+      "OK Bericht im zweiten Editor, aktiver Text und Auswahl unverändert",
+    );
+    const returnToTarget = async () => {
+      const active = await ui.showTextDocument(
+        targetDoc,
+        vscode.ViewColumn.One,
+      );
+      assert.equal(active, target);
+    };
+    const returnToWork = async () => {
+      const active = await ui.showTextDocument(next, work.viewColumn);
+      assert.equal(active, work);
+    };
+    await returnToTarget();
+    assert(await target.edit((b) => b.delete(targetDoc.lineAt(1).range)));
+    mark(false);
+    await returnToWork();
+    assert(job.closed);
+    assert.throws(() => job.previewBeside(work));
+    console.log("OK Normale Vormerkung erlaubt keine Einfügung nebenan");
+    await returnToTarget();
+    mark();
+    await returnToWork();
+    assert.throws(() => job.previewBeside(target));
+    assert.equal(job.previewBeside(work), body);
+    await returnToTarget();
+    await returnToWork();
+    assert(job.closed);
+    await assert.rejects(job.insert());
+    assert.equal(targetDoc.lineAt(1).text, "");
+    console.log("OK Wechsel zum Ziel und zurück verwirft die Prüfung");
+    await returnToTarget();
+    mark();
+    await returnToWork();
+    job.previewBeside(work);
+    assert(
+      await target.edit((b) => b.insert(new vscode.Position(1, 0), "Manuell")),
+    );
+    assert(job.closed);
+    await assert.rejects(job.insert());
+    assert.equal(targetDoc.lineAt(1).text, "Manuell");
+    assert.equal(next.getText(), before);
+    console.log("OK Belegte Zeile im anderen Editor bleibt erhalten");
+    await returnToTarget();
+    assert(await target.edit((b) => b.delete(targetDoc.lineAt(1).range)));
+    mark();
+    await returnToWork();
+    job.previewBeside(work);
+    fs.writeFileSync(file, "Geändert");
+    await assert.rejects(job.insert());
+    job.stop();
+    assert.equal(targetDoc.lineAt(1).text, "");
+    console.log("OK Geänderter Export für den zweiten Editor abgelehnt");
+    await returnToTarget();
+    mark();
+    await returnToWork();
+    job.previewBeside(work);
+    const third = await vscode.workspace.openTextDocument({
+      content: "Andere Datei",
+    });
+    await ui.showTextDocument(third, {
+      viewColumn: vscode.ViewColumn.One,
+      preserveFocus: true,
+    });
+    assert(job.closed);
+    await assert.rejects(job.insert());
+    assert.equal(targetDoc.lineAt(1).text, "");
+    assert.equal(third.getText(), "Andere Datei");
+    console.log("OK Verdecktes Ziel beendet die Prüfung");
+
+    // Exercise two real files, including edits sent to both groups in the
+    // same turn. Nothing is saved by the transfer itself.
+    const report = path.join(dir, "Auswertung.txt");
+    const notes = path.join(dir, "Redaktion.txt");
+    const originalReport = "Ertrag 2025\n\nQuelle";
+    const originalNotes = "Eigene Notizen";
+    fs.writeFileSync(report, originalReport);
+    fs.writeFileSync(notes, originalNotes);
+    try {
+      fs.writeFileSync(file, body);
+      const left = await ui.showTextDocument(vscode.Uri.file(report), {
+        viewColumn: vscode.ViewColumn.One,
+        preview: false,
+      });
+      left.selection = new vscode.Selection(1, 0, 1, 0);
+      job = new Transfer(left, () => {}, true);
+      job.setFile(source);
+      left.selection = new vscode.Selection(2, 0, 2, 0);
+      const right = await ui.showTextDocument(vscode.Uri.file(notes), {
+        viewColumn: work.viewColumn,
+        preview: false,
+      });
+      assert.equal(job.previewBeside(right), body);
+      const [manual, generated] = await Promise.all([
+        right.edit((b) =>
+          b.insert(right.document.lineAt(0).range.end, " zum Testpark"),
+        ),
+        job.insert(),
+      ]);
+      assert(manual && generated);
+      assert.equal(ui.activeTextEditor, right);
+      assert.equal(right.document.getText(), originalNotes + " zum Testpark");
+      assert.equal(
+        left.document.getText().replaceAll("\r\n", "\n"),
+        "Ertrag 2025\n" + body + "\nQuelle",
+      );
+      assert.equal(fs.readFileSync(report, "utf8"), originalReport);
+      assert.equal(fs.readFileSync(notes, "utf8"), originalNotes);
+      console.log(
+        "OK Zwei lokale Dateien gleichzeitig bearbeitet, kein automatisches Speichern",
+      );
+      // Saving is a separate test action, never a side effect of insertion.
+      assert(await left.document.save());
+      assert(await right.document.save());
+      const saved = new Set([
+        left.document.uri.toString(),
+        right.document.uri.toString(),
+      ]);
+      const tabs = ui.tabGroups.all
+        .flatMap((group) => group.tabs)
+        .filter(
+          (tab) =>
+            tab.input instanceof vscode.TabInputText &&
+            saved.has(tab.input.uri.toString()),
+        );
+      assert.equal(tabs.length, 2);
+      assert(await ui.tabGroups.close(tabs));
+      assert.equal(
+        fs.readFileSync(report, "utf8").replaceAll("\r\n", "\n"),
+        "Ertrag 2025\n" + body + "\nQuelle",
+      );
+      assert.equal(
+        fs.readFileSync(notes, "utf8"),
+        originalNotes + " zum Testpark",
+      );
+      console.log("OK Nach getrenntem Speichern beide Dateien erneut gelesen");
+    } finally {
+      fs.unlinkSync(report);
+      fs.unlinkSync(notes);
+    }
   } finally {
     job?.stop();
     if (fs.existsSync(file)) fs.unlinkSync(file);
-    fs.rmdirSync(dir);
+    // VS Code can release its directory watcher just after the tabs close.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await fs.promises.rmdir(dir);
+        break;
+      } catch (error) {
+        if (error.code !== "EBUSY" || attempt >= 40) throw error;
+        await new Promise((done) => setTimeout(done, 125));
+      }
+    }
   }
 }
 module.exports = { run };

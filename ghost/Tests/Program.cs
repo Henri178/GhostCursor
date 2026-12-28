@@ -15,6 +15,8 @@ internal static class Check
   [STAThread]
   static int Main(string[] args)
   {
+    if (args is ["--selection" or "--items" or "--field" or "--window-fixture", ..])
+      Console.OutputEncoding = new System.Text.UTF8Encoding(false);
     try
     {
       if(args is ["--editor-sample",var editorFolder])
@@ -38,19 +40,12 @@ internal static class Check
       if(args is ["--field-review",var output,var child] && int.TryParse(child,out int testPid) && testPid>0)
         return FieldEnergy.Run(output,testPid);
       if(args is ["--edit-mail",var reviewFolder]) return ParallelChecks.EditMail(reviewFolder);
+      if (args is ["--window-fixture", var panelId, var hostId, var hostWindow, var seconds])
+        return WindowFixture.Run(int.Parse(panelId), int.Parse(hostId), nint.Parse(hostWindow), int.Parse(seconds));
       if (args is ["--selection" or "--items", var handle, var pid])
       {
         var sample = new Surface(nint.Parse(handle), int.Parse(pid), 0, Tool.Browser);
-        using var fixture = Process.GetProcessById(sample.Pid);
-        if (fixture.MainWindowHandle != sample.Handle || !fixture.ProcessName.Equals("electron",StringComparison.OrdinalIgnoreCase)
-            || !fixture.MainWindowTitle.StartsWith("GhostCursor Test")) throw new Exception("Testfenster nicht eindeutig");
-        if (OfficeWindow.GetForegroundWindow() != sample.Handle)
-        {
-          SetForegroundWindow(sample.Handle);
-          // On a busy Windows desktop activation can complete asynchronously.
-          // Never inspect a different foreground window while waiting.
-          SpinWait.SpinUntil(()=>OfficeWindow.GetForegroundWindow()==sample.Handle,TimeSpan.FromSeconds(4));
-        }
+        using var fixture = WindowFixture.Open(sample.Pid, sample.Handle);
         Expect(OfficeWindow.GetForegroundWindow() == sample.Handle, "Testfenster aktiv");
         if (args[0] == "--items")
         {
@@ -65,10 +60,11 @@ internal static class Check
       }
       if (args is ["--field", var window, var processId])
       {
-        var active = Foreground.Inspect(nint.Parse(window), null, 0, true)!;
-        using var owner = Process.GetProcessById(int.Parse(processId));
-        Expect(active.Pid == owner.Id && owner.ProcessName.Equals("electron",StringComparison.OrdinalIgnoreCase)
-          && owner.MainWindowTitle.StartsWith("GhostCursor Test") && active.Tool == Tool.Other, "Isoliertes Testfenster");
+        var target = nint.Parse(window);
+        using var owner = WindowFixture.Open(int.Parse(processId), target);
+        Expect(OfficeWindow.GetForegroundWindow() == target, "Testfenster vor der Feldprüfung aktiv");
+        var active = Foreground.Inspect(target, null, 0, true)!;
+        Expect(active.Pid == owner.Id && active.Tool == Tool.Other, "Isoliertes Testfenster");
         var field = FieldTarget.Inspect(active) ?? throw new Exception("Leeres Feld fehlt");
         try { field.Fill("Abgelaufen",0,()=>false); throw new Exception("Ablauf ignoriert"); }
         catch (InvalidOperationException) { Expect(true, "Abgelaufener Entwurf gesperrt"); }
@@ -113,7 +109,12 @@ internal static class Check
       if (args.Contains("--office")) Real(args.Contains("--timer"));
       return 0;
     }
-    catch (Exception e) { Console.WriteLine(e); return 1; }
+    catch (Exception e)
+    {
+      if (args is ["--window-fixture", ..]) Console.Error.WriteLine(e.Message);
+      else Console.WriteLine(e);
+      return 1;
+    }
   }
   private sealed record Fixture(string Kind) : OfficeWindow(0, 0, 0, Kind, "")
   {

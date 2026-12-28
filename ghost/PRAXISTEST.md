@@ -1,5 +1,15 @@
 # GhostCursor im Praxistest
 
+## VS Code mit zwei sichtbaren Editoren und Erweiterung 0.3.0
+
+Im getrennten Testprofil von VS Code 1.150.0 unter Windows bestanden 19 Prüfungen mit der installierten Erweiterung. Der [Test](Tests/editor.cjs) schickte gleichzeitig eine Ergänzung an die aktiven Notizen und den freigegebenen Bericht an die zweite sichtbare Datei. Die Notizen blieben aktiv. Auf der Festplatte waren beide Originale unverändert, bis der Test die zwei Dokumente gesondert speicherte. Nach dem Schließen wurden beide Texte erneut gelesen.
+
+In einem weiteren Versuch blieb eine Auswahl im aktiven Dokument erhalten. Ein Wechsel zum Ziel und zurück, das Verdecken der Zielansicht, eine eigene Eingabe in die Zielzeile oder ein ausgetauschter Export verhinderten jeweils die Einfügung. Die Tests rufen die Übergabe im Erweiterungshost direkt auf. Das Prüfen und Bestätigen des Dialogs durch eine Person bleibt offen.
+
+## Kombinierter Test von Chromium und Assistent
+
+Der bisherige Test verlor vor dem Aktivieren der Vorschläge den Fokus. Der [neue Testtreiber](Tests/WindowFixture.cs) deaktiviert die automatische Fokusübernahme durch UI Automation. Er prüft die Fensterzuordnung und beendet den Versuch, wenn das Testfenster nicht mehr vorn ist. Der Aufruf `node scripts/start.js scripts/ghost-window.js --selection` bestand in zwei Durchläufen je 58 Prüfungen. Darunter waren die Textauswahl in Chromium, der Schutz vor Überschreiben und der Wechsel zwischen eigenem Text und einem parallel erzeugten Testentwurf. Die Modellantwort stammt aus dem Testprogramm.
+
 ## Vorschau 7 · Zwei Programme auf demselben Desktop
 
 Der [Test über die Bedienoberfläche](Tests/FieldReview.cs) erstellte zwei Aufträge für einen Jahresvergleich. Nach dem Wechsel zum zweiten Auftrag wurde das geparkte Ziel des ersten wieder angezeigt. Bei aktiver PowerPoint-Präsentation ergänzte die gesonderte Schaltfläche den Bericht in Excel. Der Windows-Fokusmonitor registrierte dabei keinen Wechsel. Eine vorher absichtlich belegte Zelle behielt ihren Inhalt. Das erneute Öffnen der Präsentation bestätigte beide Datenreihen und die eingefügten Folien. Alle 30 Prüfungen bestanden.

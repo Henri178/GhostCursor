@@ -7,10 +7,19 @@ function activate(context) {
   const jobs = new Map();
   const current = () => jobs.get(ui.activeTextEditor?.document);
   const cancel = () => current()?.stop();
+  const besideJobs = (active) =>
+    [...jobs.values()].filter(
+      (job) => !job.reviewing && job.canReviewBeside(active),
+    );
   const refresh = () => {
     const active = current();
     if (active) update(active);
-    else status.hide();
+    else if (besideJobs(ui.activeTextEditor).length) {
+      status.command = "ghostcursor.reviewBeside";
+      status.text = "GhostCursor · Zweiten Editor prüfen";
+      status.tooltip = "Text und Ziel im anderen sichtbaren Editor prüfen";
+      status.show();
+    } else status.hide();
   };
   context.subscriptions.push(
     {
@@ -19,6 +28,7 @@ function activate(context) {
       },
     },
     ui.onDidChangeActiveTextEditor(refresh),
+    ui.onDidChangeVisibleTextEditors(refresh),
     status,
   );
 
@@ -30,7 +40,7 @@ function activate(context) {
       if (reason) ui.setStatusBarMessage("GhostCursor · " + reason, 4500);
       return;
     }
-    if (job !== current()) return;
+    if (job !== current()) return refresh();
     const ready = Boolean(job.file);
     status.command = ready ? "ghostcursor.review" : "ghostcursor.cancel";
     status.text =
@@ -104,8 +114,35 @@ function activate(context) {
     }
   }
 
-  async function review() {
-    const job = current();
+  async function reviewBeside() {
+    const active = ui.activeTextEditor;
+    const candidates = besideJobs(active);
+    if (!candidates.length) {
+      ui.setStatusBarMessage(
+        "GhostCursor · Zeile bei Tabwechsel vormerken und beide Dateien nebeneinander öffnen",
+        5000,
+      );
+      return;
+    }
+    const job =
+      candidates.length === 1
+        ? candidates[0]
+        : (
+            await ui.showQuickPick(
+              candidates.map((item) => ({
+                label: item.document.fileName,
+                description: "Zeile " + (item.line + 1),
+                detail: item.file,
+                job: item,
+              })),
+              { title: "GhostCursor · Ziel im zweiten Editor auswählen" },
+            )
+          )?.job;
+    if (job && active === ui.activeTextEditor && jobs.get(job.document) === job)
+      return confirm(job, active);
+  }
+
+  async function confirm(job, beside) {
     if (!job?.file) {
       ui.setStatusBarMessage(
         job
@@ -117,17 +154,24 @@ function activate(context) {
     }
     if (job.reviewing) return;
     try {
-      const body = job.preview();
-      const yes = "Text einfügen";
+      const body = beside ? job.previewBeside(beside) : job.preview();
+      const yes = beside ? "Im anderen Editor einfügen" : "Text einfügen";
       const decision = await ui.showInformationMessage(
-        "In Zeile " + (job.line + 1) + " einfügen?",
+        (beside ? "Im anderen Editor in Zeile " : "In Zeile ") +
+          (job.line + 1) +
+          " einfügen?",
         {
           modal: true,
           detail: job.document.fileName + "\n\nAus " + job.file + "\n\n" + body,
         },
         yes,
       );
-      if (decision !== yes || job !== current()) return job.stop();
+      if (
+        decision !== yes ||
+        jobs.get(job.document) !== job ||
+        (beside ? beside !== ui.activeTextEditor : job !== current())
+      )
+        return job.stop();
       if (await job.insert())
         ui.setStatusBarMessage("GhostCursor · Eingefügt", 3500);
       else
@@ -143,7 +187,8 @@ function activate(context) {
   for (const [command, handler] of Object.entries({
     reserve: () => reserve(false),
     reserveAcross: () => reserve(true),
-    review,
+    review: () => confirm(current()),
+    reviewBeside,
     cancel,
   }))
     context.subscriptions.push(

@@ -14,6 +14,13 @@ const os = require("node:os");
 app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "ghost-test-")));
 async function check() {
   await app.whenReady();
+  const checks = path.resolve(
+    "ghost/Tests/bin/Release/net10.0-windows/GhostChecks.exe",
+  );
+  assert(
+    fs.existsSync(checks),
+    "Build ghost/Tests/GhostChecks.csproj in Release mode first",
+  );
   const live = process.argv.includes("--live-chatgpt");
   app.setAccessibilitySupportEnabled(true);
   const surface = new BrowserWindow({
@@ -25,22 +32,12 @@ async function check() {
     "data:text/html,<title>GhostCursor Test</title><h2>Opensky test window</h2>",
   );
   async function focusFixture() {
-    surface.focus();
-    for (let i = 0; i < 30 && !surface.isFocused(); i++) await wait(100);
-    assert(surface.isFocused(), "Isolated test window must be active");
+    // Let activation finish. Never take focus back from another application.
+    for (let i = 0; i < 40 && !surface.isFocused(); i++) await wait(100);
+    assert(surface.isFocused(), "Test window inactive, workflow stopped");
   }
+  await focusFixture();
   if (process.argv.includes("--selection")) {
-    surface.focus();
-    if (!surface.isFocused()) {
-      // Windows can defer foreground activation. Wait for the isolated
-      // fixture to be activated rather than reading another application.
-      await Promise.race([
-        once(surface, "focus"),
-        wait(60000).then(() => {
-          throw Error("Test window remained inactive");
-        }),
-      ]);
-    }
     await surface.webContents.executeJavaScript(
       `{
         // A deeply nested accessible editor, like the one in VS Code.
@@ -62,7 +59,7 @@ async function check() {
     await wait(800);
     await focusFixture();
     const result = await promisify(execFile)(
-      path.resolve("ghost/Tests/bin/Release/net10.0-windows/GhostChecks.exe"),
+      checks,
       [
         "--selection",
         String(surface.getNativeWindowHandle().readInt32LE()),
@@ -77,7 +74,7 @@ async function check() {
     await wait(600);
     await focusFixture();
     const field = await promisify(execFile)(
-      path.resolve("ghost/Tests/bin/Release/net10.0-windows/GhostChecks.exe"),
+      checks,
       [
         "--field",
         String(surface.getNativeWindowHandle().readInt32LE()),
@@ -108,7 +105,7 @@ async function check() {
     await wait(600);
     await focusFixture();
     const items = await promisify(execFile)(
-      path.resolve("ghost/Tests/bin/Release/net10.0-windows/GhostChecks.exe"),
+      checks,
       [
         "--items",
         String(surface.getNativeWindowHandle().readInt32LE()),
@@ -189,51 +186,15 @@ async function check() {
     if (message.kind === "state")
       acceptingAnswers = message.enabled === true && message.analysis === true;
   });
-  // Keep one test-only UIA client alive so process startup can't consume an
-  // entire confirmation window. Pass the fixed test steps as JSON, never code.
+  // The native test client explicitly disables automatic focus changes.
   const runner = spawn(
-    "powershell.exe",
+    checks,
     [
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      `
-    $ErrorActionPreference='Stop'
-    [Console]::InputEncoding=[Text.UTF8Encoding]::new($false)
-    Add-Type -AssemblyName UIAutomationClient
-    $p=Get-Process -Id ${child.pid}
-    if($p.ProcessName -ne 'GhostCursor'){throw 'Not a companion'}
-    while($null -ne ($line=[Console]::ReadLine())){
-      $step=ConvertFrom-Json -InputObject $line
-      $until=[DateTime]::UtcNow.AddSeconds(${live ? 50 : 15})
-      $match=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty,$step.name)
-      $el=$null
-      while([DateTime]::UtcNow -lt $until){
-        $p.Refresh()
-        if($p.HasExited){throw 'Test companion ended'}
-        if($p.MainWindowHandle -ne 0){
-          $root=[System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
-          if($root.Current.ProcessId -ne $p.Id){throw 'Wrong test window'}
-          $el=$root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$match)
-          if($el -and ($step.action -eq 'show' -or $el.Current.IsEnabled)){break}
-        }
-        Start-Sleep -Milliseconds 100
-      }
-      if(!$el -or $el.Current.ProcessId -ne $p.Id -or ($step.action -ne 'show' -and !$el.Current.IsEnabled)){
-        throw 'Missing test control'
-      }
-      switch($step.action){
-        'show' {}
-        'expand' {$el.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()}
-        'toggle' {$el.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()}
-        'invoke' {$el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()}
-        'set' {$el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($step.sample)}
-        'check' {if($el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ne $step.sample){throw 'Changed local text'}}
-        default {throw 'Unknown test step'}
-      }
-      [Console]::WriteLine('done')
-    }
-  `,
+      "--window-fixture",
+      String(child.pid),
+      String(process.pid),
+      String(surface.getNativeWindowHandle().readInt32LE()),
+      live ? "50" : "15",
     ],
     { windowsHide: true, timeout: 240000, stdio: ["pipe", "pipe", "inherit"] },
   );
@@ -241,10 +202,6 @@ async function check() {
     .createInterface({ input: runner.stdout })
     [Symbol.asyncIterator]();
   async function ui(name, click = false) {
-    const sample =
-      click === "revise" || click === "checkRevision"
-        ? "Gekürzte Mail für das Testteam"
-        : "Eigener Text bleibt lokal";
     const action =
       click === true
         ? "invoke"
@@ -255,7 +212,7 @@ async function check() {
             : click === "checkNote" || click === "checkRevision"
               ? "check"
               : click;
-    runner.stdin.write(JSON.stringify({ name, action, sample }) + "\n");
+    runner.stdin.write(JSON.stringify({ name, action }) + "\n");
     const result = await replies.next();
     assert.equal(result.value, "done", name);
     if (click) await wait(200);
@@ -280,7 +237,7 @@ async function check() {
     await ui("Stil bei KI-Entwürfen verwenden", "toggle");
     await ui("Zurück", true);
     await ui("Gestaltung und Ton", true);
-    surface.focus();
+    await focusFixture();
     await ui("Vorschläge aktivieren", true);
     await ui("Bereit · Auswahl markieren");
     for (let i = 0; i < 50 && !acceptingAnswers; i++) await wait(100);
@@ -325,9 +282,16 @@ async function check() {
       `);
       assert(surface.isFocused());
       assert.equal(calls, 2);
+      let interrupted = false;
+      surface.once("blur", () => {
+        interrupted = true;
+      });
       releaseParallel();
       await wait(800);
-      assert(surface.isFocused());
+      assert(
+        !interrupted && surface.isFocused(),
+        "Focus changed during background work",
+      );
       assert.deepEqual(
         await surface.webContents.executeJavaScript(
           "[document.activeElement.value,document.activeElement.selectionStart,document.activeElement.selectionEnd]",

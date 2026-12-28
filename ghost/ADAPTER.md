@@ -32,7 +32,9 @@ dotnet run --project ghost/Tests/GhostChecks.csproj -c Release -- --field-parall
 
 Der Windows-Adapter stellt die Datei bereit. Die [optionale Erweiterung](vscode/README.md) verwaltet die Einfügestelle im Editor. `Transfer` verfolgt Änderungen anhand der Textpositionen und Dokumentversion. Mit der Vorschau wird der Text festgehalten. Bei der Freigabe prüft die Erweiterung Dateizustand, Inhalt, Zeitfenster, Dokument, aktive Auswahl und die leere Zeile erneut. Der Schreibzugriff erfolgt als eine versionierte Editoränderung.
 
-Für den lokalen Test in einer eigenen VS-Code-Instanz zuerst `dotnet build ghost/Tests/GhostChecks.csproj -c Release` ausführen. Der [Integrationstest](Tests/editor.cjs) verwendet den echten Windows-Dateiadapter und ungespeicherte Testdokumente. Er ruft die Einfügungslogik direkt auf. Die Bestätigung im modalen Dialog bleibt eine manuelle Prüfung.
+Die getrennte Prüfung mit `previewBeside` ist für ausdrücklich tabübergreifende Vormerkungen vorgesehen. Sie bindet den aktiven Editor und die sichtbare Zielansicht in einer anderen Gruppe. Die Zusage gilt einmal für diese Kombination. Ein Wechsel, eine weitere Zielansicht oder ein belegtes Ziel beendet die Prüfung. `TextEditor.edit` erhält die Dokumentversion. Die Erweiterung öffnet das Ziel nicht erneut und speichert keine Datei.
+
+Für den lokalen Test in einer eigenen VS-Code-Instanz zuerst `dotnet build ghost/Tests/GhostChecks.csproj -c Release` ausführen. Der [Integrationstest](Tests/editor.cjs) verwendet den echten Windows-Dateiadapter, ungespeicherte Testdokumente und zwei temporäre Dateien. Er ruft die Einfügungslogik direkt auf. Die Bestätigung im modalen Dialog bleibt eine manuelle Prüfung.
 
 ```powershell
 $testRoot = Join-Path $env:TEMP ([guid]::NewGuid().ToString("N"))

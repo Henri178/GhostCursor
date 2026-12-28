@@ -61,6 +61,7 @@ class Transfer {
       "Bitte den Cursor in eine leere Zeile setzen.",
     );
     this.editor = editor;
+    this.acrossTabs = acrossTabs;
     this.document = editor.document;
     const doc = this.document;
     requireReady(
@@ -84,14 +85,31 @@ class Transfer {
         if (closed === doc) this.stop("Dokument geschlossen");
       }),
       vscode.window.onDidChangeActiveTextEditor((active) => {
+        if (this.reviewing) {
+          if (active !== this.reviewEditor) this.stop("Editor gewechselt");
+          return;
+        }
         if (active === this.editor) return;
-        if (!acrossTabs || this.reviewing)
-          return this.stop("Editor gewechselt");
+        if (!acrossTabs) return this.stop("Editor gewechselt");
         // A tab may reopen the same in-memory buffer with a fresh view.
         // Never follow a path to a different or reloaded TextDocument.
         if (active?.document === doc && this.vacant()) this.editor = active;
         this.changed(this);
       }),
+      vscode.window.onDidChangeVisibleTextEditors(() => {
+        if (this.reviewing && !this.visibleOnce())
+          this.stop("Zielansicht geändert");
+      }),
+      vscode.window.onDidChangeTextEditorSelection(
+        ({ textEditor, selections }) => {
+          if (
+            this.reviewing &&
+            textEditor === this.editor &&
+            this.intersects(selections)
+          )
+            this.stop("Zielzeile ausgewählt");
+        },
+      ),
     ];
     this.timer = setTimeout(() => this.stop("Vormerkung abgelaufen"), 120000);
   }
@@ -169,36 +187,77 @@ class Transfer {
     if (!this.closed) this.changed(this);
   }
 
-  check() {
+  visibleOnce() {
+    const views = vscode.window.visibleTextEditors.filter(
+      (view) => view.document === this.document,
+    );
+    return views.length === 1 && views[0] === this.editor;
+  }
+
+  intersects(selections) {
+    return selections.some(
+      (s) => s.start.line <= this.line && s.end.line >= this.line,
+    );
+  }
+
+  canReviewBeside(active) {
+    return Boolean(
+      active &&
+      active === vscode.window.activeTextEditor &&
+      this.acrossTabs &&
+      !this.closed &&
+      this.file &&
+      active.document !== this.document &&
+      !active.document.isClosed &&
+      (local(active.document.uri) ||
+        active.document.uri.scheme === "untitled") &&
+      this.visibleOnce() &&
+      this.editor.viewColumn !== undefined &&
+      active.viewColumn !== undefined &&
+      active.viewColumn !== this.editor.viewColumn &&
+      vscode.window.visibleTextEditors.includes(active),
+    );
+  }
+
+  check(active) {
     requireReady(
       !this.closed &&
         this.file &&
         Date.now() < this.until &&
         this.vacant() &&
-        vscode.window.activeTextEditor === this.editor &&
-        vscode.window.visibleTextEditors.filter(
-          (view) => view.document === this.document,
-        ).length === 1 &&
+        active === vscode.window.activeTextEditor &&
+        (active === this.editor
+          ? this.visibleOnce()
+          : this.canReviewBeside(active)) &&
+        !vscode.env.remoteName &&
         vscode.workspace.isTrusted,
     );
     requireReady(
-      !this.editor.selections.some(
-        (s) => s.start.line <= this.line && s.end.line >= this.line,
-      ),
+      !this.intersects(this.editor.selections),
       "Bitte zuerst in einer anderen Zeile weiterarbeiten.",
     );
   }
 
   preview() {
-    this.check();
+    return this.beginReview(this.editor);
+  }
+
+  previewBeside(active) {
+    requireReady(this.canReviewBeside(active));
+    return this.beginReview(active);
+  }
+
+  beginReview(active) {
+    this.check(active);
     requireReady(!this.reviewing);
+    this.reviewEditor = active;
     this.reviewing = true;
     this.body = read(this.file, this.signature);
     return this.body;
   }
 
   async insert() {
-    this.check();
+    this.check(this.reviewEditor);
     requireReady(
       this.reviewing &&
         this.body &&
