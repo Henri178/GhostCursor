@@ -1,5 +1,17 @@
 # GhostCursor im Praxistest
 
+## Browser 0.3.1 · Wenn die Seite die Eingabe ablehnt
+
+Im [lokalen Testformular](Tests/browser-demo.cjs) sperrte eine Eingaberegel den Bericht über `beforeinput`. Die frühere Erweiterung ließ diese Prüfung aus, schrieb den Bericht und meldete Erfolg. Der [Regressionstest](Tests/browser.cjs) reproduzierte den Fehler im Chromium-Testprofil.
+
+Mit 0.3.1 liefen 92 Prüfungen im sichtbaren Chromium sowohl mit dem Quellordner als auch mit dem entpackten Add-on durch. Zwei unabhängige Paketbauten erzeugten dieselbe ZIP-Datei.
+
+- Vor der Freigabe erhielt die Seite keinen Text. Bei einer erfolgreichen Freigabe kamen ein abbrechbares `beforeinput` vor der Änderung und genau ein `input` danach an. Eine Ablehnung funktionierte im leeren Feld, in der bestätigten Leerzeile und im Nur-Text-Editor.
+- Eine zwischenzeitliche Schreibsperre, ein verschobener Cursor und eine Eingabe mit sofortigem Löschen verhinderten die Einfügung. Auch eine eigene Eingabe der Seite während der Prüfung blieb unverändert. GhostCursor wiederholte sie nicht.
+- Die korrigierte Fassung erreichte die freigegebene Leerzeile nach 1.077 ms innerhalb einer Eingabefolge von 2.096 ms im Arbeitstab. Drei eigene Ergänzungen und die Schreibposition blieben erhalten. Beim Schreiben in Word traf der Hintergrundtext nach 420 ms im Textfeld und nach 416 ms im Nur-Text-Editor ein. Beide Einfügungen lagen zwischen zwei Word-Änderungen.
+
+Die Seite kann den Text bereits bei der Prüfung lesen und weitergeben. Eine Ablehnung sagt nur aus, dass GhostCursor danach keinen eigenen Eintrag vornimmt. Die Versuche erfolgten mit Testdaten und gesteuerten Eingaben in separaten Prozessen.
+
 ## VS Code 0.4.0 · Mehrere offene Dokumente
 
 Die gebaute VSIX wurde mit einem separaten Profil und einem eigenen Erweiterungsordner installiert. Die installierten Skripte und die Anleitung stimmten nach Vereinheitlichung der Zeilenenden mit dem Quellcode überein. Das Manifest enthielt zusätzlich die von VS Code erzeugten Installationsdaten. Der [Editor-Test](Tests/editor.cjs) lud die installierte Erweiterung und beendete alle 21 Prüfungen erfolgreich.

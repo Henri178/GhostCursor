@@ -285,8 +285,15 @@
     if (globalThis.ghostCursorField?.key === key)
       delete globalThis.ghostCursorField;
   }
-  for (const event of [
+  let announcing = null;
+  field.addEventListener(
     "beforeinput",
+    (event) => {
+      if (event !== announcing) cancel();
+    },
+    opts,
+  );
+  for (const event of [
     "input",
     "change",
     "compositionstart",
@@ -315,14 +322,21 @@
   if (form)
     for (const event of ["reset", "submit"])
       EventTarget.prototype.addEventListener.call(form, event, cancel, opts);
-  async function commit(text, line) {
-    const stale =
-      changed(observer.takeRecords()) || captions.takeRecords().length > 0;
-    cancel();
-    if (Date.now() >= expires || performance.now() - start >= 120000)
+  function blocked(text, line, until) {
+    if (controller.signal.aborted) return "revoked";
+    if (
+      !Number.isFinite(until) ||
+      Date.now() >= Math.min(expires, until) ||
+      performance.now() - start >= 120000
+    )
       return "expired";
     if (!document.hidden || document.hasFocus()) return "visible";
-    if (stale || !eligible() || (reserved?.line ?? null) !== (line ?? null))
+    if (
+      changed(observer.takeRecords()) ||
+      captions.takeRecords().length > 0 ||
+      !eligible() ||
+      (reserved?.line ?? null) !== (line ?? null)
+    )
       return "field";
     const existing = reserved?.value.length ?? 0;
     if (
@@ -333,6 +347,33 @@
       (field.minLength > 0 && text.length + existing < field.minLength)
     )
       return "length";
+  }
+  async function commit(text, line, until) {
+    if (announcing || controller.signal.aborted) return "revoked";
+    const input = {
+      bubbles: true,
+      composed: true,
+      inputType: "insertText",
+      data: text,
+    };
+    try {
+      const reason = blocked(text, line, until);
+      if (reason) return reason;
+      // The page can veto the approved text or perform its own edit. Keep
+      // every guard active except for this exact event, including while
+      // the site's handlers and their first queued updates run.
+      announcing = new InputEvent("beforeinput", {
+        ...input,
+        cancelable: true,
+      });
+      if (!field.dispatchEvent(announcing)) return "veto";
+      await Promise.resolve();
+      const conflict = blocked(text, line, until);
+      if (conflict) return conflict;
+    } finally {
+      cancel();
+      announcing = null;
+    }
     // Nothing from the file is parsed as markup. Insert at a zero-width
     // position. Never retry a write after the site's input handlers.
     const expected = reserved
@@ -345,7 +386,7 @@
     else if (reserved)
       field.setRangeText(text, reserved.offset, reserved.offset, "preserve");
     else field.value = text;
-    field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    field.dispatchEvent(new InputEvent("input", input));
     // Controlled forms can reset their value on the next render. Observe
     // once after input handlers and queued work, never write a second time.
     await new Promise((resolve) => setTimeout(resolve, 80));

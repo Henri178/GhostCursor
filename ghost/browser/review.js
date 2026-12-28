@@ -111,6 +111,14 @@ function onEscape(event) {
     cancel();
 }
 function stop(reason = "field") {
+  if (reason === "veto") {
+    document.body.dataset.reason = reason;
+    return finish(
+      "blocked",
+      "Die Seite hat die Eingabe abgelehnt",
+      "Die Seite hat den Text bereits zur Prüfung erhalten. Prüfe das Formular, bevor du weiterarbeitest.",
+    );
+  }
   const messages = {
     expired: "Die Freigabe ist abgelaufen.",
     field: "Das vorgemerkte Feld hat sich geändert oder ist nicht mehr frei.",
@@ -399,7 +407,7 @@ async function commit() {
         const slot = globalThis.ghostCursorField;
         if (Date.now() >= until) return "expired";
         if (!slot || slot.key !== expected) return "revoked";
-        return slot.commit(text, approvedLine);
+        return slot.commit(text, approvedLine, until);
       },
       args: line == null ? [key, body, until] : [key, body, until, line],
     });
@@ -411,7 +419,7 @@ async function commit() {
         "Der Text steht im anderen Tab. GhostCursor hat das Formular nicht abgeschickt. Prüfe die Seite vor weiteren Schritten.",
       );
     if (
-      ["field", "visible", "expired", "length", "revoked"].includes(
+      ["field", "visible", "expired", "length", "revoked", "veto"].includes(
         response?.result,
       )
     )

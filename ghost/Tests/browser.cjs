@@ -488,7 +488,9 @@ async function run(office) {
       await ui.close();
       return;
     }
-    const first = await review();
+    const first = await review(
+      "window.sequence=[];for(const type of ['beforeinput','input'])target.addEventListener(type,e=>sequence.push([e.type,e.inputType,e.data,e.cancelable,target.value]))",
+    );
     assert.equal(
       await first.evaluate("document.getElementById('review').hidden"),
       false,
@@ -522,9 +524,17 @@ async function run(office) {
       await first.evaluate("document.querySelector('#insert').disabled"),
       false,
     );
+    assert.deepEqual(await read("sequence"), []);
     console.log("OK Script click rejected");
     await first.click("insert");
     assert.equal(await first.state(), "done");
+    assert.deepEqual(await read("sequence"), [
+      ["beforeinput", "insertText", body, true, ""],
+      ["input", "insertText", body, false, body],
+    ]);
+    console.log(
+      "OK Einmalige Seitenprüfung erst nach Freigabe und vor der Änderung",
+    );
     assert.equal(await read("target.value"), body);
     assert.equal(await read("notes.value"), "Rückfrage");
     assert.equal(await read("document.hidden&&!document.hasFocus()"), true);
@@ -895,6 +905,7 @@ async function run(office) {
       expected = "",
       setup = "",
       expectedState = "blocked",
+      addedInputs = expectedState === "inspect" ? 1 : 0,
     ) {
       const panel = await review(setup);
       if (setup.startsWith(reserveLine)) {
@@ -915,15 +926,68 @@ async function run(office) {
         label,
       );
       assert.equal(await read("counts.submit"), 0);
-      assert.equal(
-        (await read("counts.input")) - inputs,
-        expectedState === "inspect" ? 1 : 0,
-        label,
-      );
+      assert.equal((await read("counts.input")) - inputs, addedInputs, label);
       assert.equal(await read("notes.value"), "Rückfrage");
       log(label);
       await panel.close();
     }
+    await conflict(
+      "Die Seite kann die freigegebene Eingabe vor dem Schreiben ablehnen",
+      "target.addEventListener('beforeinput',e=>e.preventDefault())",
+    );
+    await conflict(
+      "Prüfung der Seite kann eine bestätigte Leerzeile ablehnen",
+      "target.addEventListener('beforeinput',e=>{if(e.inputType==='insertText' && e.data===" +
+        JSON.stringify(body) +
+        ")e.preventDefault()})",
+      draft,
+      reserveLine,
+    );
+    await conflict(
+      "Redaktionelle Sperre im Nur-Text-Editor beachtet",
+      "brief.addEventListener('beforeinput',e=>e.preventDefault())",
+      "",
+      plain,
+    );
+    await conflict(
+      "Eine eigene Übernahme durch die Seite wird nicht wiederholt",
+      "target.addEventListener('beforeinput',e=>{e.preventDefault();target.value='Entwurf der Seite';target.dispatchEvent(new Event('input',{bubbles:true}))})",
+      "Entwurf der Seite",
+      "",
+      "blocked",
+      1,
+    );
+    await conflict(
+      "Wechsel der Einfügestelle während der letzten Prüfung erkannt",
+      "target.addEventListener('beforeinput',()=>target.setSelectionRange(0,0))",
+      draft,
+      reserveLine,
+    );
+    await conflict(
+      "Ein eigener Eintrag bei der letzten Prüfung bleibt erhalten",
+      "target.addEventListener('beforeinput',()=>{target.value='Online ergänzt'})",
+      "Online ergänzt",
+    );
+    await conflict(
+      "Kurzzeitige Sperre bei der letzten Prüfung widerruft auch die Leerzeile",
+      "target.addEventListener('beforeinput',()=>{target.readOnly=true;target.readOnly=false})",
+      draft,
+      reserveLine,
+    );
+    await conflict(
+      "Rückkehr zur freien Stelle nach fremder Eingabe gibt sie nicht erneut frei",
+      "target.addEventListener('beforeinput',()=>{target.value='Übernommen';target.dispatchEvent(new Event('input',{bubbles:true}));target.value=''})",
+      "",
+      "",
+      "blocked",
+      1,
+    );
+    await conflict(
+      "Eine direkt vorgemerkte Seitenänderung am Editor bleibt erhalten",
+      "brief.addEventListener('beforeinput',()=>queueMicrotask(()=>{brief.textContent='Eigener Beitrag'}))",
+      "Eigener Beitrag",
+      plain,
+    );
     await conflict(
       "Nachträgliche Ergänzung des bestehenden Textes geschützt",
       "target.value+=' Abends'",

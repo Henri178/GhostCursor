@@ -319,6 +319,22 @@ test("a second switch during asynchronous checks cannot revive the old ticket", 
   assert.equal(f.writes.length, 0);
 });
 
+test("a site veto clears the approved draft and never invites an automatic retry", async () => {
+  const f = await fixture({ ack: "veto" });
+  f.approve("tab");
+  f.changeTab();
+  f.tick(1000);
+  await flush();
+  assert.equal(f.state(), "blocked");
+  assert.match(f.value("title"), /abgelehnt/);
+  assert.match(f.value("status"), /bereits zur Prüfung erhalten/);
+  assert.equal(f.value("preview"), "");
+  f.tick(5000);
+  f.approve();
+  await flush();
+  assert.equal(f.writes.length, 1);
+});
+
 test("a lost acknowledgement or site rewrite never repeats the insertion", async () => {
   for (const ack of ["lost", "inspect"]) {
     const f = await fixture({ ack });
