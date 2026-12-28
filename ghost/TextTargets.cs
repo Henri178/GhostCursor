@@ -24,7 +24,7 @@ internal sealed class TextReview(ITextTarget target,string body,long until)
   internal bool Claim()=>Environment.TickCount64<until && Interlocked.CompareExchange(ref consumed,1,0)==0;
   internal void Commit(Func<bool> current)
   {
-    bool Valid()=>Environment.TickCount64<until && current();
+    bool Valid()=>Environment.TickCount64<until && current() && Environment.TickCount64<until;
     if(Interlocked.CompareExchange(ref consumed,2,1)!=1 || !Valid() || !Drafts.Allowed(body))
       throw new InvalidOperationException();
     target.Insert(body,Valid);
@@ -88,23 +88,48 @@ internal sealed class OfficeText : ITextTarget
     finally { Marshal.ReleaseComObject(view); }
   }
 
-  private void Check(object bound,bool writing)
+  // Validation.Type on a single unconstrained Excel cell raises error 1004.
+  // Even an input-only rule can mark a reserved cell. Reject every rule.
+  private static bool HasValidation(object cell)
+  {
+    dynamic rule=((dynamic)cell).Validation;
+    try { _=(int)rule.Type;return true; }
+    catch(COMException error) when(error.ErrorCode==unchecked((int)0x800A03EC)) {return false;}
+  }
+
+  // A comment can start in a previous paragraph and end in the next.
+  // Word omits it from the intervening range's own Comments collection.
+  // Inspect anchor positions only, without retrieving any comment text.
+  private bool Annotated(Func<bool>? valid)
+  {
+    dynamic comments=((dynamic)owner).Comments;
+    int count=comments.Count;
+    if(count==0)return false;
+    int start=((dynamic)range).Start;
+    for(int i=1;i<=count;i++)
+    {
+      if(i%8==0 && valid!=null && !valid())throw new InvalidOperationException();
+      dynamic scope=comments[i].Scope;
+      if((int)scope.StoryType==1 && (int)scope.Start<=start && (int)scope.End>start)return true;
+    }
+    return (int)comments.Count!=count;
+  }
+
+  private void Check(object bound,bool writing,Func<bool>? valid=null)
   {
     dynamic view=bound, spot=range;
     if(Word)
     {
       dynamic doc=view.Document;
-      dynamic cursor=view.Selection.Range;
       if(!ReferenceEquals(owner,(object)doc) || (string)doc.FullName!=document ||
-         (bool)doc.ReadOnly || (int)doc.ProtectionType!=-1 || (bool)doc.TrackRevisions ||
+         (bool)doc.ReadOnly || (int)doc.ProtectionType!=-1 ||
          (int)doc.Windows.Count!=1 || (int)spot.StoryType!=1 || (int)spot.Tables.Count!=0 ||
          (int)spot.ContentControls.Count!=0 || spot.ParentContentControl!=null ||
+         (int)spot.Comments.Count!=0 || Annotated(valid) ||
          (int)spot.Fields.Count!=0 || (int)spot.Revisions.Count!=0 || (int)spot.Font.Hidden!=0 ||
-         (int)spot.End!=(int)spot.Start+1 || (string)spot.Text!="\r" ||
-         (int)spot.Paragraphs[1].Range.Start!=(int)spot.Start ||
-         writing && ((int)cursor.StoryType!=1 ||
-           (int)cursor.Start<(int)spot.End && (int)cursor.End>=(int)spot.Start))
+         (int)spot.Paragraphs[1].Range.Start!=(int)spot.Start)
         throw new InvalidOperationException("Absatz belegt oder aktiv");
+      RequireVacant(bound,writing);
       return;
     }
     dynamic sheet=view.ActiveSheet;
@@ -113,31 +138,52 @@ internal sealed class OfficeText : ITextTarget
        (bool)book.ReadOnly || (int)book.Windows.Count!=1 || (int)view.SelectedSheets.Count!=1 ||
        (bool)sheet.ProtectContents ||
        (string)spot.Address!=address || (bool)spot.EntireRow.Hidden || (bool)spot.EntireColumn.Hidden ||
-       spot.MergeCells is not false || spot.HasArray is not false || spot.HasFormula is not false ||
-       spot.ListObject!=null || spot.Comment!=null || (int)spot.Hyperlinks.Count!=0 ||
-       (string)spot.NumberFormat is not ("General" or "Standard" or "@") ||
-       writing && view.Application.Intersect(view.Selection,spot)!=null || spot.Value2!=null)
+       spot.MergeCells is not false || spot.HasArray is not false ||
+       spot.ListObject!=null || (int)spot.Hyperlinks.Count!=0 ||
+       (string)spot.NumberFormat is not ("General" or "Standard" or "@"))
+      throw new InvalidOperationException("Zelle belegt oder aktiv");
+    RequireVacant(bound,writing);
+  }
+
+  private void RequireVacant(object bound,bool writing)
+  {
+    dynamic view=bound,spot=range;
+    if(Word)
+    {
+      if((bool)view.Document.TrackRevisions || (int)spot.Bookmarks.Count!=0)
+        throw new InvalidOperationException("Absatz geschützt");
+      dynamic cursor=view.Selection.Range;
+      if((int)cursor.StoryType!=1 ||
+         (writing ? (int)cursor.Start<(int)spot.End && (int)cursor.End>=(int)spot.Start :
+           (int)cursor.Start!=(int)spot.Start || (int)cursor.End!=(int)spot.Start) ||
+         (int)spot.End!=(int)spot.Start+1 || (string)spot.Text!="\r")
+        throw new InvalidOperationException("Absatz belegt oder aktiv");
+    }
+    else if(spot.Comment!=null || HasValidation(range) || (string)spot.Address!=address ||
+            (writing ? view.Application.Intersect(view.Selection,spot)!=null : (string)view.Selection.Address!=address) ||
+            spot.HasFormula is not false || spot.Value2!=null)
       throw new InvalidOperationException("Zelle belegt oder aktiv");
   }
 
   public void Insert(string body,Func<bool> valid)
   {
     if(!valid() || !Drafts.Allowed(body) || string.IsNullOrWhiteSpace(body))throw new InvalidOperationException();
+    string text=body.ReplaceLineEndings(Word?"\r":"\n");
+    if(!Word && "=+-@'".Contains(text.TrimStart()[0]))throw new InvalidOperationException();
     dynamic view=window.Bind(),spot=range;
     try
     {
-      Check((object)view,true);
-      if(Word)
-      {
-        string text=body.ReplaceLineEndings("\r");
-        if(!valid() || (string)spot.Text!="\r" || !valid())throw new InvalidOperationException();
-        spot.InsertBefore(text);
-      }
+      if(!valid())throw new InvalidOperationException();
+      Check((object)view,true,valid);
+      // The foreground and cancellation check can itself yield to Office.
+      // Sample mutable protection, selection and contents again after it.
+      if(!valid())throw new InvalidOperationException();
+      Check((object)view,true,valid);
+      if(!valid())throw new InvalidOperationException();
+      RequireVacant((object)view,true);
+      if(Word)spot.InsertBefore(text);
       else
       {
-        string text=body.ReplaceLineEndings("\n");
-        if("=+-@'".Contains(text.TrimStart()[0]) || !valid() || spot.HasFormula is not false ||
-           spot.Value2!=null || !valid())throw new InvalidOperationException();
         spot.Value2="'"+text;
         if(spot.HasFormula is not false || (string)spot.Value2!=text)throw new InvalidOperationException();
       }

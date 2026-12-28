@@ -1,5 +1,17 @@
 # GhostCursor im Praxistest
 
+## Vorschau 13 · Eingabe unmittelbar vor der Übernahme
+
+[FieldText](Tests/FieldText.cs) erzeugt eine Prüfliste in Excel und einen Prüfplan in Word. Änderungen werden an festgelegten Stellen des laufenden Einfügevorgangs über die jeweilige Office-Schnittstelle ausgelöst. So lassen sich Konflikte ohne zeitlich abgestimmte Tastatureingaben wiederholen. Die 24 Prüfungen umfassen unter anderem folgende Fälle.
+
+| Fall | Kontrolliertes Ergebnis |
+| --- | --- |
+| Excel | Eine von Hand ergänzte Notiz, eine Eingaberegel, eine Formel mit leerem Ergebnis und zuvor eingegebener Text bleiben geschützt. Beim Wechsel zurück in die vorgemerkte Zelle stoppt der Auftrag. Die freie Nachbarzelle erhält den Bericht. |
+| Word | Ein Kommentar über mehrere Absätze, Textmarken, die Rückkehr des Cursors oder das Einschalten der Änderungsnachverfolgung verhindern die Einfügung. Ein separater Kommentar am Titel bleibt erhalten. |
+| Erneutes Öffnen | Der Bericht steht zwischen dem geänderten Titel und den eigenen Notizen. In der Mappe bleiben Text, Formel, Eingaberegel und Beitrag an der vorgesehenen Stelle. |
+
+Die Testdateien ersetzen keine Messung mit einem gleichzeitig schreibenden Menschen. Der letzte Lesezugriff und das Schreiben sind einzelne Office-Aufrufe.
+
 ## Vorschau 12 · Lernen und Projektwechsel
 
 Die [Profilprüfung](Tests/ProfileChecks.cs) verwendet einen neuen temporären Ordner und die WPF-Bedienelemente der Anwendung. Zwei Sitzungen öffnen denselben Stand. Eine speichert neue Entscheidungen oder löscht die Datei. Die ältere Sitzung darf sie anschließend weder ersetzen noch wiederherstellen. Eine benachbarte Datei mit der Endung `.tmp` behält ihre ursprünglichen Bytes. Auch beschädigte Profile bleiben bei neuen Entscheidungen unberührt.

@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.12 für Windows
+# GhostCursor 0.6.0-preview.13 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -7,6 +7,12 @@ Für den lokalen Test brauchst du Windows x64 und die .NET 10 Desktop Runtime. B
 Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
 
 ## Neu in dieser Vorschau
+
+### Bei der Arbeit in Word und Excel
+
+GhostCursor kontrolliert das Ziel vor dem Einfügen erneut. In Excel bleiben auch leere Zellen mit einer Eingaberegel frei. In Word sind Absätze mit Textmarken und überlappenden Kommentaren gesperrt. Ein Kommentar zum Titel verhindert keinen Bericht weiter unten. Du kannst direkt vorher noch an anderen Stellen weiterschreiben. Kehrst du in den gewählten Absatz oder die Zielzelle zurück, stoppt die Einfügung.
+
+Office bietet für diese Folge einzelner Prüfungen und den Schreibzugriff keine gemeinsame Sperre. Prüfe deshalb nach einer unklaren Rückmeldung das Dokument, bevor du den Auftrag erneut freigibst.
 
 ### Entscheidungen pro Projekt ansehen und löschen
 

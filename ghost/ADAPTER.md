@@ -16,6 +16,12 @@ Nur `OfficeText` bietet die gesonderte Schaltfläche für Word und Excel im Hint
 
 Eine geparkte Stelle besitzt keine Schreibberechtigung. [Panel.Jobs.cs](Panel.Jobs.cs) prüft beim Wiederanzeigen den Auftrag, die Frist und den Änderungsstand der Ausgabe einschließlich Beitrag. Auch die Rückkehr zum ursprünglichen Text setzt die Änderungsnummer nicht zurück. Der [Praxistest](PRAXISTEST.md) enthält den Ablauf für beide Richtungen mit einem echten Chromium-Fenster.
 
+Der [Konflikttest für Office](Tests/FieldText.cs) verändert Auswahl, Belegung und Schutz noch während der Prüfung. Er öffnet ausschließlich eigene Testdokumente in Word und Excel. Beende für den Test beide Programme und verwende einen neuen Ausgabeordner.
+
+```powershell
+dotnet run --project ghost/Tests/GhostChecks.csproj -c Release -- --field-text ../work/field/text-01
+```
+
 ## Browser im Hintergrund
 
 Die [Chromium-Erweiterung](browser/README.md) nimmt eine UTF-8-Datei nach eigener Auswahl entgegen. Sie verwendet keine lokale Brücke zu Opensky. Der Worker bindet einen Einmalwert an den Prüftab, die Fensterkennung, den ursprünglichen Tab und das Dokument. Nur das Inhaltsprogramm im isolierten Kontext des Hauptdokuments kennt das konkrete DOM-Element. Nach einem Elementwechsel findet keine neue Suche nach Name oder ID statt. Ein weiterer Schreibversuch erfordert eine neue Feldwahl.

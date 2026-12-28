@@ -41,6 +41,7 @@ internal static class Check
         return BrowserWord.Run(ownerId);
       if(args is ["--field-parallel",var parallelFolder]) return FieldParallel.Run(parallelFolder,true);
       if(args is ["--field-workspace",var workFolder]) return FieldParallel.Run(workFolder,false);
+      if(args is ["--field-text",var textFolder]) return FieldText.Run(textFolder);
       if(args is ["--field-slides",var slidesFolder]) return FieldSlides.Run(slidesFolder);
       if(args is ["--field-mail",var mailFolder]) return FieldMail.Run(mailFolder);
       if(args is ["--field-energy",var outFolder]) return FieldEnergy.Run(outFolder);

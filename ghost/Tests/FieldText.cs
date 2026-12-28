@@ -1,0 +1,173 @@
+using GhostCursor;
+using System.IO;
+
+internal static class FieldText
+{
+  // Exercise late changes on our own Office documents. The callback runs
+  // on the owning STA, without a keyboard driver or a timing dependency.
+  internal static int Run(string directory)=>OfficeFixture.Verify(owner=>
+  {
+    if(Directory.Exists(directory))throw new IOException("Testordner bereits vorhanden");
+    Directory.CreateDirectory(directory);
+    string FileAt(string name)=>Path.GetFullPath(Path.Combine(directory,name));
+    var failures=new List<string>();
+    void Check(bool ok,string label)
+    {
+      Console.WriteLine((ok?"OK ":"FAIL ")+label);
+      if(!ok)failures.Add(label);
+    }
+    bool Refused(Action insert)
+    {
+      try {insert();return false;}
+      catch(InvalidOperationException){return true;}
+    }
+    const string report="Standort Nord · Rückfrage bis Freitag";
+    void Late(OfficeText target,Action change,Func<bool> preserved,string label,int boundary=3)
+    {
+      int checks=0;
+      bool refused=Refused(()=>target.Insert(report,()=>
+      {
+        if(++checks==boundary)change();
+        return true;
+      }));
+      Check(checks>=boundary && refused && preserved(),label);
+    }
+
+    dynamic excel=owner.Open("Excel");
+    if((int)excel.Workbooks.Count!=0)throw new InvalidOperationException();
+    dynamic? book=excel.Workbooks.Add();
+    try
+    {
+      dynamic sheet=book.Worksheets[1];
+      sheet.Range["A1:B4"].Value2=new object[,]{{"Ort","Offene Vorgänge"},{"Nord",2},{"West",4},{"Süd",5}};
+      sheet.Range["C1"].Value2="Bearbeitung";
+      sheet.Range["A:C"].ColumnWidth=42;
+      book.SaveAs(FileAt("Prüfliste.xlsx"),51);
+      excel.Visible=true;
+      var xl=OfficeWindow.Inspect((nint)(int)excel.Hwnd)!;
+      OfficeText Prepare(string address)
+      {
+        sheet.Range[address].Select();
+        var target=OfficeText.Capture(xl);
+        sheet.Range["B3"].Select();
+        return target;
+      }
+      var constrained=Prepare("C2");
+      sheet.Range["C2"].Validation.Add(1,1,1,1,10);
+      sheet.Range["C2"].Select();
+      Check(Refused(()=>OfficeText.Capture(xl)),"Zahlenregel sperrt die Vorschau");
+      sheet.Range["B3"].Select();
+      Check(Refused(()=>constrained.Insert(report,()=>true)) && sheet.Range["C2"].Value2==null,
+        "Nachträglich gesetzte Excel-Regel verhindert Freitext");
+      Late(Prepare("C3"),()=>sheet.Range["C3"].Select(),
+        ()=>sheet.Range["C3"].Value2==null && (string)excel.Selection.Address=="$C$3",
+        "Rückkehr zur Zielzelle kurz vor dem Schreiben");
+      Late(Prepare("C4"),()=>sheet.Range["C4"].Value2="Selbst eingetragen",
+        ()=>(string)sheet.Range["C4"].Value2=="Selbst eingetragen","Letzte Excel-Eingabe im Ziel bleibt erhalten");
+      Late(Prepare("C5"),()=>sheet.Range["C5"].Formula="=\"\"",
+        ()=>(bool)sheet.Range["C5"].HasFormula,"Leere Formel im letzten Prüfschritt bleibt erhalten");
+      Late(Prepare("C6"),()=>sheet.Range["C6"].AddComment("Zahl fehlt noch"),
+        ()=>sheet.Range["C6"].Value2==null && sheet.Range["C6"].Comment!=null,"Neue Excel-Notiz sperrt das Ziel");
+      Late(Prepare("C7"),()=>sheet.Range["C7"].Validation.Add(1,1,1,1,10),
+        ()=>sheet.Range["C7"].Value2==null,"Neue Eingaberegel im letzten Prüfschritt");
+      Late(Prepare("C9"),()=>sheet.Range["C9"].Validation.Add(1,1,1,1,10),
+        ()=>sheet.Range["C9"].Value2==null,"Excel-Regel direkt an der Schreibgrenze",4);
+      Late(Prepare("C10"),()=>sheet.Range["C10"].Value2="Meine Fassung",
+        ()=>(string)sheet.Range["C10"].Value2=="Meine Fassung","Excel-Text direkt an der Schreibgrenze",4);
+      var free=Prepare("C8");
+      free.Insert(report,()=>true);
+      Check((string)excel.Selection.Address=="$B$3" && (string)sheet.Range["C8"].Value2==report,
+        "Freie Nachbarzelle bei unveränderter Arbeitsposition");
+      book.Save();
+      book.Close(false);book=null;
+      book=excel.Workbooks.Open(FileAt("Prüfliste.xlsx"));
+      sheet=book.Worksheets[1];
+      Check((string)sheet.Range["C8"].Value2==report && sheet.Range["C3"].Value2==null &&
+        (string)sheet.Range["C4"].Value2=="Selbst eingetragen" && (bool)sheet.Range["C5"].HasFormula &&
+        (int)sheet.Range["C2"].Validation.Type==1 && sheet.Range["C2"].Value2==null,
+        "Excel nach erneutem Öffnen mit Eingabe, Regel und Formel");
+    }
+    finally {if(book!=null)book.Close(false);}
+    excel.Visible=false;
+
+    dynamic word=owner.Open("Word");
+    if((int)word.Documents.Count!=0)throw new InvalidOperationException();
+    dynamic? doc=null;
+    try
+    {
+      const string start="Prüfplan\r\rEigene Notizen";
+      int pos=start.IndexOf('\r')+1;
+      OfficeWindow Blank()
+      {
+        if(doc!=null){doc.Close(0);doc=null;}
+        doc=word.Documents.Add();
+        doc.Content.Text=start;
+        word.Visible=true;
+        doc.Range(pos,pos).Select();
+        return OfficeWindow.Inspect((nint)(int)doc.ActiveWindow.Hwnd)!;
+      }
+      OfficeText Prepare()
+      {
+        var target=OfficeText.Capture(Blank());
+        doc!.Range(0,0).Select();
+        return target;
+      }
+      var marked=Prepare();
+      doc!.Bookmarks.Add("Bearbeitung",doc.Range(pos,pos+1));
+      doc.Range(pos,pos).Select();
+      var win=OfficeWindow.Inspect((nint)(int)doc.ActiveWindow.Hwnd)!;
+      Check(Refused(()=>OfficeText.Capture(win)),"Textmarke im leeren Absatz sperrt die Vorschau");
+      doc.Range(0,0).Select();
+      Check(Refused(()=>marked.Insert(report,()=>true)) && (string)doc.Content.Text==start+"\r",
+        "Später hinzugefügte Word-Textmarke bleibt unangetastet");
+      var spanning=Prepare();
+      doc.Bookmarks.Add("Abschnitte",doc.Range(pos-2,pos+2));
+      Check(Refused(()=>spanning.Insert(report,()=>true)) && (string)doc.Content.Text==start+"\r",
+        "Absatz innerhalb einer längeren Textmarke bleibt unangetastet");
+      var nearby=Prepare();
+      doc.Comments.Add(doc.Range(0,pos-1),"Titel geprüft");
+      doc.Range(0,0).Select();
+      nearby.Insert(report,()=>true);
+      Check((int)doc.Comments.Count==1 && (string)doc.Comments[1].Scope.Text=="Prüfplan" &&
+        (string)doc.Content.Text==start.Insert(pos,report)+"\r","Anmerkung zum Titel bleibt vom Bericht getrennt");
+      var annotated=Prepare();
+      doc.Comments.Add(doc.Range(pos-3,pos+4),"Rückfrage offen");
+      doc.Range(0,0).Select();
+      string before=(string)doc.Content.Text;
+      Check((int)doc.Comments[1].Scope.Start<=pos && (int)doc.Comments[1].Scope.End>pos,
+        "Word ordnet den Kommentar tatsächlich dem Zielbereich zu");
+      Check(Refused(()=>annotated.Insert(report,()=>true)) && (int)doc.Comments.Count==1 &&
+        (string)doc.Content.Text==before,"Kommentierter leerer Absatz bleibt frei");
+      Late(Prepare(),()=>doc.Range(pos,pos).Select(),
+        ()=> (int)word.Selection.Start==pos && (string)doc.Content.Text==start+"\r",
+        "Cursor kehrt vor dem Schreiben zum Zielabsatz zurück");
+      Late(Prepare(),()=>doc.Range(pos,pos).InsertBefore("Eigene Eingabe"),
+        ()=>(string)doc.Content.Text==start.Insert(pos,"Eigene Eingabe")+"\r",
+        "Letzte Eingabe im Word-Absatz bleibt allein stehen");
+      Late(Prepare(),()=>doc.TrackRevisions=true,
+        ()=>(int)doc.Revisions.Count==0 && (string)doc.Content.Text==start+"\r",
+        "Spät aktivierte Änderungsnachverfolgung sperrt Word");
+      Late(Prepare(),()=>doc.TrackRevisions=true,
+        ()=>(int)doc.Revisions.Count==0 && (string)doc.Content.Text==start+"\r",
+        "Änderungsnachverfolgung direkt an der Schreibgrenze",4);
+      Late(Prepare(),()=>doc.Range(pos,pos).InsertBefore("A"),
+        ()=>(string)doc.Content.Text==start.Insert(pos,"A")+"\r","Word-Text direkt an der Schreibgrenze",4);
+      var free=Prepare();
+      doc.Range(0,0).InsertBefore("Woche 2 · ");
+      doc.Paragraphs[3].Range.Select();
+      word.Selection.Collapse(1);
+      word.Selection.TypeText("Weiter · ");
+      free.Insert(report,()=>true);
+      string expected="Woche 2 · Prüfplan\r"+report+"\rWeiter · Eigene Notizen\r";
+      Check((string)doc.Content.Text==expected && (int)word.Selection.Start==expected.IndexOf("Eigene",StringComparison.Ordinal),
+        "Beweglicher Absatz folgt Korrekturen und bewahrt die Schreibposition");
+      doc.SaveAs2(FileAt("Prüfplan.docx"),16);
+      doc.Close(0);doc=null;
+      doc=word.Documents.Open(FileAt("Prüfplan.docx"),false,true);
+      Check((string)doc.Content.Text==expected,"Word nach erneutem Öffnen mit allen drei Beiträgen");
+    }
+    finally {if(doc!=null)doc.Close(0);}
+    if(failures.Count>0)throw new Exception(string.Join(" / ",failures));
+    return 0;
+  });
+}
