@@ -8,16 +8,19 @@ const html = `<!doctype html>
 body{background:#f5f8f6;color:#153a38;font:17px/1.5 system-ui,sans-serif;margin:0}
 main{width:min(740px,90%);margin:8vh auto}
 h1{letter-spacing:-.03em}
-label{display:block;font-weight:600;margin:22px 0 8px}
-textarea{display:block;box-sizing:border-box;width:100%;margin-top:8px;resize:vertical;font:16px/1.55 system-ui,sans-serif;
-border-radius:8px;border:1px solid #879e95;padding:14px;color:#192f31}
-textarea:focus{outline:3px solid #237d72;outline-offset:3px}
+label,#brief-title{display:block;font-weight:600;margin:22px 0 8px}
+textarea,#brief{display:block;box-sizing:border-box;width:100%;margin-top:8px;resize:vertical;font:16px/1.55 system-ui,sans-serif;
+border-radius:8px;border:1px solid #879e95;padding:14px;color:#192f31;background:white}
+#brief{min-height:96px;white-space:pre-wrap;overflow-wrap:anywhere}
+textarea:focus,#brief:focus{outline:3px solid #237d72;outline-offset:3px}
 </style></head>
 <body><main>
 <h1>Ertrag im Testpark</h1>
-<p>Lokale Übung. Klicke ins erste Feld, öffne die GhostCursor-Erweiterung und wähle den Bericht. Deine Notiz unten soll stehen bleiben.</p>
+<p>Lokale Übung. Wähle den Jahresvergleich oder den Projektvermerk. Öffne GhostCursor und wähle den Bericht. Deine Notiz soll stehen bleiben.</p>
 <form action="/submit"><label>Jahresvergleich <textarea name="bericht" id="target" rows="7"></textarea></label>
 <label>Eigene Notizen <textarea id="notes" rows="2">Rückfrage</textarea></label>
+<span id="brief-title">Projektvermerk</span>
+<div role="textbox" aria-multiline="true" aria-labelledby="brief-title" id="brief" contenteditable="plaintext-only"></div>
 <button hidden>Senden</button></form>
 <p>Diese Übung hat keine Speicherfunktion. Beim Schließen gehen deine Änderungen verloren.</p>
 </main></body></html>`;

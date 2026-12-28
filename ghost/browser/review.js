@@ -2,10 +2,12 @@
 const el = (id) => document.getElementById(id);
 const file = el("source"),
   submit = el("insert"),
-  mode = el("switch");
+  timing = el("timing");
 let binding,
   review,
   snapshot,
+  workTab,
+  approval,
   version = 0,
   phase = "start",
   deadline = 0,
@@ -15,10 +17,26 @@ let binding,
 function status(text) {
   el("status").textContent = text;
 }
+function selectedMode() {
+  return el("tab").checked ? "tab" : el("switch").checked ? "window" : "now";
+}
 function button() {
-  submit.textContent = mode.checked
-    ? "Für Fensterwechsel freigeben"
-    : "Im Hintergrund einfügen";
+  if (phase !== "review") return;
+  const mode = selectedMode();
+  submit.textContent =
+    mode === "tab"
+      ? "Für Tabwechsel freigeben"
+      : mode === "window"
+        ? "Für Fensterwechsel freigeben"
+        : "Im Hintergrund einfügen";
+  if (snapshot)
+    status(
+      mode === "tab"
+        ? "Wechsle nach der Freigabe innerhalb von zwölf Sekunden in einen anderen Tab. Das Ziel bleibt im Hintergrund."
+        : mode === "window"
+          ? "Wechsle nach der Freigabe innerhalb von zwölf Sekunden in ein anderes Fenster."
+          : "Vergleiche Text und Ziel. Nur dieses Feld erhält den Entwurf.",
+    );
 }
 function finish(state, title, message) {
   ++version;
@@ -28,7 +46,12 @@ function finish(state, title, message) {
   chrome.windows.onFocusChanged.removeListener(onFocus);
   window.removeEventListener("blur", onBlur);
   window.removeEventListener("focus", onReturn);
+  window.removeEventListener("keydown", onEscape);
   chrome.tabs.onActivated.removeListener(onTab);
+  chrome.tabs.onDetached.removeListener(onLost);
+  chrome.tabs.onRemoved.removeListener(onLost);
+  chrome.tabs.onReplaced.removeListener(onReplaced);
+  chrome.tabs.onUpdated.removeListener(onUpdated);
   if (binding && phase !== "writing") {
     const { tabId, documentId, key } = binding;
     // Best-effort cleanup on cancellation. The field also has its own expiry.
@@ -44,17 +67,36 @@ function finish(state, title, message) {
       .catch(() => {});
   }
   document.body.dataset.state = phase = state;
-  snapshot = binding = null;
+  snapshot = binding = workTab = approval = null;
   file.value = "";
   el("length").textContent =
     el("filename").textContent =
     el("preview").textContent =
     el("site").textContent =
+    el("kind").textContent =
     el("field").textContent =
       "";
   el("time").hidden = el("review").hidden = true;
   el("title").textContent = title;
   status(message);
+}
+function cancel() {
+  if (!binding || phase === "writing") return;
+  finish(
+    "cancelled",
+    "Abgebrochen",
+    "Es wurde kein Text eingefügt. Du kannst diesen Tab schließen.",
+  );
+}
+function onEscape(event) {
+  if (
+    event.isTrusted &&
+    event.key === "Escape" &&
+    !event.isComposing &&
+    document.hasFocus() &&
+    !document.hidden
+  )
+    cancel();
 }
 function stop(reason = "field") {
   const messages = {
@@ -128,7 +170,7 @@ async function choose() {
     el("filename").textContent = source.name;
     el("pick").textContent = "Datei wechseln";
     submit.disabled = false;
-    status("Vergleiche Text und Ziel. Nur dieses Feld erhält den Entwurf.");
+    button();
   } catch {
     if (n !== version) return;
     file.value = "";
@@ -138,25 +180,69 @@ async function choose() {
     );
   }
 }
-function onTab(info) {
+function onLost(id) {
   if (
     binding &&
-    info.windowId === binding.windowId &&
-    info.tabId !== review.id &&
-    phase !== "writing"
+    phase !== "writing" &&
+    [review.id, binding.tabId, workTab].includes(id)
   )
     stop("tab");
 }
+function onReplaced(_next, old) {
+  onLost(old);
+}
+function onUpdated(id, update) {
+  if (!binding || (id !== binding.tabId && id !== workTab)) return;
+  if (
+    update.status === "loading" ||
+    update.discarded ||
+    update.frozen ||
+    Object.hasOwn(update, "url")
+  )
+    onLost(id);
+}
+function settle(delay) {
+  const n = version;
+  phase = "switching";
+  switchTimer = setTimeout(() => {
+    if (n === version && phase === "switching") void commit();
+  }, delay);
+}
+function onTab(info) {
+  if (!binding || info.windowId !== binding.windowId || phase === "writing")
+    return;
+  if (
+    approval === "tab" &&
+    phase === "armed" &&
+    Number.isInteger(info.tabId) &&
+    info.tabId !== binding.tabId &&
+    info.tabId !== review.id
+  ) {
+    // Keep only the activation ID. Never inject into the working tab.
+    workTab = info.tabId;
+    return settle(1000);
+  }
+  if (info.tabId !== review.id || workTab != null) stop("tab");
+}
 function onFocus(id) {
-  if (phase === "switching" && id === binding.windowId) return stop("focus");
+  if (!binding || phase === "writing") return;
+  if ((approval === "tab" || approval === "now") && id !== binding.windowId)
+    return stop("focus");
+  if (
+    approval === "window" &&
+    (phase === "switching" || phase === "checking") &&
+    id === binding.windowId
+  )
+    return stop("focus");
   if (phase === "armed" && id !== binding.windowId) onBlur();
 }
 function onReturn() {
-  if ((phase === "switching" || phase === "checking") && mode.checked)
+  if ((phase === "switching" || phase === "checking") && approval !== "now")
     stop("focus");
 }
 async function onBlur() {
-  if (phase !== "armed") return;
+  if (phase === "checking" && approval === "now") return stop("focus");
+  if (phase !== "armed" || approval !== "window") return;
   const n = version;
   // On Windows a native app can receive focus without a windows event.
   // A blur inside Chrome (e.g. the address bar) is not a window switch.
@@ -164,17 +250,17 @@ async function onBlur() {
   if (n !== version || phase !== "armed") return;
   if (!win) return stop("unavailable");
   if (!win.focused && !document.hasFocus()) {
-    phase = "switching";
     // Let the new foreground settle. A quick switch back revokes approval.
-    switchTimer = setTimeout(() => {
-      if (n === version && phase === "switching") void commit(true);
-    }, 500);
+    settle(500);
   }
 }
-async function commit(afterSwitch) {
-  if (phase !== (afterSwitch ? "switching" : "review") || !snapshot) return;
+async function commit() {
+  const afterTab = approval === "tab",
+    afterWindow = approval === "window";
+  if (phase !== (approval === "now" ? "review" : "switching") || !snapshot)
+    return;
   phase = "checking";
-  file.disabled = mode.disabled = submit.disabled = true;
+  file.disabled = timing.disabled = submit.disabled = true;
   const n = version;
   const { source, body } = snapshot;
   const { tabId, windowId, documentId, key } = binding;
@@ -182,27 +268,38 @@ async function commit(afterSwitch) {
     const fresh = await read(source).catch(() => null);
     if (n !== version) return;
     if (fresh !== body) return stop("file");
-    const [target, controller, win] = await Promise.all([
+    const [target, controller, win, working] = await Promise.all([
       chrome.tabs.get(tabId),
       chrome.tabs.getCurrent(),
       chrome.windows.get(windowId),
+      afterTab ? chrome.tabs.get(workTab) : null,
     ]);
     if (n !== version) return;
     if (Date.now() >= deadline) return stop("expired");
     if (
       win.state === "minimized" ||
-      document.hidden ||
-      win.focused === afterSwitch ||
-      document.hasFocus() === afterSwitch
+      document.hidden !== afterTab ||
+      win.focused !== !afterWindow ||
+      document.hasFocus() !== (approval === "now")
     )
       return stop("focus");
     if (
-      !controller?.active ||
+      !controller ||
+      controller.active !== !afterTab ||
       controller.windowId !== windowId ||
       controller.id !== review.id ||
+      (afterTab &&
+        (!working?.active ||
+          working.id !== workTab ||
+          working.windowId !== windowId ||
+          working.discarded ||
+          working.frozen ||
+          working.status !== "complete")) ||
       target.windowId !== windowId ||
       target.active ||
       target.discarded ||
+      target.frozen ||
+      target.pendingUrl ||
       target.status !== "complete"
     )
       return stop("tab");
@@ -265,13 +362,16 @@ function approve(event) {
   )
     return;
   if (Date.now() >= deadline) return stop("expired");
-  if (!mode.checked) return void commit(false);
+  approval = selectedMode();
+  if (approval === "now") return void commit();
   phase = "armed";
-  file.disabled = mode.disabled = submit.disabled = true;
+  file.disabled = timing.disabled = submit.disabled = true;
   deadline = Math.min(deadline, Date.now() + 12000);
   tick();
   status(
-    "Wechsle jetzt in ein anderes Fenster. Bis dahin kannst du abbrechen. Lass diesen Tab geöffnet.",
+    approval === "tab"
+      ? "Wechsle jetzt zum Arbeitstab im selben Fenster. Lass Ziel und Prüftab geöffnet. Eine direkte Rückkehr bricht ab."
+      : "Wechsle jetzt in ein anderes Fenster. Bis dahin kannst du abbrechen. Lass diesen Tab geöffnet.",
   );
 }
 async function init() {
@@ -288,9 +388,14 @@ async function init() {
   phase = "review";
   deadline = binding.expires;
   chrome.tabs.onActivated.addListener(onTab);
+  chrome.tabs.onDetached.addListener(onLost);
+  chrome.tabs.onRemoved.addListener(onLost);
+  chrome.tabs.onReplaced.addListener(onReplaced);
+  chrome.tabs.onUpdated.addListener(onUpdated);
   chrome.windows.onFocusChanged.addListener(onFocus);
   window.addEventListener("blur", onBlur);
   window.addEventListener("focus", onReturn);
+  window.addEventListener("keydown", onEscape);
   window.addEventListener(
     "pagehide",
     () => {
@@ -306,18 +411,12 @@ async function init() {
     { once: true },
   );
   el("field").textContent = binding.label;
+  el("kind").textContent = binding.kind;
   el("site").textContent = binding.origin;
   file.addEventListener("change", choose);
-  mode.addEventListener("change", button);
+  timing.addEventListener("change", button);
   submit.addEventListener("click", approve);
-  el("cancel").addEventListener("click", () => {
-    if (phase !== "writing")
-      finish(
-        "cancelled",
-        "Abgebrochen",
-        "Es wurde kein Text eingefügt. Du kannst diesen Tab schließen.",
-      );
-  });
+  el("cancel").addEventListener("click", cancel);
   el("review").hidden = el("time").hidden = false;
   status("Wähle den Entwurf für das vorgemerkte Feld.");
   tick();

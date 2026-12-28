@@ -306,7 +306,7 @@ async function run(office) {
         () =>
           ui
             .evaluate(
-              "!!document.querySelector('#review') && (!document.querySelector('#review').hidden || !!document.body.dataset.state)",
+              "!!document.querySelector('#review') && document.hasFocus() && !document.hidden && (!document.querySelector('#review').hidden || !!document.body.dataset.state)",
             )
             .catch(() => false),
         "preview",
@@ -333,7 +333,7 @@ async function run(office) {
           );
       };
       const click = async (button) => {
-        assert(["insert", "switch", "cancel"].includes(button));
+        assert(["insert", "switch", "tab", "cancel"].includes(button));
         const point = await ui.evaluate(`(()=>{
          if(location.href!==${JSON.stringify(uiURL)} || document.hidden || !document.hasFocus())return null;
          const el=document.getElementById("${button}");
@@ -341,7 +341,19 @@ async function run(office) {
          const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
          return document.elementFromPoint(x,y)===el ? {x,y}:null;
        })()`);
-        assert(point, "Own visible review control required");
+        if (!point)
+          throw Error(
+            "Prüfelement nicht aktiv " +
+              button +
+              " " +
+              (await ui.evaluate(`(()=>{
+          const el=document.getElementById("${button}");
+          const rect=el.getBoundingClientRect();
+          return JSON.stringify([phase,document.body.dataset.reason,document.hidden,document.hasFocus(),
+            el.disabled,location.hash.length,rect.x,rect.y,rect.width,rect.height,
+            document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)?.tagName]);
+        })()`)),
+          );
         for (const type of ["mousePressed", "mouseReleased"])
           await ui.call("Input.dispatchMouseEvent", {
             type,
@@ -362,10 +374,12 @@ async function run(office) {
       return { ...ui, click, choose, state, close };
     }
 
+    const plain = 'brief.scrollIntoView({block:"center"});brief.focus();';
     if (process.argv.includes("--word")) {
       if (!process.argv.includes("--visible"))
         throw Error("Use --word only with --visible");
-      const ui = await review();
+      const usePlain = process.argv.includes("--plain");
+      const ui = await review(usePlain ? plain : "");
       await ui.choose();
       const word = spawn(
         path.join(
@@ -424,7 +438,14 @@ async function run(office) {
           inserted > Number(start) && inserted < Number(end),
           "Insertion must occur between two actual Word edits",
         );
-        assert.equal(await read("target.value"), body);
+        assert.equal(
+          await read(usePlain ? "brief.textContent" : "target.value"),
+          body,
+        );
+        assert.equal(
+          await read(usePlain ? "target.value" : "brief.textContent"),
+          "",
+        );
         assert.equal(await read("notes.value"), "Rückfrage");
         assert.deepEqual(await read("counts"), {
           input: 1,
@@ -495,6 +516,206 @@ async function run(office) {
     await first.close();
 
     const log = (message) => console.log("OK " + message);
+    async function otherTab() {
+      const local = url + "?case=41031";
+      const { targetId } = await send("Target.createTarget", {
+        url: local,
+        background: true,
+      });
+      const work = await connect({ targetId });
+      const urlCheck = "location.href===" + JSON.stringify(local);
+      await until(
+        () =>
+          work
+            .evaluate(
+              urlCheck +
+                " && document.readyState==='complete' && !!document.querySelector('#notes')",
+            )
+            .catch(() => false),
+        "working tab",
+      );
+      const activate = async () => {
+        await send("Target.activateTarget", { targetId });
+        await until(
+          () =>
+            work.evaluate(
+              urlCheck + " && !document.hidden && document.hasFocus()",
+            ),
+          "working tab focused",
+        );
+      };
+      const begin = async () => {
+        const panel = await review(plain);
+        await panel.choose();
+        assert.equal(
+          await panel.evaluate("!!document.getElementById('tab')"),
+          true,
+          "Ausdrückliche Wahl für das Weiterarbeiten im nächsten Tab",
+        );
+        await panel.click("tab");
+        await panel.click("insert");
+        assert.equal(await read("brief.textContent"), "");
+        return panel;
+      };
+      const panel = await begin();
+      await activate();
+      await work.evaluate(
+        "notes.focus();notes.setSelectionRange(notes.value.length,notes.value.length);window.blurs=0;window.addEventListener('blur',()=>blurs++);true",
+      );
+      let note = "Rückfrage";
+      async function edit(part) {
+        assert.equal(
+          await work.evaluate(
+            urlCheck +
+              " && document.activeElement===notes && document.hasFocus() && !document.hidden && blurs===0",
+          ),
+          true,
+        );
+        await work.call("Input.insertText", { text: part });
+        note += part;
+        assert.deepEqual(
+          await work.evaluate(
+            "[notes.value,notes.selectionStart,notes.selectionEnd]",
+          ),
+          [note, note.length, note.length],
+        );
+      }
+      await edit(" zur Freigabe");
+      const firstEdit = await work.evaluate("Date.now()");
+      assert.equal(await read("brief.textContent"), "");
+      await edit(" im Januar");
+      assert.equal(
+        await panel.state(),
+        "done",
+        await panel.evaluate("document.getElementById('status').textContent"),
+      );
+      await edit(" bleibt offen.");
+      const lastEdit = await work.evaluate("Date.now()");
+      const inserted = await read("window.inserted");
+      assert(
+        inserted > firstEdit && inserted < lastEdit,
+        "Einfügung zwischen zwei Eingaben im anderen Tab",
+      );
+      assert.equal(await work.evaluate("blurs"), 0);
+      assert.equal(await read("brief.textContent"), body);
+      assert.equal(await read("target.value"), "");
+      assert.equal(await read("notes.value"), "Rückfrage");
+      assert.deepEqual(await read("counts"), { input: 1, submit: 0, focus: 0 });
+      log(
+        "Drei Eingaben und Cursor im Arbeitstab erhalten, genau ein Text im Zieltab",
+      );
+      console.log("Parallel (ms)", inserted - firstEdit, lastEdit - firstEdit);
+      await panel.close();
+
+      const blocked = await begin();
+      await activate();
+      await read("brief.textContent='Eigener Stand';true");
+      assert.equal(await blocked.state(), "blocked");
+      assert.equal(await read("brief.textContent"), "Eigener Stand");
+      assert.equal(await read("counts.input"), 0);
+      await blocked.close();
+      log("Übernahme im Zieltab während des Wechsels verwirft die Freigabe");
+
+      const replaceFile = await begin();
+      fs.writeFileSync(source, "Geänderte Testdatei nach Freigabe");
+      await activate();
+      assert.equal(await replaceFile.state(), "blocked");
+      assert.equal(
+        await replaceFile.evaluate("document.body.dataset.reason"),
+        "file",
+      );
+      assert.equal(await read("brief.textContent"), "");
+      assert.equal(await read("counts.input"), 0);
+      fs.writeFileSync(source, body);
+      await replaceFile.close();
+      log("Datei nach Freigabe aber vor dem Tabwechsel geändert");
+
+      const returned = await begin();
+      await activate();
+      const current = await find("page", (s) => s.startsWith(uiURL));
+      await send("Target.activateTarget", { targetId: current.targetId });
+      assert.equal(await returned.state(), "blocked");
+      assert.equal(await read("brief.textContent"), "");
+      await returned.close();
+      log("Schnelle Rückkehr zum Prüftab widerruft die Freigabe");
+
+      const wrong = await begin();
+      await send("Target.activateTarget", { targetId: page.targetId });
+      assert.equal(await wrong.state(), "blocked");
+      assert.equal(await read("brief.textContent"), "");
+      await wrong.close();
+      log("Zurück zum Zieltab ist keine Freigabe zum Schreiben");
+
+      const defaultMode = await review();
+      await defaultMode.choose();
+      await activate();
+      assert.equal(await defaultMode.state(), "blocked");
+      assert.equal(await read("target.value"), "");
+      assert.equal(await work.evaluate("notes.value"), note);
+      await defaultMode.close();
+      assert.equal(submissions(), 0);
+      const reload = await begin();
+      await activate();
+      await work.call("Page.reload");
+      assert.equal(await reload.state(), "blocked");
+      assert.equal(await read("counts.input"), 0);
+      await reload.close();
+      log("Neuladen des Arbeitstabs beendet die Freigabe");
+      await send("Target.closeTarget", { targetId });
+      log("Tabwechsel ohne ausdrückliche Wahl bleibt gesperrt");
+    }
+    if (!process.argv.includes("--guards-only")) await otherTab();
+    if (process.argv.includes("--tabs-only")) return;
+    const literal = "Ertrag   Süd\n<Entwurf> & <b>Übersicht</b>\n\n  Rest  ";
+    fs.writeFileSync(source, literal);
+    // Chromium computes pre-wrap on a plain-text editing host even if
+    // the style specifies normal. Check the actual rendered whitespace.
+    const textPage = await review("brief.style.whiteSpace='normal';" + plain);
+    assert.equal(
+      await textPage.evaluate("document.getElementById('review').hidden"),
+      false,
+      "Ein leerer mehrzeiliger Nur-Text-Editor muss prüfbar sein",
+    );
+    await textPage.choose();
+    assert.deepEqual(
+      await textPage.evaluate(
+        "[document.getElementById('field').textContent, document.getElementById('kind').textContent]",
+      ),
+      ["Projektvermerk", "Nur-Text-Editor"],
+    );
+    assert.equal(await read("brief.textContent"), "");
+    await textPage.click("insert");
+    assert.equal(await textPage.state(), "done");
+    assert.equal(await read("brief.textContent"), literal);
+    assert.equal(await read("brief.innerText"), literal);
+    assert.equal(
+      await read(
+        "brief.childNodes.length===1 && brief.firstChild.nodeType===3",
+      ),
+      true,
+    );
+    assert.equal(await read("target.value"), "");
+    assert.equal(await read("notes.value"), "Rückfrage");
+    assert.equal(await read("document.hidden && !document.hasFocus()"), true);
+    assert.deepEqual(await read("counts"), { input: 1, submit: 0, focus: 0 });
+    assert.equal(
+      await textPage.evaluate("document.getElementById('kind').textContent"),
+      "",
+    );
+    log("Nur-Text-Editor empfängt Leerraum und Markup als einen Textknoten");
+    await textPage.close();
+    fs.writeFileSync(source, body);
+    const blankLine = await review(
+      "brief.append(document.createElement('br'));" + plain,
+    );
+    await blankLine.choose();
+    await blankLine.click("insert");
+    assert.equal(await blankLine.state(), "done");
+    assert.equal(await read("brief.textContent"), body);
+    assert.equal(await read("brief.children.length"), 0);
+    assert.equal(await read("counts.input"), 1);
+    await blankLine.close();
+    log("Leere Editorzeile im Hintergrund befüllt");
     async function conflict(
       label,
       edit,
@@ -505,18 +726,135 @@ async function run(office) {
       const panel = await review(setup);
       await panel.choose();
       await read(edit + ";true");
+      const inputs = await read("counts.input");
       await panel.click("insert");
       assert.equal(await panel.state(), expectedState, label);
       assert.equal(
-        await read("document.querySelector('#target').value"),
+        await read(
+          setup.includes(plain)
+            ? "document.querySelector('#brief').textContent"
+            : "document.querySelector('#target').value",
+        ),
         expected,
         label,
       );
       assert.equal(await read("counts.submit"), 0);
+      assert.equal(
+        (await read("counts.input")) - inputs,
+        expectedState === "inspect" ? 1 : 0,
+        label,
+      );
       assert.equal(await read("notes.value"), "Rückfrage");
       log(label);
       await panel.close();
     }
+    await conflict(
+      "Zwischenzeitlich geänderte Zuordnung bleibt ungültig",
+      "const label=document.getElementById('brief-title').firstChild;const old=label.data;label.data='Andere Aufgabe';label.data=old",
+      "",
+      plain,
+    );
+    await conflict(
+      "Vorübergehende Sperre am Formular verwirft die Prüfung",
+      "target.form.setAttribute('aria-disabled','true');target.form.removeAttribute('aria-disabled')",
+    );
+    await conflict(
+      "Eigene Textänderung in der Beschriftung sperrt alte Freigabe",
+      "const label=target.parentElement.firstChild;const old=label.data;label.data='Anderer Jahresvergleich';label.data=old",
+    );
+    await conflict("Anderes Feld im Hintergrund ausgewählt", "notes.focus()");
+    const escape = await review();
+    await escape.choose();
+    await escape.click("tab");
+    await escape.click("insert");
+    await escape.evaluate(
+      "window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));true",
+    );
+    assert.equal(await escape.evaluate("phase"), "armed");
+    await escape.call("Input.dispatchKeyEvent", {
+      type: "rawKeyDown",
+      key: "Escape",
+      code: "Escape",
+      windowsVirtualKeyCode: 27,
+    });
+    await escape.call("Input.dispatchKeyEvent", {
+      type: "keyUp",
+      key: "Escape",
+      code: "Escape",
+      windowsVirtualKeyCode: 27,
+    });
+    assert.equal(
+      await escape.evaluate("document.body.dataset.state"),
+      "cancelled",
+    );
+    assert.equal(
+      await escape.evaluate(
+        "document.getElementById('source').value+document.getElementById('preview').textContent+document.getElementById('field').textContent+document.getElementById('site').textContent",
+      ),
+      "",
+    );
+    assert.equal(await read("counts.input"), 0);
+    log(
+      "Escape widerruft den bestätigten Tabwechsel und entfernt die Vorschau",
+    );
+    await escape.close();
+    if (process.argv.includes("--guards-only")) return;
+    await conflict(
+      "Eigener Vermerk bleibt erhalten",
+      "brief.textContent='Meine Eingabe'",
+      "Meine Eingabe",
+      plain,
+    );
+    await conflict(
+      "Zwischenzeitlicher Editorwechsel erkannt",
+      "brief.textContent='x';brief.replaceChildren()",
+      "",
+      plain,
+    );
+    await conflict(
+      "Verändertes Zeilenende abgelehnt",
+      "brief.firstChild.id='geändert';brief.firstChild.removeAttribute('id')",
+      "",
+      "brief.append(document.createElement('br'));" + plain,
+    );
+    await conflict(
+      "Neu benannter Editor gesperrt",
+      "document.getElementById('brief-title').textContent='Anderes Projekt'",
+      "",
+      plain,
+    );
+    await conflict(
+      "Austausch der Beschriftung abgelehnt",
+      "const title=document.getElementById('brief-title');title.replaceWith(title.cloneNode(true))",
+      "",
+      plain,
+    );
+    await conflict(
+      "Übernahme durch anderen Editor erkannt",
+      "brief.replaceWith(brief.cloneNode(true))",
+      "",
+      plain,
+    );
+    await conflict(
+      "Moduswechsel und Rückkehr entwerten die Freigabe",
+      "brief.contentEditable='true';brief.contentEditable='plaintext-only'",
+      "",
+      plain,
+    );
+    await conflict(
+      "Änderung durch die Seite bleibt erhalten",
+      "brief.addEventListener('input',()=>{brief.textContent='geprüft'})",
+      "geprüft",
+      plain,
+      "inspect",
+    );
+    await conflict(
+      "Neue Auszeichnung durch die Seite wird gemeldet",
+      "brief.addEventListener('input',()=>{const span=document.createElement('span');span.textContent=brief.textContent;brief.replaceChildren(span)})",
+      body,
+      plain,
+      "inspect",
+    );
     await conflict(
       "eigenen Text erhalten",
       "target.value='Selbst geschrieben'",
@@ -524,7 +862,7 @@ async function run(office) {
     );
     await conflict(
       "Tippen und Entfernen widerruft Vormerkung",
-      "target.value='x';target.dispatchEvent(new Event('input'));target.value=''",
+      "target.value='x';target.dispatchEvent(new Event('input',{bubbles:true}));target.value=''",
     );
     await conflict(
       "Ersatzfeld mit derselben ID abgelehnt",
@@ -534,10 +872,20 @@ async function run(office) {
       "Formularziel geändert",
       "target.form.action='/anderes-ziel'",
     );
-    await conflict(
-      "geänderte Adresse abgelehnt",
-      "location.hash='neue-auswahl'",
+    const navigation = await review();
+    await navigation.choose();
+    await read("location.hash='neue-auswahl'; true");
+    assert.equal(await navigation.state(), "blocked");
+    assert.equal(
+      await navigation.evaluate(
+        "document.getElementById('review').hidden && document.getElementById('preview').textContent===''",
+      ),
+      true,
     );
+    assert.equal(await read("counts.input"), 0);
+    assert.equal(await read("target.value"), "");
+    await navigation.close();
+    log("Geänderte Adresse schließt den Prüfschritt bereits vor dem Klick");
     await conflict(
       "verdecktes Ziel abgelehnt",
       "target.parentNode.style.display='none'",
@@ -575,6 +923,64 @@ async function run(office) {
       "target.readOnly=true;target.readOnly=false",
     );
     for (const [label, setup] of [
+      ["Rich-Text-Editor", "brief.contentEditable='true';" + plain],
+      [
+        "Einzeiliger Editor",
+        "brief.removeAttribute('aria-multiline');" + plain,
+      ],
+      ["Unbestimmte Editorrolle", "brief.removeAttribute('role');" + plain],
+      [
+        "Verschachtelter Editor",
+        "brief.parentElement.contentEditable='true';brief.tabIndex=0;" + plain,
+      ],
+      [
+        "Texteingabe in editierbarem Formular",
+        "target.parentElement.contentEditable='true'",
+      ],
+      [
+        "Bearbeitete Leerzeile",
+        "brief.innerHTML='<br data-owner=team>' ;" + plain,
+      ],
+      [
+        "Bestehende Struktur",
+        "brief.append(document.createElement('span'));" + plain,
+      ],
+      ["Unsichtbarer Text", "brief.textContent='\u200b';" + plain],
+      [
+        "Mehrdeutige Beschriftung",
+        "document.body.append(document.getElementById('brief-title').cloneNode(true));" +
+          plain,
+      ],
+      [
+        "Unvollständige Beschriftung",
+        "brief.setAttribute('aria-labelledby','brief-title unknown');" + plain,
+      ],
+      [
+        "Vertraulicher Editor",
+        "document.getElementById('brief-title').textContent='Private Key';" +
+          plain,
+      ],
+      [
+        "Editor im Passwortformular",
+        "brief.parentElement.insertAdjacentHTML('beforeend','<input type=password>');" +
+          plain,
+      ],
+      [
+        "Editor mit fremdem Ziel",
+        "brief.closest('form').action='https://example.invalid/';" + plain,
+      ],
+      [
+        "Editor in gesperrtem Bereich",
+        "brief.parentElement.setAttribute('aria-disabled','TRUE');" + plain,
+      ],
+      [
+        "Editor mit gesperrtem Markup",
+        "brief.setAttribute('aria-readonly','TRUE');" + plain,
+      ],
+      [
+        "Abweichende Leeranzeige",
+        "brief.style.webkitTextSecurity='disc';" + plain,
+      ],
       ["schreibgeschütztes Feld", "target.readOnly=true"],
       [
         "Formular mit Passwort",
@@ -599,7 +1005,11 @@ async function run(office) {
       ["bereits ausgefülltes Feld", "target.value='Privat'"],
     ]) {
       const result = await review(setup);
-      assert.equal(await result.state(), "blocked");
+      assert.equal(
+        await result.evaluate("document.body.dataset.state"),
+        "blocked",
+        label,
+      );
       assert.equal(await read("counts.input"), 0);
       log(label + " gesperrt");
       await result.close();

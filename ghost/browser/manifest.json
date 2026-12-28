@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "minimum_chrome_version": "106",
   "name": "GhostCursor für den Browser",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Einen geprüften lokalen Text einmal in ein leeres mehrzeiliges Feld im Hintergrund einfügen.",
   "permissions": ["activeTab", "scripting"],
   "background": { "service_worker": "worker.js" },

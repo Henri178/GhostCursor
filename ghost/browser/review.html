@@ -47,17 +47,36 @@
           </section>
           <section>
             <h2>Ziel im anderen Tab</h2>
-            <div class="target"><b id="field"></b><span id="site"></span></div>
+            <div class="target">
+              <b id="field"></b><span id="kind"></span><span id="site"></span>
+            </div>
             <p>
               Die Seite kann auf die Eingabe reagieren und den Text automatisch
               speichern oder versenden. Prüfe, ob du ihr vertraust.
             </p>
-            <label class="mode"
-              ><input id="switch" type="checkbox" />Erst beim Wechsel in ein
-              anderes Fenster einfügen</label
-            >
+            <fieldset id="timing">
+              <legend>Wann einfügen?</legend>
+              <label class="mode"
+                ><input id="now" type="radio" name="when" checked />Direkt nach
+                der Freigabe</label
+              >
+              <label class="mode"
+                ><input id="tab" type="radio" name="when" />Beim Wechsel zum
+                Arbeitstab</label
+              >
+              <label class="mode"
+                ><input id="switch" type="radio" name="when" />Beim Wechsel des
+                Fensters</label
+              >
+            </fieldset>
             <button id="insert" disabled>Im Hintergrund einfügen</button>
-            <button id="cancel">Abbrechen</button>
+            <button
+              id="cancel"
+              aria-keyshortcuts="Escape"
+              title="Mit Esc abbrechen"
+            >
+              Abbrechen
+            </button>
           </section>
         </div>
         <footer>

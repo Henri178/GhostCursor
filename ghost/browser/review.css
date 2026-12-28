@@ -172,13 +172,24 @@ button:disabled,
   outline: 3px solid #257773;
   outline-offset: 3px;
 }
+#timing {
+  border: none;
+  min-width: 0;
+  padding: 0;
+  margin: auto 0 16px;
+}
+#timing legend {
+  font-weight: 650;
+  padding: 0;
+  margin-bottom: 5px;
+}
 .mode {
-  align-items: flex-start;
-  margin: auto 0 20px;
+  align-items: center;
+  padding: 4px 0;
   cursor: pointer;
   line-height: 1.4;
 }
-#switch {
+.mode input {
   width: 17px;
   height: 17px;
   flex: none;
@@ -187,6 +198,33 @@ button:disabled,
 }
 footer {
   padding: 18px 4px;
+}
+@media (min-width: 741px) and (max-height: 800px) {
+  main {
+    margin: 18px auto;
+  }
+  h1 {
+    margin: 14px 0 6px;
+    font-size: 34px;
+  }
+  section {
+    padding: 22px 26px;
+  }
+  p {
+    margin-bottom: 14px;
+  }
+  .target {
+    margin: 12px 0;
+  }
+  #timing {
+    margin-bottom: 12px;
+  }
+  pre {
+    margin: 12px 0;
+  }
+  footer {
+    padding: 12px 4px;
+  }
 }
 body[data-state="blocked"] #status,
 body[data-state="inspect"] #status {

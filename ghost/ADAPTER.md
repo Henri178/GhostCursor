@@ -20,7 +20,9 @@ Eine geparkte Stelle besitzt keine Schreibberechtigung. [Panel.Jobs.cs](Panel.Jo
 
 Die [Chromium-Erweiterung](browser/README.md) nimmt eine UTF-8-Datei nach eigener Auswahl entgegen. Sie verwendet keine lokale Brücke zu Opensky. Der Worker bindet einen Einmalwert an den Prüftab, die Fensterkennung, den ursprünglichen Tab und das Dokument. Nur das Inhaltsprogramm im isolierten Kontext des Hauptdokuments kennt das konkrete DOM-Element. Nach einem Elementwechsel findet keine neue Suche nach Name oder ID statt. Ein weiterer Schreibversuch erfordert eine neue Feldwahl.
 
-Im normalen Modus bleibt der Prüftab vorn. Der zweite Modus verlangt nach der ausdrücklichen Bestätigung einen Fensterwechsel. Nach einer kurzen Wartezeit müssen das Fenster und das Dokument des Prüftabs den Fokus verloren haben. Der Zieltab bleibt inaktiv. Eine Eingabe meldet genau ein `input`-Ereignis. Eine fehlende oder widersprüchliche Bestätigung bedeutet **Bitte prüfe das Formular**.
+Im normalen Modus bleibt der Prüftab vorn. Nach ausdrücklicher Freigabe für einen Fensterwechsel müssen das Fenster und das Dokument des Prüftabs den Fokus verloren haben. Bei der Option für den Tabwechsel muss der erste andere Arbeitstab im selben aktiven Fenster vorn bleiben. Die Erweiterung kennt seine Kennung und prüft den Tabzustand über die [Tabs-API](https://developer.chrome.com/docs/extensions/reference/api/tabs). Sie greift auf keine Inhalte im Arbeitstab zu. In allen Fällen bleibt der Zieltab inaktiv. Eine Eingabe meldet genau ein `input`-Ereignis. Eine fehlende oder widersprüchliche Bestätigung bedeutet **Bitte prüfe das Formular**.
+
+Ein normaler Textbereich erhält einen Wert. Ein leeres, als mehrzeilige Nur-Text-Eingabe ausgezeichnetes `div` erhält genau einen Textknoten. Der Adapter prüft die tatsächliche Editierbarkeit und die Darstellung von Leerzeichen. Er verwendet weder die Zwischenablage noch simulierte Tastatureingaben. Die vollständigen Bedingungen und die lokale Übung stehen in der [Anleitung](browser/README.md).
 
 ## Erweiterungen lokal bauen
 

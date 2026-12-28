@@ -57,7 +57,7 @@ Die Auftragsnummer bleibt nach dem Löschen eines anderen Auftrags gleich. Die N
 
 ### Einen Bericht ins Browserformular einfügen
 
-Die [Browser-Erweiterung](browser/README.md) arbeitet mit einer Textdatei aus **Parallel → Speichern unter … → Editor (*.txt)**. Klicke in ein leeres mehrzeiliges Feld und öffne dann die Erweiterung. Im Prüftab siehst du die Website, die Feldbezeichnung und nach der Dateiwahl den Text. Du kannst direkt in den anderen Tab einfügen oder **Für Fensterwechsel freigeben** wählen. Dann hast du zwölf Sekunden zum Wechsel in eine andere Anwendung, etwa Word. Ein anderer Tab im selben Fenster beendet die Prüfung.
+Die [Browser-Erweiterung](browser/README.md) verwendet eine Textdatei aus **Parallel → Speichern unter … → Editor (\*.txt)**. Klicke in ein leeres mehrzeiliges Feld und öffne dann die Erweiterung. Im Prüftab siehst du die Website, die Feldbezeichnung, den Feldtyp und nach der Dateiwahl den Text. Wähle die direkte Einfügung, **Beim Wechsel zum Arbeitstab** oder **Beim Wechsel des Fensters**. Für einen freigegebenen Wechsel hast du zwölf Sekunden. Bleibe dann im gewählten Arbeitstab oder in der anderen Anwendung, zum Beispiel Word. Kontrolliere anschließend die Rückmeldung und das Zielfeld. Eine Website kann schon auf die erste Eingabe reagieren.
 
 Die Seite kann auf eine Eingabe sofort reagieren und Daten übertragen. Nutze zuerst das [lokale Übungsformular](browser/README.md#lokale-übung). Die Erweiterung hat eine eigene Freigabe und wird separat installiert. Die Feldübergabe der Windows-Leiste benötigt weiterhin ein fokussiertes Feld.
 

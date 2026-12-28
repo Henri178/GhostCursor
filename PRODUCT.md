@@ -1,6 +1,6 @@
 # The Opensky product guide
 
-The optional [GhostCursor browser extension](ghost/browser/README.md) lets the user choose a local plain text file and review a specific empty textarea, its site and the text in a separate tab. One confirmation permits a single background insertion. An optional mode waits up to twelve seconds for the user to switch to another window. Changing tabs in the same window, returning to the field, replacing its node, editing its contents or losing its document cancels the reservation. A site may save or transmit an input event. No browser extension ships inside the portable app.
+The optional [GhostCursor browser extension](ghost/browser/README.md) lets a user choose a local plain text file and review an empty textarea or a supported multi-line plain-text editor in a separate tab. The review identifies the site, field and exact draft. A user confirmation permits one write to this inactive target. The two optional modes require a switch within twelve seconds, either to a third tab in the same window or to a different window. Returning to the target, changing tabs again while waiting, replacing its node, editing its contents or losing its document cancels the reservation. A site may save or transmit an input event. No browser extension ships inside the portable app.
 
 While a live Excel selection is previewed over Word or PowerPoint, the Windows companion rechecks the original range about once a second and again before pinning or inserting. A changed source invalidates that preview. Pinned Parallel jobs remain snapshots.
 

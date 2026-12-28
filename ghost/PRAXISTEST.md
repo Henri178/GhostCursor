@@ -1,5 +1,29 @@
 # GhostCursor im Praxistest
 
+## Browser 0.2.0 · Eingabe in einem zweiten Tab
+
+Zwei getrennte lokale Paketbauten ergaben dieselbe ZIP-Datei. Der [Browsertest](Tests/browser.cjs) verglich die extrahierten Erweiterungsdateien mit dem Quellcode, lud sie in ein neues Profil von Chrome for Testing und verwendete ausschließlich die [lokale Übung](Tests/browser-demo.cjs). Die Eingaben wurden automatisiert. Die normale Browserinstallation und echte Konten blieben außen vor.
+
+| Aufgabe | Ergebnis mit dem entpackten Paket |
+| --- | --- |
+| Zwei Arbeitsseiten und ein Prüftab | 72 Prüfungen im sichtbaren Browser. Nach ausdrücklicher Freigabe wurde ein lokaler Excel-Bericht in den inaktiven Projektvermerk eingefügt. Die Eingabe lag 1.155 ms nach der ersten und vor der letzten Änderung im Arbeitstab bei 2.198 ms. Drei eigene Eingaben, Textposition und Fokus blieben erhalten. Das Formular meldete ein Eingabeereignis und keinen Versand. |
+| Wechsel zu Word | Mit einem normalen Textbereich und mit dem Nur-Text-Editor kam der Bericht zwischen zwei Word-Eingaben an. Gemessen wurden 360 von 1.698 ms und 382 von 1.696 ms. Das sind einzelne Beobachtungen. |
+| Schreiben in Office bei aktivem Browser | Die vier Änderungen im Browser blieben samt Textposition erhalten. Word-Bericht und Excel-Status waren nach dem Öffnen korrekt. Die bereits belegte Zelle wurde übersprungen. |
+| Unklare Ziele | Der Test änderte unter anderem die Beschriftung kurzzeitig, ersetzte das Element, belegte das Feld, wechselte den Editormodus und lud den Arbeitstab neu. Alle diese Fälle sperrten die Eingabe. Wurde der Text nach dem Einfügen von der Seite geändert, verlangte GhostCursor eine Sichtprüfung. |
+
+Der [zusätzliche Zustandstest](../test/ghost-browser-review.test.js) simuliert unter anderem einen sehr kurzen Fokusverlust während der zweiten Dateiprüfung, eine verspätete Antwort und eine fehlende Bestätigung. Der Fokusverlust ließ die direkte Einfügung vor der Korrektur noch zu. Jetzt verwirft er die Freigabe.
+
+Zum Wiederholen die [Voraussetzungen und Testdatei](#ablauf-wiederholen) vorbereiten. Setze `GHOST_BROWSER_DIR` auf die entpackte Erweiterung. Führe die Tests einzeln in einer freien Testsitzung aus. Ein fremdes Formular kann Eingaben sofort speichern, ändern oder versenden.
+
+```powershell
+node --test test/ghost-browser.test.js test/ghost-browser-review.test.js
+node ghost/Tests/browser.cjs --visible
+node ghost/Tests/browser.cjs --visible --word
+node ghost/Tests/browser.cjs --visible --word --plain
+$work = Join-Path ([IO.Path]::GetTempPath()) ("Testpark-" + [guid]::NewGuid().ToString("N"))
+node ghost/Tests/browser.cjs --visible --office $work
+```
+
 ## Vorschau 11 · Von der Excel-Auswahl zum Bericht mit Quellen
 
 Der [Integrationstest](Tests/FieldParallel.cs) verwendet eine eigene Excel-Mappe mit drei Standorten, einen Word-Bericht und eine PowerPoint-Vorlage. Während ein zweiter Testzugriff in Excel schreibt, wird ein freier Absatz in Word ergänzt. Nach dem Wechsel des PowerPoint-Ziels kommen die Folien hinter Folie 2. Anschließend wählt der Test die Fundstellen aus und prüft das Textziel in Word. Der vorab bearbeitete Bericht bleibt erhalten.
