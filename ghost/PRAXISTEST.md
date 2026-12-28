@@ -1,5 +1,20 @@
 # GhostCursor im Praxistest
 
+## Windows-Vorschau 13 · Start aus der EXE und aus dem Ordner
+
+Der Vergleich verwendete einen eigenen temporären Profilordner je Start, keine Zugangsdaten und Windows x64 mit der installierten .NET 10 Desktop Runtime 10.0.16. Alle 88 Programmdateien aus dem eingebetteten Archiv der portablen EXE stimmten per SHA-256 mit `dist/win-unpacked` überein. Das Archiv enthielt auch die vier geprüften Dateien des Windows-Moduls.
+
+Gemessen wurde vom Prozessstart bis zur verfügbaren Schaltfläche **Vorschläge aktivieren**. Die Uhr lief während der Kontrolle der gestarteten Programmdateien weiter. Die Messwerte stammen von einem Rechner und sind keine Zeitgarantie.
+
+| Reihenfolge | Begleitprozess erkannt | Startseite bereit |
+| --- | ---: | ---: |
+| Entpackter Ordner | 0,41 s | 3,52 s |
+| Portable Einzeldatei | 21,71 s | 24,79 s |
+| Entpackter Ordner, zweiter Start | 0,40 s | 3,23 s |
+| Fertige Ordnerfassung am neuen Speicherort | 0,41 s | 3,49 s |
+
+Das Testprogramm prüfte Prozesspfad und Startzeit, bevor es auf die eigene Leiste zugriff. Die Oberfläche zeigte **Quellen und Gedächtnis** und startete ohne aktive Beobachtung. Über **GhostCursor beenden** schlossen sich Windows-Leiste und Opensky regulär. Die Einzeldatei entfernte anschließend die temporär entpackte Anwendung. Die Ordnerfassung behielt die Programmdateien.
+
 ## Browser 0.3.1 · Wenn die Seite die Eingabe ablehnt
 
 Im [lokalen Testformular](Tests/browser-demo.cjs) sperrte eine Eingaberegel den Bericht über `beforeinput`. Die frühere Erweiterung ließ diese Prüfung aus, schrieb den Bericht und meldete Erfolg. Der [Regressionstest](Tests/browser.cjs) reproduzierte den Fehler im Chromium-Testprofil.

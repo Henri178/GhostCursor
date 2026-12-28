@@ -2,7 +2,16 @@
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
-Für den lokalen Test brauchst du Windows x64 und die .NET 10 Desktop Runtime. Beende eine bereits laufende Opensky- oder GhostCursor-Instanz und starte **GhostCursor-Opensky-x64.exe**. Die Vorschau ist unsigniert. Für bearbeitbare Office-Objekte brauchst du die entsprechenden Desktop-Apps, für Diagramme auch Excel. Teste zunächst in einer leeren Datei.
+Für den lokalen Test brauchst du Windows x64 und die .NET 10 Desktop Runtime. Beende eine bereits laufende Opensky- oder GhostCursor-Instanz über das Tray. Die Vorschau ist unsigniert. Für bearbeitbare Office-Objekte brauchst du die entsprechenden Desktop-Apps, für Diagramme auch Excel. Teste zunächst in einer leeren Datei.
+
+| Startart | Vorgehen |
+| --- | --- |
+| Ordner für regelmäßige Nutzung | Entpacke die ganze Ordnerfassung einmal an einen festen Ort. Starte **Programm → Opensky.exe**. Lass die Unterordner an ihrem Platz. |
+| Einzeldatei | Starte **GhostCursor-Opensky-x64.exe**. Sie entpackt das Programm bei jedem Start in einen temporären Ordner. |
+
+Beide Varianten verwenden beim normalen Start dein vorhandenes Opensky-Profil. Der Start über den Ordner war im [lokalen Vergleich](PRAXISTEST.md) schneller. Mit dem X der GhostCursor-Leiste beendest du beide Programmteile.
+
+Beim eigenen Build erzeugt `npm run ghost:portable` nach der [Vorbereitung](README.md) auch den vollständigen Ordner `dist/win-unpacked`. Öffne dort `Opensky.exe`. Zum Verschieben kopiere den gesamten Ordner in ein neues, leeres Verzeichnis. Browser und VS Code verwenden weiterhin separate Erweiterungen.
 
 Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
 
