@@ -38,10 +38,11 @@ internal sealed partial class Panel
     card.Idle("Einfügestelle wird geprüft …");
     try
     {
-      var item=plan.ForExport;
+      var item=plan.Current;
       if(expected==Tool.Word && plan.Input.Data!=null && item.Kind!=TaskKind.Brief)
         item=plan.Items.Single(x=>x.Kind==TaskKind.Brief);
-      string body=item.Body+(string.IsNullOrWhiteSpace(plan.Note)?"":"\n\n"+plan.Note);
+      var edition=plan.Edition(item);
+      string body=plan.Output(item).Body+(string.IsNullOrWhiteSpace(plan.Note)?"":"\n\n"+plan.Note);
       if(!Drafts.Allowed(body) || string.IsNullOrWhiteSpace(body))throw new InvalidOperationException();
       var review=await worker.InvokeAsync(()=>
       {
@@ -50,9 +51,9 @@ internal sealed partial class Panel
         return new TextReview(target,body,Environment.TickCount64+120000);
       });
       if(!placement.Active(id) || plan!=work || !enabled)return;
-      if(!InPresentation(handle))throw new InvalidOperationException();
+      if(!InPresentation(handle) || plan.Edition(item)!=edition)throw new InvalidOperationException();
       lastSlides=handle;
-      await PresentText(id,ActiveJob,new(handle,item,review,plan.Note,plan.Revision));
+      await PresentText(id,ActiveJob,new(handle,item,review,plan,edition));
     }
     catch(OperationCanceledException) { }
     catch
@@ -61,38 +62,42 @@ internal sealed partial class Panel
     }
   }
 
-  private async void ReviewFile(ParallelPlan plan,WorkItem item,string note,ITextTarget target)
+  private async void ReviewFile(ParallelPlan plan,WorkItem item,long edition,ITextTarget target)
   {
     var id=placement.Reset();
-    string body=item.Body+(string.IsNullOrWhiteSpace(note)?"":"\n\n"+note);
+    string body=plan.Output(item).Body+(string.IsNullOrWhiteSpace(plan.Note)?"":"\n\n"+plan.Note);
     if(!Drafts.Allowed(body)){ WorkStatus("Text prüfen oder kürzen");return; }
     reviewingSlides=true;
     var review=new TextReview(target,body,Environment.TickCount64+120000);
-    card.ReviewText(review,()=>ApproveText(id,0,plan,item,review),()=>ReviewSlides(-1));
+    card.ReviewText(review,()=>ApproveText(id,0,plan,item,review,edition),()=>ReviewSlides(-1));
     try { await Task.Delay(TimeSpan.FromMinutes(2),preparation!.Token); }
     catch(OperationCanceledException) { return; }
     if(placement.Active(id) && !writing)ReviewNotice("Vorschau abgelaufen · Neu speichern");
   }
 
-  private async void ApproveText(long id,nint handle,ParallelPlan plan,WorkItem item,TextReview review,OfficeWindow? beside=null)
+  private async void ApproveText(long id,nint handle,ParallelPlan plan,WorkItem item,TextReview review,long edition,ForegroundPartner? beside=null)
   {
-    if(!enabled || writing || work!=plan || !placement.Active(id) || !review.Claim())return;
+    if(!enabled || writing || work!=plan || !placement.Active(id))return;
+    if(plan.Edition(item)!=edition || !review.Claim())
+    {
+      ReviewNotice("Text oder Frist geändert · Erneut prüfen");
+      return;
+    }
     writing=placingSlides=true;
     string outcome;
     try
     {
-      await worker.InvokeAsync(()=>
+      bool confirmed=await worker.InvokeAsync(()=>
       {
-        bool Focused()=>beside==null ? handle==0 || InPresentation(handle) :
-          review.OtherApp!=null && beside.App!=review.OtherApp && OfficeWindow.GetForegroundWindow()==beside.Handle &&
-          OfficeWindow.Inspect(beside.Handle)==beside;
-        review.Commit(()=>placement.Active(id) && Focused());
+        if(beside==null)review.Commit(()=>placement.Active(id) && (handle==0 || InPresentation(handle)));
+        else if(!review.CommitBeside(beside,()=>placement.Active(id)))return false;
         if(handle==0 || OfficeWindow.Inspect(handle)?.App is "WINWORD" or "EXCEL")
           RememberOutput(plan,item);
+        return true;
       });
-      outcome="Übernommen · "+review.Label;
+      outcome=confirmed?"Übernommen · "+review.Label:"Fenster gewechselt · Einfügung im Ziel prüfen";
     }
-    catch { outcome="Gestoppt · Ziel und Eingabeposition prüfen"; }
+    catch { outcome="Nicht bestätigt · Ziel vor erneutem Versuch prüfen"; }
     finally { writing=placingSlides=false; }
     if(enabled)ReviewNotice(outcome);
     else card.Close();

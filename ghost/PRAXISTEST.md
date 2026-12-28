@@ -1,5 +1,15 @@
 # GhostCursor im Praxistest
 
+## Vorschau 9 · Browser im Vordergrund und getrennte Korrekturen
+
+Der [Office-Test mit aktivem Browser](Tests/BrowserOffice.cs) verwendete eigene Word- und Excel-Instanzen. Der zweite Prozess ergänzte die Notiz der lokalen Übungsseite in vier Schritten. Währenddessen schrieb GhostCursor den bearbeiteten Bericht in einen leeren Absatz und den Status in F3. F4 war inzwischen belegt und blieb unverändert. Der Test kontrollierte Fensterereignisse, Text, Schreibposition, Zwischenablage und die zwei wieder geöffneten Office-Dateien. Er prüfte außerdem, dass der Browser während der Einfügungen weder den Fokus verlor noch eine Formularübermittlung auslöste.
+
+Der [Office-Lauf](Tests/FieldParallel.cs) prüfte die umgekehrte Kombination mit Excel im Vordergrund. Die Bearbeitung der lokalen Mail blieb vom Bericht getrennt. Der Test dekodierte den empfängerlosen EML-Entwurf, öffnete die Office-Ausgaben wieder und prüfte die drei gerenderten Folien. 51 Prüfungen bestanden. Die [Windows-Oberfläche](../scripts/ghost-window.js) bestand 67 Prüfungen mit isoliertem Profil und lokaler Testantwort, einschließlich des Vergleichs einer bearbeiteten Mail und des direkten Wechsels zu einer Ausgabe nach Auftragsnummer.
+
+Im [Sprachtest](../scripts/ghost-slide-speech.js) mit Microsoft Hedda und dem lokal verpackten Whisper-Modell wurden 24 von 24 Befehlen richtig zugeordnet. Acht gewöhnliche Sätze lösten keine Auftrags- oder Zielaktion aus. Die Tests verwendeten weder ein Mikrofon noch eine echte Modellanfrage. Das Ergebnis gilt für diese Teststimme. Die Prüfung mit einer Person, weiteren Stimmen und anderen Office-Versionen bleibt offen.
+
+Für den zusätzlich geprüften Ablauf mit dem Browser vorn ersetze nach dem unten beschriebenen Build den Aufruf mit `--word` durch `node ghost/Tests/browser.cjs --visible --office ../work/field/neuer-testordner`. Wähle einen noch nicht vorhandenen Ordner. Der Test öffnet die Anwendungen sichtbar. Die Eingaben gehen ausschließlich über die private Pipe an die lokale Testseite oder an die eigenen Office-Testdokumente.
+
 ## Vorschau 8 · Excel-Bericht im Browser, Notizen in Word
 
 Der [Quelltest](Tests/FieldSource.cs) öffnete unter Windows eigene Office-Dokumente. In der Excel-Tabelle **Testpark** änderte er den Jahreswert für Nord von 44 auf 49 MWh. Die Vorschau am gleichen freien Word-Absatz verschwand. Die erneute Auswahl ergab **+19,0 MWh** statt **+14,0 MWh**. Süd blieb bei **−4,0 MWh**. Die Auswahl der separaten Notiz sperrte die alte Freigabe. Der Test las den neuen Bericht nach dem Export wieder ein. Alle zwölf Prüfungen bestanden.

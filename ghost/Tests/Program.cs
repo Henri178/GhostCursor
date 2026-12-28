@@ -34,6 +34,7 @@ internal static class Check
       }
       if(args is ["--field-edge",var edgeFolder]) return FieldEdge.Run(edgeFolder);
       if(args is ["--field-source",var sourceFolder]) return FieldSource.Run(sourceFolder);
+      if(args is ["--office-browser",var browserOutput]) return BrowserOffice.Run(browserOutput);
       if(args is ["--browser-word",var browser] && int.TryParse(browser,out int ownerId) && ownerId>0)
         return BrowserWord.Run(ownerId);
       if(args is ["--field-parallel",var parallelFolder]) return FieldParallel.Run(parallelFolder);

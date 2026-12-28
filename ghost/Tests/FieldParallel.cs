@@ -44,11 +44,30 @@ internal static class FieldParallel
       var research=Literature.Search("wind power Germany",default);
       var plan=ParallelPlan.Prepare(input,default);
       Check(plan.Items.Any(x=>x.Kind==TaskKind.Brief),"Word-Bericht zur Excel-Auswahl");
-      var report=plan.Items.Single(x=>x.Kind==TaskKind.Brief).Body;
-      var mail=plan.Items.Single(x=>x.Kind==TaskKind.Reply);
+      var sourceReport=plan.Items.Single(x=>x.Kind==TaskKind.Brief);
+      var sourceMail=plan.Items.Single(x=>x.Kind==TaskKind.Reply);
+      plan.Choose(sourceReport);
+      plan.Revise(sourceReport.Body+"\n\nFür die Jahresrunde bitte die Abweichung im Süden prüfen.");
+      plan.Choose(sourceMail);
+      plan.Revise("Bitte prüft die Messwerte für Nord bis Freitag.\n\n"+sourceMail.Body);
+      var mail=plan.ForExport;
       var draftFile=new TextReview(new DraftFile(FileAt("Entwurf.eml")),mail.Body,Environment.TickCount64+120000);
       Check(draftFile.Claim(),"Empfängerloser Mailentwurf aus Jahresvergleich");
       draftFile.Commit(()=>true);
+      var parts=File.ReadAllText(FileAt("Entwurf.eml")).Split("\r\n\r\n",2);
+      Check(!parts[0].Contains("To:") && !parts[0].Contains("Cc:") &&
+        System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(parts[1])).ReplaceLineEndings("\n")==mail.Body &&
+        mail.Body.StartsWith("Bitte prüft die Messwerte") && !sourceMail.Body.StartsWith("Bitte prüft die Messwerte"),
+        "Bearbeiteter Mailtext nach erneutem Lesen, ohne Empfänger");
+      plan.Follow(Tool.Word);
+      var report=plan.ForExport.Body;
+      Check(report.EndsWith("Abweichung im Süden prüfen.") && !sourceReport.Body.Contains("Jahresrunde") &&
+        !report.Contains("bis Freitag") && !mail.Body.Contains("Jahresrunde"),
+        "Berichtsänderung nach Wechsel, getrennt von der Mail");
+      var textFile=new TextReview(new EditorFile(FileAt("GhostCursor - Vergleich.txt")),report,Environment.TickCount64+120000);
+      Check(textFile.Claim(),"Freigabe zum lokalen Export des bearbeiteten Berichts");
+      textFile.Commit(()=>true);
+      Check(File.ReadAllText(FileAt("GhostCursor - Vergleich.txt"))==report,"Editor-Export der sichtbaren Überarbeitung");
       Check(report.Contains("Nord") && report.Contains("+14,0"),"Jahresvergleich im Bericht");
       sheet.Range["E2"].Select();
       var cell=OfficeText.Capture(xl);
@@ -119,6 +138,9 @@ internal static class FieldParallel
       FieldEnergy.Front(front);
       Check(OfficeWindow.GetForegroundWindow()==front.Handle && (bool)excel.Ready && (string)excel.ActiveWorkbook.FullName==FileAt("Testpark.xlsx"),
         "Testmappe aktiv und bearbeitbar");
+      var companion=ForegroundPartner.Capture(front.Handle) ?? throw new Exception("Test-Excel nicht als Vordergrund erkannt");
+      Check(companion.Office==front && companion.Allows("WINWORD") && !companion.Allows("EXCEL"),
+        "Aktives Excel erlaubt nur das andere Office-Ziel");
       using(var monitor=new FieldSlides.Monitor(front.Handle))
       using(var started=new ManualResetEventSlim())
       using(var entered=new ManualResetEventSlim())
@@ -154,7 +176,7 @@ internal static class FieldParallel
           return entered.Wait(10000) && error==null && OfficeWindow.GetForegroundWindow()==front.Handle &&
             OfficeWindow.Inspect(front.Handle)==front;
         }
-        try { review.Commit(Focused); }
+        try { Check(review.CommitBeside(companion,Focused),"Geprüfter Word-Eintrag bei aktivem Excel"); }
         catch when(error!=null) { throw new InvalidOperationException("Parallele Eingabe abgebrochen",error); }
         finally { if(!editor.Join(10000))throw new TimeoutException(); }
         if(error!=null)throw error;

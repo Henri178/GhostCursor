@@ -44,10 +44,71 @@ function intentHint(question) {
 function localJob(action) {
   return (
     typeof action === "string" &&
-    /^(?:job:[1-9]\d{0,3}|mail|report|deck|stop-search|park|resume)$/.test(
+    /^(?:job:[1-9]\d{0,3}|(?:job:[1-9]\d{0,3}:)?(?:mail|report|deck|tasks|table|original|sources|stop-search)|next-job|previous-job|park|resume)$/.test(
       action,
     )
   );
+}
+
+// Job numbers are stable within the session, even after an earlier job is
+// deleted. Unrecognised combinations must never turn into provider requests.
+function numberedJob(number, action) {
+  const spoken = [
+    "",
+    "eins",
+    "zwei",
+    "drei",
+    "vier",
+    "fünf",
+    "sechs",
+    "sieben",
+    "acht",
+    "neun",
+    "zehn",
+    "elf",
+    "zwölf",
+  ];
+  const id = /^[1-9]\d{0,3}$/.test(number)
+    ? Number(number)
+    : spoken.indexOf(number);
+  if (id <= 0) return -2;
+  const code = "job:" + id + (action ? ":" + action : "");
+  return localJob(code) ? code : -2;
+}
+
+const existingOutputs = new Map([
+  ["die mail", "mail"],
+  ["die e-mail", "mail"],
+  ["die email", "mail"],
+  ["den bericht", "report"],
+  ["die kurzfassung", "report"],
+  ["die folien", "deck"],
+  ["die aufgaben", "tasks"],
+  ["die aufgabenliste", "tasks"],
+  ["die tabelle", "table"],
+  ["das original", "original"],
+  ["die letzte recherche", "sources"],
+  ["die fundstellen", "sources"],
+]);
+
+function showOutput(local) {
+  const request = local.match(/^zeig(?:e)? mir (?:bitte )?(.+)$/u)?.[1];
+  if (!request) return;
+  if (existingOutputs.has(request)) return existingOutputs.get(request);
+  const before = request.match(/^für auftrag (\S+) (.+)$/u);
+  const after = request.match(/^(.+?) (?:aus|von|für) auftrag (\S+)$/u);
+  if (before || after) {
+    const [number, label] = before
+      ? [before[1], before[2]]
+      : [after[2], after[1]];
+    const action = existingOutputs.get(label);
+    return action ? numberedJob(number, action) : -2;
+  }
+  if (
+    request.startsWith("für auftrag ") ||
+    [...existingOutputs.keys()].some((label) => request.startsWith(label + " "))
+  )
+    return -2;
 }
 
 // Reserved local grammar. Zero means the currently displayed slide.
@@ -64,6 +125,12 @@ function slideDirection(text) {
     )
     .replace(/^ghost(?: ?cursor)? ?[,.:?–-] ?(?=[a-z])/u, "ghost ")
     .replace(/^ghost cursor /, "ghost ")
+    .replace(
+      /^(?:ghostkörse[?,.]|ghost cursor,) (?=(?:bitte |die )*folien?\b)/u,
+      "ghost ",
+    )
+    .replace(/^ghost (word|excel), /u, "ghost $1 ")
+    .replace(/^ghost (word|excel) here$/u, "ghost $1 hier")
     // Local German transcription can quote the wake word. Only accept this
     // variant for displaying an existing draft or job.
     .replace(
@@ -74,35 +141,43 @@ function slideDirection(text) {
       /^ghost (?:körse|körzer)[,?] (?=(?:bitte |doch |die )*(?:folien?[, ]|hinter folie ))/u,
       "ghost ",
     )
-    .replace(/\bhinterfolie\b/u, "hinter folie")
+    .replace(/\bhinterfolier?\b/u, "hinter folie")
     .replace(/\b(folien?), /u, "$1 ")
     .replace(/[.!?]+$/, "");
   const local = phrase.match(/^ghost(?:cursor)?[ ,]+(?:bitte )?(.+)$/u)?.[1];
   if (local) {
+    if (/^auftrag (?:stoppen|abbrechen|verwerfen)$/.test(local)) return -1;
     const job = local.match(
-      /^(?:(?:zeig(?:e)? mir|wechsle zu) )?auftrag (eins|zwei|drei|vier|[1-9]\d{0,3})$/u,
+      /^(?:(?:zeig(?:e)? mir|wechsle zu) )?auftrag (\S+)$/u,
     );
-    if (job)
-      return (
-        "job:" +
-        (Number(job[1]) || ["", "eins", "zwei", "drei", "vier"].indexOf(job[1]))
-      );
+    if (job) return numberedJob(job[1]);
+    const selected = showOutput(local);
+    if (selected !== undefined) return selected;
     if (
-      /^(?:(?:doch )?lieber als (?:e-?)?mail|zeig(?:e)? mir die mail)$/.test(
+      /^(?:nächster? auftrag|(?:weiter|wechsle) zum nächsten auftrag)$/u.test(
         local,
       )
     )
-      return "mail";
+      return "next-job";
     if (
-      /^(?:zeig(?:e)? mir den bericht|(?:doch )?lieber als bericht)$/.test(
+      /^(?:vorheriger? auftrag|(?:zurück|wechsle) zum vorherigen auftrag)$/u.test(
         local,
       )
     )
-      return "report";
+      return "previous-job";
+    const stop = local.match(
+      /^stopp(?:e)? die recherche (?:für|von|in) auftrag (\S+)$/u,
+    );
+    if (stop) return numberedJob(stop[1], "stop-search");
     if (
-      /^(?:zeig(?:e)? mir die folien|(?:doch )?lieber als folien)$/.test(local)
+      /^(?:(?:nächster?|vorheriger?) auftrag|(?:weiter|zurück|wechsle) zum (?:nächsten|vorherigen) auftrag)/u.test(
+        local,
+      )
     )
-      return "deck";
+      return -2;
+    if (/^(?:doch )?lieber als (?:e-?)?mail$/.test(local)) return "mail";
+    if (/^(?:doch )?lieber als bericht$/.test(local)) return "report";
+    if (/^(?:doch )?lieber als folien$/.test(local)) return "deck";
     if (
       /^(?:stopp(?:e)? die recherche|recherche (?:stoppen|abbrechen))$/.test(
         local,

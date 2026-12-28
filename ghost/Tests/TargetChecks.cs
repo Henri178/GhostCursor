@@ -27,6 +27,21 @@ internal static class TargetChecks
       Reject(()=>ready.Commit(()=>false),"Abbruch vor dem Dateizugriff");
       Reject(()=>ready.Commit(()=>true),"Verbrauchte Freigabe bleibt ungültig");
       Reject(()=>new EditorFile(file+".cmd"),"Nur Textdateien");
+      check(ForegroundPartner.Supported(Tool.Browser,"Chrome_WidgetWin_1") &&
+        ForegroundPartner.Supported(Tool.Browser,"MozillaWindowClass") &&
+        ForegroundPartner.Supported(Tool.Notes,"Notepad") &&
+        ForegroundPartner.Supported(Tool.Code,"Chrome_WidgetWin_1"),
+        "Bekannte Hauptfenster von Browser und Texteditor zugeordnet");
+      check(ForegroundPartner.Capture(0)==null && !ForegroundPartner.Supported(Tool.Other,"Chrome_WidgetWin_1") &&
+        !ForegroundPartner.Supported(Tool.Mail,"Chrome_WidgetWin_1") &&
+        !ForegroundPartner.Supported(Tool.Browser,"#32770") &&
+        !ForegroundPartner.Supported(Tool.Word,"XLMAIN"),"Fremde Fenster, falsche Klassen und Dialoge abgewiesen");
+      var browser=new ForegroundPartner(new(0,0,0,Tool.Browser),"Chrome_WidgetWin_1",null);
+      check(browser.Allows("WINWORD") && browser.Allows("EXCEL") && !browser.Allows(null) &&
+        !browser.Allows("POWERPNT") && !browser.Current("WINWORD"),"Nur Word oder Excel mit erneut geprüftem Vordergrund");
+      var disk=new TextReview(target,body,Environment.TickCount64+10000);
+      check(disk.Claim(),"Einmalige Dateifreigabe für Grenztest");
+      Reject(()=>disk.CommitBeside(browser,()=>true),"Hintergrundfunktion erteilt keine Dateifreigabe");
       check(!File.Exists(file),"Abbruch hinterlässt keine Datei");
       var approved=new TextReview(target,body,Environment.TickCount64+10000);
       check(approved.Claim(),"Neue Vorschau freigegeben");
@@ -99,7 +114,7 @@ internal static class TargetChecks
       "Widerrufene Publikation abgewiesen");
     var first=ParallelChecks.Demo();
     var second=ParallelChecks.Demo();
-    var held=new ParkedTarget(1,first.Current,new TextReview(new EditorFile(file),body,Environment.TickCount64+10000),"",null);
+    var held=new ParkedTarget(1,first.Current,new TextReview(new EditorFile(file),body,Environment.TickCount64+10000),first,first.Edition(first.Current));
     check(held.Current(first),"Vorgemerktes Ziel ist aktuell");
     var job=new ParallelJob(1,first,[]) { Parked=held };
     var lifetime=job.Lifetime;
@@ -109,10 +124,53 @@ internal static class TargetChecks
     check(job.Parked==null && lifetime.IsCancellationRequested,"Löschen gibt das geparkte Ziel frei");
     first.Note="Neue Ergänzung";
     check(!held.Current(first),"Überholter Beitrag entwertet das Ziel");
+    first.Note="";
+    check(!held.Current(first) && !held.Current(second),
+      "Rücknahme einer Notiz und gleichlautender anderer Auftrag erneuern keine Freigabe");
+    var reviewPlan=ParallelChecks.Demo();
+    reviewPlan.Follow(Tool.Mail);
+    var message=reviewPlan.Current;
+    var saved=new ParkedTarget(1,message,held.Review,reviewPlan,reviewPlan.Edition(message));
+    reviewPlan.Follow(Tool.Notes);
+    reviewPlan.Revise("Aufgaben bis Mittwoch wieder vorlegen.");
+    check(saved.Current(reviewPlan),"Bearbeitung anderer Ausgabe lässt das Mailziel bestehen");
+    reviewPlan.Follow(Tool.Mail);
+    reviewPlan.Revise("Bitte stattdessen am Freitag prüfen.");
+    reviewPlan.Revise(message.Body);
+    check(!saved.Current(reviewPlan) && reviewPlan.ForExport==message && !reviewPlan.HasEdit,
+      "Ändern und Zurücksetzen erneuert keine alte Einfügefreigabe");
     first.Begin(1);
     second.Begin(2);
     first.AddSources(sources);
     check(!second.Resolve(1,body) && first.Resolve(1,body) && second.Variant==null &&
       first.Current!=sources && !second.Items.Contains(sources),"Recherche und Antworten bleiben beim ursprünglichen Auftrag");
+    var before=first.Current;
+    var primary=new ParallelJob(2,first,[]);
+    var neighbor=new ParallelJob(5,second,[]);
+    var list=new[]{primary,neighbor};
+    JobDirection? Direction(string action)=>JobDirection.Resolve(list,primary,action);
+    check(Direction("job:5:mail") is { Job:var found, Draft.Kind:TaskKind.Reply } &&
+      found==neighbor && Direction("tasks")?.Draft?.Kind==TaskKind.Tasks &&
+      Direction("job:2:original")?.Draft?.Name=="Original" && first.Current==before,
+      "Ausgabe pro Auftragsnummer eindeutig, reine Auflösung ohne Wechsel");
+    check(Direction("next-job")?.Job==neighbor && Direction("previous-job")?.Job==neighbor &&
+      JobDirection.Resolve(list,neighbor,"next-job")?.Job==primary &&
+      Direction("job:1")==null && Direction("table")==null,
+      "Wechsel überspringt entfernte Nummern und erfindet keine Tabelle");
+    using var search1=new CancellationTokenSource();
+    using var search2=new CancellationTokenSource();
+    primary.Search=search1;neighbor.Search=search2;
+    var stop=Direction("job:5:stop-search");
+    stop?.Job.Cancel();
+    check(stop?.Action=="stop-search" && search2.IsCancellationRequested && !search1.IsCancellationRequested &&
+      primary.Search==search1,"Gezielt die Recherche des zweiten Auftrags stoppen");
+    var latest=sources with { Body="Zweite geprüfte Recherche" };
+    first.AddSources(latest);
+    check(Direction("sources")?.Draft==latest && Direction("job:5:sources")==null,
+      "Aktuellste Fundstellen sind an den richtigen Auftrag gebunden");
+    foreach(var bad in new[]{"job:0","job:02","job:2:save","job:5:resume","job:2:approve","job:5:mail:send",
+      "job:2:next-job","job:2:search","job:２","send","write","approve","start","search"})
+      check(Direction(bad)==null,"Unzulässige Auftragsanweisung verworfen · "+bad);
+    primary.Discard();neighbor.Discard();
   }
 }

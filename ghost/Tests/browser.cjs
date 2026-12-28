@@ -19,7 +19,100 @@ async function until(probe, message) {
   throw Error("Timeout: " + message);
 }
 
-async function run() {
+async function officeTest(folder) {
+  if (
+    !folder ||
+    fs.existsSync(folder) ||
+    !process.argv.includes("--visible") ||
+    process.argv.includes("--word")
+  )
+    throw Error("Use --visible --office with a new local directory");
+  const helper = spawn(
+    path.join(
+      __dirname,
+      "bin",
+      "Release",
+      "net10.0-windows",
+      "GhostChecks.exe",
+    ),
+    ["--office-browser", path.resolve(folder)],
+    { windowsHide: true, stdio: ["pipe", "pipe", "inherit"] },
+  );
+  const result = once(helper, "exit");
+  let output = "";
+  helper.stdout.setEncoding("utf8").on("data", (s) => (output += s));
+  const signal = async (name) => {
+    await until(() => output.includes(name) || helper.exitCode !== null, name);
+    const fault = output
+      .split(/\r?\n/)
+      .find((s) => s.startsWith("System."))
+      ?.slice(0, 120);
+    assert(
+      output.includes(name),
+      "Missing Office stage " + name + (fault ? " · " + fault : ""),
+    );
+  };
+  try {
+    await signal("ready");
+    await run(async (fixture, pid, url) => {
+      const read = fixture.evaluate;
+      const loaded = await fixture.call("Page.navigate", {
+        url: url + "?case=0",
+      });
+      if (loaded.errorText) throw Error(loaded.errorText);
+      url += "?case=0";
+      await wait(250);
+      await until(
+        () =>
+          read(
+            "document.readyState==='complete' && document.hasFocus() && !!document.querySelector('#notes')",
+          ).catch(() => false),
+        "own foreground test form",
+      );
+      await read(
+        "notes.focus();notes.setSelectionRange(notes.value.length,notes.value.length);window.blurs=0;window.addEventListener('blur',()=>blurs++);true",
+      );
+      let expected = "Rückfrage";
+      const add = async (text) => {
+        assert(
+          await read(
+            "location.href===" +
+              JSON.stringify(url) +
+              " && !document.hidden && document.hasFocus() && document.activeElement===notes && blurs===0",
+          ),
+        );
+        await fixture.call("Input.insertText", { text });
+        expected += text;
+        assert.equal(await read("notes.value"), expected);
+        assert.equal(await read("notes.selectionStart"), expected.length);
+        assert.equal(await read("target.value"), "");
+      };
+      await add(" zum Testpark");
+      helper.stdin.write(pid + "\n");
+      await signal("during-word");
+      await add(" · Termin");
+      helper.stdin.write("continue-word\n");
+      await signal("during-excel");
+      await add(" für Januar");
+      helper.stdin.write("continue-excel\n");
+      await signal("written");
+      await add(" steht noch aus.");
+      assert.equal(await read("blurs"), 0);
+      helper.stdin.end("verify\n");
+      await signal("verified");
+      assert.equal((await result)[0], 0);
+      console.log("OK Browser retained foreground, caret and four edits");
+      console.log(
+        "OK Word report and Excel status saved and reopened, occupied cell preserved",
+      );
+    });
+  } finally {
+    if (!helper.stdin.writableEnded) helper.stdin.end();
+    await result;
+  }
+}
+
+async function run(office) {
   const src = path.resolve(__dirname, "../browser");
   const extension = process.env.GHOST_BROWSER_DIR
     ? path.resolve(process.env.GHOST_BROWSER_DIR)
@@ -75,7 +168,9 @@ async function run() {
       url,
     ],
     {
-      windowsHide: true,
+      // On Windows a hidden launch can leave a Chromium tab focused in
+      // DevTools even when its native window is still invisible.
+      windowsHide: !process.argv.includes("--visible"),
       stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"],
     },
   );
@@ -168,6 +263,11 @@ async function run() {
       "local form",
     );
     const fixture = await connect(page);
+    if (office) {
+      await office(fixture, child.pid, url);
+      assert.equal(submissions(), 0);
+      return;
+    }
     const read = fixture.evaluate;
     const tabs = (
       await send("Target.getTargets", { filter: [{ type: "tab" }] })
@@ -585,7 +685,10 @@ async function run() {
       fs.rmSync(directory, { recursive: true, maxRetries: 5, retryDelay: 200 });
   }
 }
-run().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+const officeAt = process.argv.indexOf("--office");
+(officeAt === -1 ? run() : officeTest(process.argv[officeAt + 1])).catch(
+  (error) => {
+    console.error(error);
+    process.exitCode = 1;
+  },
+);

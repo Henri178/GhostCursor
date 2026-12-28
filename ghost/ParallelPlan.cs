@@ -63,19 +63,48 @@ internal sealed class ParallelPlan
   internal void AddSources(WorkItem result) => Items=[..Items,result];
   internal WorkItem Current { get; private set; }
   internal WorkItem? Variant { get; private set; }
-  internal string? Revision { get; private set; }
-  internal bool CanRevise => Variant!=null && Current==Variant && Current.Pages==null;
-  internal WorkItem ForExport => CanRevise && Revision!=null ? Current with { Body=Revision } : Current;
+  // Keep the source, prepared file and model result immutable. An output owns
+  // its edits even when two drafts have the same title or the same text.
+  private sealed record Edit(string Text, bool ShowOriginal, long Number);
+  private readonly Dictionary<WorkItem,Edit> edits=new(ReferenceEqualityComparer.Instance);
+  private long edition, noteEdition;
+  private string note="";
+  internal string Note
+  {
+    get=>note;
+    set { if(value!=note){note=value;noteEdition=++edition;} }
+  }
+  internal long Edition(WorkItem item)=>Math.Max(noteEdition,edits.GetValueOrDefault(item)?.Number??0);
+  internal bool HasEdit=>edits.TryGetValue(Current,out var edit) && edit.Text!=Current.Body;
+  internal bool ShowingOriginal=>edits.GetValueOrDefault(Current)?.ShowOriginal==true;
+  internal bool CanRevise => Current.Pages==null && Current.Data==null && Current.Body.Length<=4000 &&
+    (ReferenceEquals(Current,Variant) || Current.Kind is not TaskKind.Notes && Current.Name!="Fundstellen");
+  internal WorkItem Output(WorkItem item)
+  {
+    if(!Owns(item))throw new InvalidOperationException("Entwurf gehört zu einem anderen Auftrag");
+    return edits.TryGetValue(item,out var edit) && !edit.ShowOriginal && edit.Text!=item.Body
+      ? item with { Body=edit.Text } : item;
+  }
+  internal WorkItem ForExport => Output(Current);
+  private bool Owns(WorkItem item)=>ReferenceEquals(item,Variant) || Items.Any(x=>ReferenceEquals(item,x));
+  internal void ToggleOriginal()
+  {
+    if(!HasEdit)return;
+    var prior=edits[Current];
+    edits[Current]=prior with { ShowOriginal=!prior.ShowOriginal, Number=++edition };
+  }
   internal void Revise(string text)
   {
-    if(CanRevise && text.Length<=4000) Revision=text;
+    if(!CanRevise || ShowingOriginal)return;
+    text=text.ReplaceLineEndings("\n");
+    if(text.Length<=4000 && text!=ForExport.Body)
+      edits[Current]=new(text,false,++edition);
   }
   internal WorkItem? Waiting { get; private set; }
   private int serial;
-  internal string Note { get; set; } = "";
   internal void Choose(WorkItem item)
   {
-    if (item == Variant || Items.Contains(item)) Current=item;
+    if (Owns(item)) Current=item;
   }
   internal void Follow(Tool next)
   {

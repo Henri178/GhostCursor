@@ -203,6 +203,8 @@ internal sealed partial class Panel
         ShowJob(ActiveJob);return;
       case "save":
         saving=true;
+        var source=plan.Current;
+        var edition=plan.Edition(source);
         var item=plan.ForExport;
         if(string.IsNullOrWhiteSpace(item.Body)) { saving=false; WorkStatus("Bitte zuerst Text ergänzen");return; }
         var note=plan.Note;
@@ -213,25 +215,26 @@ internal sealed partial class Panel
             Filter=ext==".pptx"?"PowerPoint (*.pptx)|*.pptx":"Word (*.docx)|*.docx|Editor (*.txt)|*.txt"+
               (item.Kind==TaskKind.Reply?"|Mailentwurf (*.eml)|*.eml":""),
             Title="Als neue Datei speichern",FileName="GhostCursor - "+item.Name};
-          if(dialog.ShowDialog(card)!=true || plan!=work || !enabled) return;
+          if(dialog.ShowDialog(card)!=true || plan!=work || !enabled ||
+             plan.Current!=source || plan.Edition(source)!=edition) return;
           string destination=dialog.FileName;
           if(string.IsNullOrEmpty(Path.GetExtension(destination)))
             destination+=dialog.FilterIndex switch { 2=>".txt",3=>".eml",_=>ext };
           if(item.Kind==TaskKind.Reply && dialog.FilterIndex==3)
           {
-            ReviewFile(plan,item,note,new DraftFile(destination));
+            ReviewFile(plan,source,edition,new DraftFile(destination));
             return;
           }
           if(ext==".docx" && dialog.FilterIndex==2)
           {
-            ReviewFile(plan,item,note,new EditorFile(destination));
+            ReviewFile(plan,source,edition,new EditorFile(destination));
             return;
           }
           var bytes=note.Length==0 && preparedFiles.TryGetValue(item,out var ready) ? ready :
             await Task.Run(()=>ParallelDocuments.Build(item,plan.Input.Style,note));
-          if(plan!=work || !enabled || plan.ForExport!=item || plan.Note!=note) return;
+          if(plan!=work || !enabled || plan.Current!=source || plan.Edition(source)!=edition) return;
           ParallelDocuments.SaveNew(destination,item,bytes);
-          await worker.InvokeAsync(()=>RememberOutput(plan,item));
+          await worker.InvokeAsync(()=>RememberOutput(plan,source));
           WorkStatus("Neue Datei gespeichert");
         }
         catch(Exception) { if(plan==work) WorkStatus("Bitte einen neuen Dateinamen oder Ordner wählen"); }

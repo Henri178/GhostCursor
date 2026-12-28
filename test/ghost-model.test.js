@@ -38,6 +38,9 @@ test("local job directions switch or park previews without executing actions", (
   const { slideDirection } = require("../app/ghost");
   for (const [phrase, action] of [
     ["Ghost, zeig mir Auftrag zwei.", "job:2"],
+    ["Ghost, Auftrag abbrechen.", -1],
+    ["Ghost, Auftrag stoppen.", -1],
+    ["Ghost, Auftrag verwerfen.", -1],
     ["Ghost, wechsle zu Auftrag 17", "job:17"],
     ["Ghost, lieber als Mail", "mail"],
     ["Ghost, zeig mir den Bericht", "report"],
@@ -45,6 +48,27 @@ test("local job directions switch or park previews without executing actions", (
     ["Güßt! Zeig mir den Bericht und senden", -2],
     ["Güßt! Word hier", undefined],
     ["Ghost, zeig mir die Folien", "deck"],
+    ["Ghost, zeig mir die Aufgaben", "tasks"],
+    ["Ghost, zeig mir die Tabelle", "table"],
+    ["Ghost, zeig mir die letzte Recherche", "sources"],
+    ["Ghost, zeig mir den Bericht von Auftrag zwei", "job:2:report"],
+    ["Ghost, zeige mir die Mail aus Auftrag 3.", "job:3:mail"],
+    ["Ghost, zeig mir für Auftrag vier die Folien", "job:4:deck"],
+    ["Ghost, stopp die Recherche für Auftrag fünf", "job:5:stop-search"],
+    ["Ghost, weiter zum nächsten Auftrag", "next-job"],
+    ["Ghost, zurück zum vorherigen Auftrag", "previous-job"],
+    ["Ghost, Nächste Auftrag", "next-job"],
+    ["Ghost, Vorherige Auftrag", "previous-job"],
+    ["Ghost? Zeig mir für Auftrag für die Folien", -2],
+    ["Ghost, zeig mir die Mehl aus Auftrag drei", -2],
+    ["Ghost, zeig mir die Aufgaben und speichere sie", -2],
+    ["Ghost, zeig mir die Tabelle von Auftrag null", -2],
+    ["Ghost, zeig mir das Original aus Auftrag 3 und sende es", -2],
+    ["Ghost, zeig mir für Auftrag eins das Original", "job:1:original"],
+    ["Ghost, zeig mir die letzte Recherche und füge sie ein", -2],
+    ["Ghost, zeig mir die Aufgaben von Auftrag zwei und drei", -2],
+    ["Ghost, nächster Auftrag und freigeben", -2],
+    ["Wir wechseln jetzt zum nächsten Auftrag", undefined],
     ["Ghost, stopp die Recherche", "stop-search"],
     ["Ghost, Ziel parken", "park"],
     ["Ghost, Ziel wieder anzeigen", "resume"],
@@ -93,6 +117,18 @@ test("local slide directions only reserve an anchor and never grant a write", ()
   assert.equal(slideDirection("Ghost, doch hinterfolie fünf"), 5);
   assert.equal(slideDirection("Ghost, Folien, Abbrechen"), -1);
   assert.equal(slideDirection("Ghost Cursor, Folien nach Folie 2"), 2);
+  assert.equal(slideDirection("Ghost, Cursor, Folien, hier"), 0);
+  assert.equal(
+    slideDirection("Ghostkörse? Bitte die Folien nach Folie 2 einfügen"),
+    2,
+  );
+  assert.equal(slideDirection("Ghostkörse, Folien abbrechen"), -1);
+  assert.equal(slideDirection("Ghost, doch hinterfolier 5"), 5);
+  assert.equal(slideDirection("Ghost, Word, Here"), "word");
+  assert.equal(slideDirection("Ghost, Excel, hier"), "excel");
+  assert.equal(slideDirection("Ghost, Word, Here und speichern"), -2);
+  assert.equal(slideDirection("Ghostkörse, Word hier"), undefined);
+  assert.equal(slideDirection("Ghostkörse, zeig mir die Mail"), undefined);
   for (const bad of [
     "Ghost Folien nach Folie 0",
     "Ghost Folien nach Folie 12345",
@@ -118,6 +154,12 @@ test("local slide directions only reserve an anchor and never grant a write", ()
     "write",
     "job:0",
     "job:1 send",
+    "job:2:approve",
+    "job:2:park",
+    "job:1:search",
+    "job:2:report:save",
+    "job:2:resume",
+    "job:00:report",
     "job:99999",
     "search",
     null,
@@ -130,6 +172,8 @@ test("local slide directions only reserve an anchor and never grant a write", ()
     version: 1,
     action: "job:2",
   });
+  assert.equal(host.job("job:2:report"), true);
+  assert.equal(JSON.parse(events.at(-1)).action, "job:2:report");
   assert.equal(host.textReview("approve"), false);
   assert.equal(host.textReview("word"), true);
   assert.deepEqual(JSON.parse(events.at(-1)), {

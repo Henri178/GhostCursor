@@ -1,8 +1,9 @@
 namespace GhostCursor;
 
-internal sealed record ParkedTarget(nint Handle,WorkItem Item,TextReview Review,string Note,string? Revision)
+internal sealed record ParkedTarget(nint Handle,WorkItem Item,TextReview Review,ParallelPlan Owner,long Edition)
 {
-  internal bool Current(ParallelPlan plan)=>Review.Remaining>0 && plan.Note==Note && plan.Revision==Revision;
+  internal bool Current(ParallelPlan plan)=>ReferenceEquals(plan,Owner) &&
+    Review.Remaining>0 && plan.Edition(Item)==Edition;
 }
 
 internal sealed class ParallelJob(int number,ParallelPlan plan,Dictionary<WorkItem,byte[]> files)

@@ -89,6 +89,14 @@ internal sealed partial class Card
       parked.Children.Add(row);
       surface.Children.Add(parked);
     }
+    void RecheckTarget()
+    {
+      if(job?.Parked is not {} held || held.Current(plan))return;
+      job.Parked=null;
+      if(parked!=null)parked.Visibility=Visibility.Collapsed;
+      job.Status="Text geändert · Ziel erneut prüfen";
+      if(parallelMessage!=null)parallelMessage.Text=job.Status;
+    }
     var tabs=new WrapPanel();
     int tabCount=0,sourceCount=0;
     void RefreshTabs()
@@ -117,12 +125,12 @@ internal sealed partial class Card
     }
     else
     {
-      var preview=new TextBox {Text=plan.ForExport.Body,IsReadOnly=!plan.CanRevise,FontSize=14,
+      var preview=new TextBox {Text=plan.ForExport.Body,IsReadOnly=!plan.CanRevise || plan.ShowingOriginal,FontSize=14,
         MaxLength=4000,AcceptsReturn=plan.CanRevise,
         Background=Brushes.Transparent,Foreground=TextInk,BorderThickness=new(0),
         TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
         MaxHeight=182,MinHeight=80};
-      AutomationProperties.SetName(preview,plan.CanRevise?"KI-Entwurf bearbeiten":"Paralleler Entwurf");
+      AutomationProperties.SetName(preview,"Paralleler Entwurf");
       surface.Children.Add(new Border {Background=Brushes.White,Child=preview,Padding=new(14,11,13,12),CornerRadius=new(13)});
       var review=slideReview=Btn("Textziel prüfen",()=>ParallelCommand?.Invoke("text"));
       review.Focusable=false;
@@ -132,17 +140,53 @@ internal sealed partial class Card
       surface.Children.Add(review);
       if(plan.CanRevise)
       {
+        var editRow=new DockPanel {Margin=new(2,5,0,0)};
         var counter=Label("",12,secondary);
-        counter.Margin=new(3,5,0,0);
-        void Length()
+        counter.VerticalAlignment=VerticalAlignment.Center;
+        bool swapping=false;
+        Button compare=null!;
+        compare=Btn("",()=>{
+          if(!ReferenceEquals(itemNow,plan.Current) || !plan.HasEdit)return;
+          plan.ToggleOriginal();
+          swapping=true;
+          try
+          {
+            preview.IsUndoEnabled=false;
+            preview.Text=plan.ForExport.Body;
+            preview.IsReadOnly=plan.ShowingOriginal;
+          }
+          finally { preview.IsUndoEnabled=true;swapping=false; }
+          RecheckTarget();
+          UpdateEdit();
+        });
+        compare.Name="CompareDraft";
+        compare.Margin=new(6,0,0,0);
+        compare.ToolTip="Die sichtbare Fassung wird für Vorschau und Export verwendet. Beide Fassungen bleiben erhalten.";
+        DockPanel.SetDock(compare,Dock.Right);
+        editRow.Children.Add(compare);
+        editRow.Children.Add(counter);
+        void UpdateEdit()
         {
           int n=preview.Text.ReplaceLineEndings("\n").Length;
-          counter.Text=n+" Zeichen · "+(n>1100?"Über 1.100 Zeichen. Hier kürzen.":"Hier direkt bearbeiten");
-          counter.Foreground=n>1100?Ink("#904409"):secondary;
+          bool longMail=itemNow.Kind==TaskKind.Reply && n>1100;
+          counter.Text=n+" Zeichen · "+(plan.ShowingOriginal?"Ursprüngliche Fassung":
+            longMail?"Über 1.100 Zeichen. Hier kürzen.":plan.HasEdit?"Deine Fassung":"Hier direkt bearbeiten");
+          counter.Foreground=longMail?Ink("#904409"):secondary;
+          string name=plan.ShowingOriginal?"Meine Fassung zeigen":"Ursprung zeigen";
+          compare.Content=name;
+          AutomationProperties.SetName(compare,name);
+          compare.Visibility=plan.HasEdit?Visibility.Visible:Visibility.Collapsed;
+          AutomationProperties.SetName(preview,plan.ShowingOriginal?"Ursprüngliche Fassung":
+            ReferenceEquals(itemNow,plan.Variant)?"KI-Entwurf bearbeiten":itemNow.Name+" bearbeiten");
         }
-        preview.TextChanged+=(_,_)=>{plan.Revise(preview.Text);Length();};
-        Length();
-        surface.Children.Add(counter);
+        preview.TextChanged+=(_,_)=>{
+          if(swapping || !ReferenceEquals(itemNow,plan.Current))return;
+          plan.Revise(preview.Text);
+          RecheckTarget();
+          UpdateEdit();
+        };
+        UpdateEdit();
+        surface.Children.Add(editRow);
       }
     }
     var actions=new DockPanel {Margin=new(1,9,0,8)};
@@ -198,7 +242,7 @@ internal sealed partial class Card
       Background=Brushes.Transparent,Foreground=TextInk,BorderThickness=new(0),AcceptsReturn=true,
       Margin=new(0,5,0,3)};
     AutomationProperties.SetName(own,"Dein Beitrag zum Entwurf");
-    own.TextChanged+=(_,_)=>plan.Note=own.Text;
+    own.TextChanged+=(_,_)=>{plan.Note=own.Text;RecheckTarget();};
     block.Children.Add(own);
     block.Children.Add(Label("Ergänzt die Ausgabe und erscheint vor dem Einfügen in der Vorschau.",12,secondary));
     surface.Children.Add(new Border {Child=block,Padding=new(14,10,14,10),Background=Brushes.White,CornerRadius=new(14)});
@@ -213,7 +257,7 @@ internal sealed partial class Card
   private Action<nint>? sideWrite;
   internal void ClearSideWrite()=>sideWrite=null;
   internal void RefreshSideWrite(nint handle)=>sideWrite?.Invoke(handle);
-  internal void ReviewText(TextReview review,Action accept,Action discard,Action? park=null,Action<OfficeWindow>? beside=null)
+  internal void ReviewText(TextReview review,Action accept,Action discard,Action? park=null,Action<ForegroundPartner>? beside=null)
   {
     Header(true,studio:true);
     Width=Math.Min(504,SystemParameters.WorkArea.Width-24);
@@ -225,7 +269,7 @@ internal sealed partial class Card
     content.Children.Add(title);
     content.Children.Add(new Border {Background=Brushes.White,Padding=new(14),CornerRadius=new(13),
       Child=Label(review.Body,14)});
-    var hint=Label(review.MoveAway?"Erst eine andere Stelle im Ziel wählen. Du kannst dann in Word, Excel oder PowerPoint weiterarbeiten. Das Ziel bleibt ab Auswahl zwei Minuten gültig.":
+    var hint=Label(review.MoveAway?"Wähle im Zieldokument eine andere Stelle. Du kannst dann in einer anderen Office-App, im Browser oder im Texteditor weiterarbeiten. Die Vorschau gilt zwei Minuten.":
       "Die Vorschau gilt zwei Minuten.",13,secondary);
     hint.Margin=new(0,9,0,12);
     content.Children.Add(hint);
@@ -236,19 +280,18 @@ internal sealed partial class Card
       hold.Focusable=false;
       hold.Margin=new(0,0,6,0);
       options.Children.Add(hold);
-      OfficeWindow? other=null;
+      ForegroundPartner? other=null;
       var side=Btn(app=="WINWORD"?"Nebenbei in Word":"Nebenbei in Excel",()=>
       {
-        if(other!=null && other.Handle==OfficeWindow.GetForegroundWindow())beside(other);
+        if(other?.Current(app)==true)beside(other);
       });
       side.Focusable=false;
-      side.ToolTip="Nur bei einer anderen aktiven Office-App. Die Eingabeposition bleibt dort.";
+      side.ToolTip="Das andere Programm muss beim Einfügen im Vordergrund bleiben.";
       options.Children.Add(side);
       sideWrite=handle=>
       {
-        try { other=OfficeWindow.Inspect(handle); }
-        catch { other=null; }
-        side.IsEnabled=other!=null && other.App!=app;
+        other=ForegroundPartner.Capture(handle);
+        side.IsEnabled=other?.Allows(app)==true;
       };
       sideWrite(OfficeWindow.GetForegroundWindow());
       root.Children.Add(options);

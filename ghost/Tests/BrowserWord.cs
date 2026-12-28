@@ -1,5 +1,6 @@
 using GhostCursor;
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 
 // The extension never contacts Office. This is the second, independent
@@ -26,7 +27,10 @@ internal static class BrowserWord
         throw new Exception("Document changed");
       var browser = OfficeWindow.GetForegroundWindow();
       GetWindowThreadProcessId(browser,out int owner);
-      if (owner != browserPid || OfficeWindow.Class(browser) != "Chrome_WidgetWin_1")
+      using var chrome = Process.GetProcessById(browserPid);
+      if (owner != browserPid || ForegroundPartner.Capture(browser)?.Window.Tool != Tool.Browser ||
+          !string.Equals(chrome.MainModule?.FileName,Path.GetFullPath(Environment.GetEnvironmentVariable("GHOST_CHROMIUM")!),
+            StringComparison.OrdinalIgnoreCase))
         throw new Exception("Test Chromium no longer active");
       word.Visible = true;
       nint handle = (nint)(int)doc.ActiveWindow.Hwnd;

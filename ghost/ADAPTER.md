@@ -12,7 +12,9 @@ Der [Editor-Adapter](EditorFile.cs) ist ein vollständiges Beispiel für eine ne
 
 Der zweite Dateiadapter `DraftFile` verpackt den Text als UTF-8 und Base64 in einer neuen EML-Datei. Der Nachrichtentext kann keine eigenen Kopfzeilen setzen. Die Datei enthält weder Adressen in den Kopfzeilen noch Anhänge. Beide Dateiadapter teilen die Prüfung des Pfads und schreiben in eine neue temporäre Datei im gewählten Ordner. Ein Abbruch vor dem Verschieben verwirft diese Datei.
 
-Nur `OfficeText` bietet die gesonderte Schaltfläche für Word und Excel im Hintergrund. Sie bindet auch das andere aktive Office-Fenster und prüft es vor dem Zugriff erneut. Eine geparkte Stelle besitzt keine Schreibberechtigung. Der Ablauf in [Panel.Jobs.cs](Panel.Jobs.cs) prüft Frist und Änderungen am Beitrag vor der erneuten Anzeige.
+Nur `OfficeText` bietet die gesonderte Schaltfläche für Word und Excel im Hintergrund. [ForegroundPartner](ForegroundPartner.cs) bindet das aktive Hauptfenster an Fensterklasse, Prozessnummer, Startzeit und Typ. Im Browser und Editor liest diese Prüfung weder Titel noch Feldwerte, URLs oder Pfade. Das Vordergrundfenster ist kein Schreibziel. Der Ablauf prüft es vor dem Zugriff und bei der Rückmeldung erneut.
+
+Eine geparkte Stelle besitzt keine Schreibberechtigung. [Panel.Jobs.cs](Panel.Jobs.cs) prüft beim Wiederanzeigen den Auftrag, die Frist und den Änderungsstand der Ausgabe einschließlich Beitrag. Auch die Rückkehr zum ursprünglichen Text setzt die Änderungsnummer nicht zurück. Der [Praxistest](PRAXISTEST.md) enthält den Ablauf für beide Richtungen mit einem echten Chromium-Fenster.
 
 ## Browser im Hintergrund
 

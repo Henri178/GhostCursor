@@ -72,6 +72,7 @@ internal static class WindowFixture
         case "check":
           var sample = name switch {
             "KI-Entwurf bearbeiten" => "Gekürzte Mail für das Testteam",
+            "Mail bearbeiten" => "Bitte die Messwerte für Nord vor der Jahresrunde bestätigen.",
             "Dein Beitrag zum Entwurf" => "Eigener Text bleibt lokal",
             _ => throw new Exception("Unexpected test field")
           };

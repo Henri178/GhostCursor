@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.8 für Windows
+# GhostCursor 0.6.0-preview.9 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -7,6 +7,31 @@ Für den lokalen Test brauchst du Windows x64 und die .NET 10 Desktop Runtime. B
 Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
 
 ## Neu in dieser Vorschau
+
+### Lokale Texte korrigieren
+
+Klicke in **Parallel** direkt in die Mail, den Bericht oder die Aufgabenliste. Deine Änderung gehört nur zu diesem Text im gewählten Auftrag. Beim Wechsel der Ausgabe bleibt sie erhalten. **Ursprung zeigen** wechselt zur schreibgeschützten Ausgangsfassung. Mit **Meine Fassung zeigen** kehrst du zu deiner Bearbeitung zurück. Vorschau, Einfügung und Export verwenden jeweils die sichtbare Fassung.
+
+Die Quellen, Fundstellen, Tabellen und strukturierten Folien bleiben schreibgeschützt. **Dein Beitrag** ergänzt alle Ausgaben des Auftrags. Ändert sich der für eine geparkte Stelle vorgesehene Text oder der Beitrag, musst du das Ziel erneut prüfen. Eine Änderung an einer anderen Ausgabe lässt die Vormerkung bestehen.
+
+Beim manuellen Anfordern eines KI-Entwurfs geht weiterhin der dafür zugelassene Originaltext an den gewählten Dienst. Deine Korrekturen und der eigene Beitrag bleiben in der lokalen Fassung. **Pause** verwirft alle offenen Aufträge. Speichere benötigte Ergebnisse vorher.
+
+### Ohne Umweg zur richtigen Ausgabe
+
+| Leiste oder Stimme | Wirkung |
+| --- | --- |
+| Ghost, zeig mir den Bericht von Auftrag zwei | Öffnet die vorbereitete Fassung in Auftrag 2 |
+| Ghost, zeig mir die Mail aus Auftrag drei | Wechselt zu dessen lokaler Mail |
+| Ghost, nächster Auftrag | Wechselt zum nächsten offenen Auftrag |
+| Ghost, vorheriger Auftrag | Geht einen Auftrag zurück |
+| Ghost, zeig mir die Aufgaben | Wählt die vorhandene Aufgabenliste |
+| Ghost, zeig mir die Tabelle | Öffnet die festgehaltenen Tabellendaten |
+| Ghost, zeig mir die letzte Recherche | Zeigt die zuletzt abgeschlossene Suche des Auftrags |
+| Ghost, stopp die Recherche für Auftrag fünf | Stoppt nur die laufende Suche des genannten Auftrags |
+
+Die Auftragsnummer bleibt nach dem Löschen eines anderen Auftrags gleich. Die Navigation überspringt entfernte Nummern. Fehlt die gewünschte Ausgabe, bleibt die Auswahl bestehen. Die Befehle erteilen keine Schreibfreigabe und starten keine Recherche.
+
+## Seit Vorschau 8
 
 ### Einen Bericht ins Browserformular einfügen
 
@@ -24,7 +49,9 @@ Ein bereits festgehaltener Auftrag bleibt eine Kopie. Weitere Änderungen in Exc
 
 ### Im anderen Programm weiterschreiben
 
-Wenn du die Einfügestelle in Word oder Excel geprüft hast, wähle im selben Dokument einen anderen Absatz oder eine andere Zelle. Du kannst jetzt in einer anderen Office-App weiterarbeiten. Ist etwa PowerPoint vorn, schreibt **Nebenbei in Excel** den sichtbaren Text in die zuvor geprüfte Zelle. **Nebenbei in Word** ergänzt einen vorgemerkten Absatz. Die andere Office-App muss während des Vorgangs vorn bleiben. Bei einem Konflikt prüfe beide Fenster.
+Wenn du die Einfügestelle in Word oder Excel geprüft hast, wähle im selben Dokument einen anderen Absatz oder eine andere Zelle. Du kannst in einer anderen Office-App, einem Browser oder einem Texteditor weiterarbeiten. Ist etwa Chrome vorn, schreibt **Nebenbei in Excel** den geprüften Text in die vorgemerkte Zelle. **Nebenbei in Word** ergänzt einen vorgemerkten Absatz. Das andere Fenster muss während des Vorgangs vorn bleiben. Für diese Richtung brauchst du keine Browser-Erweiterung.
+
+GhostCursor erkennt die Hauptfenster von Word, PowerPoint, Excel, Chrome, Edge, Brave, Vivaldi, Firefox, VS Code, VSCodium, Editor und Notepad++ anhand des Prozesses und der Fensterklasse. Mit Chromium und Excel wurde der Ablauf unter Windows praktisch geprüft. Einzelne Fenster oder Dialoge können die Prüfung verhindern. Bei einem Konflikt kontrolliere beide Fenster vor einem neuen Versuch.
 
 Mit **Ziel parken** kannst du pro Auftrag eine Word- oder Excel-Stelle zurückstellen. **Ziel wieder anzeigen** zeigt den vorgemerkten Text erneut. Die zwei Minuten beginnen bei der ursprünglichen Zielwahl. Ändert sich dein Beitrag oder der bearbeitete Text, wähle das Ziel erneut. Eine neue Textzielprüfung für diesen Auftrag ersetzt die bisherige Stelle. **Ziel verwerfen** lässt den Entwurf stehen.
 
@@ -109,7 +136,7 @@ Du bereitest eine Präsentation vor und möchtest die Rückmeldung ans Team glei
 
 **Was gleichzeitig läuft** – Du kannst deine Anwendung mit Maus und Tastatur bedienen. Der parallele Auftrag rechnet auf einer Kopie und verwendet weder den Zeiger noch die Zwischenablage. Die Antwort erscheint als eigene Variante. Das gilt für die Parallel-Funktion. Die klassische Desktopsteuerung des Assistenten kann weiterhin Maus und Tastatur beanspruchen.
 
-**Grenzen** – Du kannst bis zu vier Aufträge offen halten. Für diese Aufträge ist jeweils eine laufende Modellanfrage insgesamt möglich. Während die große Ansicht offen ist, ruht die Beobachtung anderer Fenster. Speichere eigene Ergänzungen vor der Pause. Zweimal **Löschen** verwirft den gewählten Auftrag. Das normale Kurzzeitgedächtnis ohne Festhalten bleibt auf 45 Sekunden begrenzt.
+**Grenzen** – Du kannst bis zu vier Aufträge offen halten. Über alle Aufträge hinweg kann eine Modellanfrage gleichzeitig laufen. Während die große Ansicht offen ist, ruht die Beobachtung anderer Fensterinhalte. Speichere eigene Ergänzungen vor der Pause. Zweimal **Löschen** verwirft den gewählten Auftrag. Das normale Kurzzeitgedächtnis ohne Festhalten bleibt auf 45 Sekunden begrenzt.
 
 **Zahlen** – Klicke nach einer stabilen Excel-Markierung auf **Parallel**. GhostCursor bereitet eine Word-Tabelle, eine Präsentation mit den Extremwerten je Datenreihe und eine Mail vor. Für ein natives Diagramm in einer offenen Präsentation nutze den normalen Wechsel zu PowerPoint. Tabellen, verbundene Quellen und Markierungen aus den zusätzlichen Apps bleiben im parallelen Arbeitsbereich lokal.
 

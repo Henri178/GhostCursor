@@ -71,6 +71,71 @@ internal static class ParallelChecks
     "Der Pilot erreicht zwölf Standorte. Die Auslastung liegt bei 72 Prozent. Im Mai beginnt die zweite Runde. Bitte die Rückmeldungen bis Freitag prüfen.")],
     new(Look.Editorial,3,true),TaskKind.Deck,true),default);
 
+  private static void LocalEdits(Action<bool,string> check)
+  {
+    var plan=Demo();
+    var other=Demo();
+    var deck=plan.Current;
+    plan.Revise("Das ist keine neue Folie.");
+    check(!plan.CanRevise && plan.ForExport==deck,"Strukturierte Folien behalten die ursprünglichen Daten");
+    plan.Follow(Tool.Mail);
+    other.Follow(Tool.Mail);
+    var mail=plan.Current;
+    const string edited="Guten Morgen,\nbitte prüft den Jahresvergleich bis Donnerstag.";
+    plan.Revise(edited);
+    check(plan.CanRevise && plan.ForExport.Body==edited && mail.Body!=edited && other.ForExport.Body==mail.Body,
+      "Lokale Mail im eigenen Auftrag bearbeiten, Original und Nachbarauftrag erhalten");
+    plan.Begin(32);
+    plan.Follow(Tool.Notes);
+    var tasks=plan.Current;
+    const string next="Den Messwert für Nord vor der Abgabe bestätigen.";
+    plan.Revise(next);
+    check(plan.ForExport.Body==next && tasks.Body!=next && plan.Resolve(32,"Eine andere Formulierung für das Team.") &&
+      plan.ForExport.Body==next,"Verspätete KI-Fassung überschreibt keine lokale Korrektur");
+    plan.Follow(Tool.Mail);
+    check(plan.ForExport.Body==edited && plan.Variant?.Body=="Eine andere Formulierung für das Team.",
+      "Überarbeitete Mail nach dem Wechsel erhalten");
+    plan.Choose(plan.Variant!);
+    plan.Revise("Zweite, bearbeitete Modellvariante.");
+    plan.Follow(Tool.Mail);
+    check(plan.ForExport.Body==edited && plan.Input.Sources[0].Text==other.Input.Sources[0].Text,
+      "Bearbeitete KI-Fassung und Originalquelle getrennt von der lokalen Mail");
+    plan.Choose(plan.Items.Single(i=>i.Name=="Original"));
+    var original=plan.Current;
+    plan.Revise(edited);
+    check(!plan.CanRevise && plan.ForExport==original,"Original bleibt schreibgeschützt");
+    plan.AddSources(new("Fundstellen",TaskKind.Brief,"Geprüfte Fundstelle"));
+    plan.Choose(plan.Items[^1]);
+    plan.Revise(edited);
+    check(!plan.CanRevise && plan.ForExport.Body=="Geprüfte Fundstelle","Quellenbelege bleiben unverändert");
+    plan.Follow(Tool.Mail);
+    var card=new Card(()=>{},()=>{},(_,_)=>{});
+    var job=new ParallelJob(1,plan,[]);
+    card.Studio(plan,"Entwurf prüfen",[job]);
+    var field=Editors(card.Body).Single(b=>AutomationProperties.GetName(b)=="Mail bearbeiten");
+    field.Text="Neue Fassung.\r\nRückmeldung bis Freitag.";
+    field.Select(2,4);
+    card.ParallelStatus("Fundstellen bereit");
+    check(field.SelectionStart==2 && field.SelectionLength==4 &&
+      plan.ForExport.Body=="Neue Fassung.\nRückmeldung bis Freitag.",
+      "WPF behält die bearbeitete Mail und die Auswahl bei später Statusänderung");
+    var compare=LogicalTreeHelper.FindLogicalNode(card.Body,"CompareDraft") as Button
+      ?? throw new Exception("Fassungsvergleich fehlt");
+    compare.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    check(field.IsReadOnly && field.Text.ReplaceLineEndings("\n")==mail.Body.ReplaceLineEndings("\n") &&
+      plan.ShowingOriginal && plan.ForExport==mail,"WPF zeigt und exportiert das schreibgeschützte Original");
+    var originalVersion=plan.Edition(mail);
+    plan.Revise("Versehentliche Eingabe während des Vergleichs.");
+    compare.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    check(!field.IsReadOnly && !plan.ShowingOriginal && plan.ForExport.Body=="Neue Fassung.\nRückmeldung bis Freitag." &&
+      field.Text.ReplaceLineEndings("\n")==plan.ForExport.Body && plan.Edition(mail)>originalVersion,
+      "Eigene Fassung nach Vergleich wiederhergestellt");
+    plan.Choose(other.Current);
+    check(ReferenceEquals(mail,plan.Current),"Gleicher Text aus einem anderen Auftrag ersetzt keinen Entwurf");
+    job.Discard();
+    card.Close();
+  }
+
   internal static void Examples(string directory)
   {
     Directory.CreateDirectory(directory);
@@ -90,6 +155,7 @@ internal static class ParallelChecks
   {
     var plan=Demo();
     ConcurrentEditor(check);
+    LocalEdits(check);
     Tool? Next(string content)=>(plan.Input with {Sources=[new(Tool.Browser,content)]}).Next();
     check(Next("Die Folien mit einer Begleitmail verschicken.")==Tool.Mail &&
       Next("Für das Poster im Format 4:5 verwenden wir Blau.")==Tool.Canvas &&

@@ -24,8 +24,11 @@ test("German slide vocabulary is local, scoped to Ghost and ignores an echo", as
       async (url, { body }) => {
         assert.equal(url, "http://127.0.0.1:8178/inference");
         const prompt = body.get("prompt");
-        if (open && language === "de") assert.match(prompt, /Ghost, Folien/);
-        else assert.equal(prompt, null);
+        if (open && language === "de") {
+          assert.match(prompt, /Ghost, Folien/);
+          assert.match(prompt, /Auftrag 1, Auftrag 2, Auftrag 3, Auftrag 4/);
+          assert.match(prompt, /E-Mail, Bericht, Tabelle, Aufgaben, Recherche/);
+        } else assert.equal(prompt, null);
         return ok({ text: prompt || "Test" });
       },
       new AbortController().signal,

@@ -254,7 +254,7 @@ async function transcribe(wav, request, signal, language, tr) {
   form.append("translate", "false");
   const hint =
     token === "de" && slideVocabulary?.()
-      ? "PowerPoint, Präsentation, GhostCursor, Ghost, Folien, Folie, Excel, Microsoft Word."
+      ? "GhostCursor, Ghost, Folien, Word, Excel, PowerPoint, Folie, Auftrag 1, Auftrag 2, Auftrag 3, Auftrag 4, Mail, E-Mail, Bericht, Tabelle, Aufgaben, Recherche."
       : vocabulary[token];
   if (hint) form.append("prompt", hint);
   const requestSignal = AbortSignal.any([

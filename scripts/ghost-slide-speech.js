@@ -30,6 +30,18 @@ const samples = [
   ["Ghost, lieber als E-Mail.", "mail"],
   ["Ghost, zeig mir den Bericht.", "report"],
   ["Ghost, stopp die Recherche.", "stop-search"],
+  ["Ghost, zeig mir die Aufgaben.", "tasks"],
+  ["Ghost, zeig mir die Tabelle.", "table"],
+  ["Ghost, zeig mir den Bericht von Auftrag zwei.", "job:2:report"],
+  ["Ghost, zeig mir die Mail aus Auftrag drei.", "job:3:mail"],
+  ["Ghost, zeig mir die letzte Recherche.", "sources"],
+  ["Ghost, nächster Auftrag.", "next-job"],
+  ["Ghost, vorheriger Auftrag.", "previous-job"],
+  ["Ghost, zeig mir für Auftrag vier die Folien.", "job:4:deck"],
+  ["Ich brauche den Bericht von Auftrag zwei.", undefined],
+  ["Zeig mir bitte die Mail aus Auftrag drei.", undefined],
+  ["Die letzte Recherche bleibt unverändert.", undefined],
+  ["Der nächste Auftrag kommt morgen.", undefined],
 ];
 
 async function main() {
@@ -68,7 +80,7 @@ async function main() {
       },
     );
     usePackagedWhisper(server, () => true);
-    const scores = [0, 0, 0, 0, 0];
+    const scores = Array(samples.length / 4).fill(0);
     for (const [i, [, expected]] of samples.entries()) {
       const clip = fs.readFileSync(file(i)).toString("base64");
       const words = await transcribe(
@@ -83,12 +95,10 @@ async function main() {
       else if (actual !== undefined) throw Error("Unexpected direction");
     }
     console.log(
-      "Ghost / Ghost Cursor / controls / text / jobs (each of 4)",
+      "Ghost / Ghost Cursor / controls / text / jobs / drafts / navigation / controls (each of 4)",
       scores,
     );
-    assert.equal(scores[0], 4);
-    assert.equal(scores[2], 4);
-    assert.equal(scores[4], 4);
+    assert.deepEqual(scores, Array(8).fill(4));
   } finally {
     usePackagedWhisper(null);
     server.close();

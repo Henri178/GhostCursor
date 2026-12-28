@@ -29,6 +29,12 @@ internal sealed class TextReview(ITextTarget target,string body,long until)
       throw new InvalidOperationException();
     target.Insert(body,Valid);
   }
+  internal bool CommitBeside(ForegroundPartner front,Func<bool> active)
+  {
+    bool Current()=>active() && front.Current(OtherApp);
+    Commit(Current);
+    return Current();
+  }
 }
 
 internal sealed class OfficeText : ITextTarget

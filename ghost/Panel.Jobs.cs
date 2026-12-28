@@ -1,5 +1,50 @@
 namespace GhostCursor;
 
+// Decode only local navigation and cancellation. The Electron side never
+// sends a transcript, a path or a write request through this channel.
+internal sealed record JobDirection(ParallelJob Job,string Action,WorkItem? Draft=null)
+{
+  internal static JobDirection? Resolve(IReadOnlyList<ParallelJob> jobs,ParallelJob active,string action)
+  {
+    if(action.Length is 0 or >24 || !jobs.Contains(active))return null;
+    var selected=active;
+    if(action is "next-job" or "previous-job")
+    {
+      if(jobs.Count<2)return null;
+      int current=0;
+      while(jobs[current]!=active)current++;
+      int step=action=="next-job"?1:-1;
+      return new(jobs[(current+step+jobs.Count)%jobs.Count],"show");
+    }
+    if(action=="resume")return new(active,action);
+    if(action.StartsWith("job:",StringComparison.Ordinal))
+    {
+      var parts=action.Split(':');
+      if(parts.Length is not (2 or 3) || parts[1].Length is 0 or >4 ||
+        parts[1][0]=='0' || !parts[1].All(char.IsAsciiDigit) ||
+        !int.TryParse(parts[1],out int number) ||
+        jobs.FirstOrDefault(x=>x.Number==number) is not {} found)return null;
+      selected=found;
+      if(parts.Length==2)return new(selected,"show");
+      action=parts[2];
+    }
+    if(action=="stop-search")return new(selected,action);
+    var items=selected.Plan.Items;
+    var draft=action=="sources"?items.LastOrDefault(x=>x.Name=="Fundstellen"):
+      items.FirstOrDefault(x=>action switch
+      {
+        "mail"=>x.Kind==TaskKind.Reply,
+        "report"=>x.Kind==TaskKind.Brief,
+        "deck"=>x.Pages!=null,
+        "tasks"=>x.Kind==TaskKind.Tasks,
+        "table"=>x.Data!=null,
+        "original"=>x.Data!=null || x.Name is "Original" or "Quellen",
+        _=>false
+      });
+    return draft==null?null:new(selected,action,draft);
+  }
+}
+
 internal sealed partial class Panel
 {
   private Action? parkReview;
@@ -10,46 +55,35 @@ internal sealed partial class Panel
   {
     if(!enabled || writing || saving || connecting || work==null)return;
     if(action=="park"){ parkReview?.Invoke();return; }
-    var selected=ActiveJob;
-    if(action=="stop-search")
+    var request=JobDirection.Resolve(jobs,ActiveJob,action);
+    if(request is { Action:"stop-search", Job:var searchJob })
     {
-      if(selected.Search!=null)
+      bool running=searchJob.Search!=null;
+      if(running)
       {
-        selected.Cancel();
-        WorkStatus("Recherche gestoppt");
+        searchJob.Cancel();
+        searchJob.Status="Recherche gestoppt";
       }
+      if(studio && !reviewingSlides)card.ParallelStatus("Auftrag "+searchJob.Number+
+        (running?" · Recherche gestoppt":" · Keine laufende Recherche"));
       return;
     }
     if(reviewingSlides)return;
-    if(action.StartsWith("job:",StringComparison.Ordinal) && action.Length is >=5 and <=8 &&
-       action[4..].All(char.IsAsciiDigit) && int.TryParse(action[4..],out int number))
+    if(request==null)
     {
-      if(jobs.Find(x=>x.Number==number) is not {} found)
-      {
-        if(studio)WorkStatus("Auftrag nicht mehr verfügbar");
-        else ReviewNotice("Auftrag nicht mehr verfügbar");
-        return;
-      }
-      selected=found;
+      const string missing="Auftrag oder Ausgabe nicht verfügbar";
+      if(studio)card.ParallelStatus(missing);
+      else ReviewNotice(missing);
+      return;
     }
-    else if(action!="resume")
-    {
-      var draft=selected.Plan.Items.FirstOrDefault(x=>action switch
-      {
-        "mail"=>x.Kind==TaskKind.Reply,
-        "report"=>x.Kind==TaskKind.Brief,
-        "deck"=>x.Pages!=null,
-        _=>false
-      });
-      if(draft==null)return;
-      selected.Plan.Choose(draft);
-    }
+    var selected=request.Job;
+    if(request.Draft is {} draft)selected.Plan.Choose(draft);
     ++revision;
     DropProposal();
     displayed=null;pendingSheet=null;caption=null;
     studio=true;
     ShowJob(selected);
-    if(action=="resume")ResumeTarget(selected);
+    if(request.Action=="resume")ResumeTarget(selected);
   }
 
   private void ResumeTarget(ParallelJob job)
@@ -69,8 +103,8 @@ internal sealed partial class Panel
 
   private async Task PresentText(long id,ParallelJob job,ParkedTarget pending)
   {
-    var (handle,item,review,_,_)=pending;
-    void Accept(OfficeWindow? beside)=>ApproveText(id,handle,job.Plan,item,review,beside);
+    var (handle,item,review,_,edition)=pending;
+    void Accept(ForegroundPartner? beside)=>ApproveText(id,handle,job.Plan,item,review,edition,beside);
     var token=job.Lifetime;
     async void Park()
     {

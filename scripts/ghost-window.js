@@ -265,6 +265,11 @@ async function check() {
       await ui("Parallel vorbereiten", true);
       await ui("Parallel arbeiten");
       await ui("Mail", true);
+      await ui("Mail bearbeiten", "revise");
+      await ui("Ursprung zeigen", true);
+      await ui("Ursprüngliche Fassung");
+      await ui("Meine Fassung zeigen", true);
+      await ui("Mail bearbeiten", "checkRevision");
       await ui("Mit ChatGPT", true);
       await ui("KI stoppen");
       await ui("Dein Beitrag zum Entwurf", "note");
@@ -302,8 +307,15 @@ async function check() {
       await ui("KI-Entwurf", true);
       await ui("KI-Entwurf bearbeiten", "revise");
       await ui("Mail", true);
+      await ui("Mail bearbeiten", "checkRevision");
       await ui("KI-Entwurf", true);
       await ui("KI-Entwurf bearbeiten", "checkRevision");
+      assert.equal(host.job("job:1:mail"), true);
+      await ui("Mail bearbeiten", "checkRevision");
+      assert.equal(host.job("job:1:original"), true);
+      await ui("Paralleler Entwurf");
+      assert.equal(host.job("job:1:mail"), true);
+      await ui("Mail bearbeiten", "checkRevision");
       await ui("Speichern unter …");
       await ui("Dein Beitrag zum Entwurf", "checkNote");
       assert.equal(calls, 2);
