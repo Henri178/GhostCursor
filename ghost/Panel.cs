@@ -33,6 +33,7 @@ internal sealed partial class Panel
       panel.card.Idle("Opensky wird verbunden …",false);
       _ = Task.Run(panel.Host);
     }
+    else panel.card.SetAccount(null);
     application.Run(panel.card);
     // Let the STA unwind its Office proxies instead of dropping the
     // background thread as soon as the last WPF window disappears.
@@ -152,7 +153,7 @@ internal sealed partial class Panel
     if (enabled)
     {
       card.ResetNavigation();
-      bool save = card.SaveChoices, calendar = card.Availability, join = card.Join;
+      bool save = card.SaveChoices && card.LearningPath!=null, calendar = card.Availability, join = card.Join;
       var path = save ? card.LearningPath : null;
       worker.InvokeAsync(() =>
       {
@@ -165,9 +166,14 @@ internal sealed partial class Panel
     else
     {
       poll.Stop();
-      worker.InvokeAsync(() => { session.Clear(); flow.Clear(); });
       card.LastSession = flow.Decisions.Total > 0 ? flow.Decisions.Summary : null;
       if (profile.StorageError) card.LastSession = "Lernprofil nicht verfügbar · nur diese Sitzung";
+      worker.InvokeAsync(() =>
+      {
+        profile=new Preferences(enabled:false);
+        session=new Session { Choices=profile };
+        flow=new Flow(profile);
+      });
       if(pauseRequested)card.LastSession="Unterbrochen · Bereits eingefügte Inhalte im Ziel prüfen";
       pauseRequested=false;
       card.Welcome(true);

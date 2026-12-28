@@ -24,8 +24,10 @@ internal sealed partial class Card : Window
   private readonly Action<Suggestion, Idea> accept;
   private bool anchored = true;
   internal bool Unified { get; set; }
-  internal Card(Action pause, Action skip, Action<Suggestion, Idea> accept)
+  internal Card(Action pause, Action skip, Action<Suggestion, Idea> accept,
+    Func<int,string?,string?>? profilePath=null)
   {
+    this.profilePath=profilePath ?? Preferences.Scoped;
     this.pause = pause; this.skip = skip; this.accept = accept;
     WindowStyle = WindowStyle.None;
     AllowsTransparency = true; Background = Brushes.Transparent;
@@ -107,6 +109,7 @@ internal sealed partial class Card : Window
   }
   private void Header(bool running, bool mini = false, bool parallel = false, bool studio = false)
   {
+    profileView=null;
     updateParallel=null;
     parallelMessage=null;
     parallelBadge=null;

@@ -1,5 +1,13 @@
 # GhostCursor im Praxistest
 
+## Vorschau 12 · Lernen und Projektwechsel
+
+Die [Profilprüfung](Tests/ProfileChecks.cs) verwendet einen neuen temporären Ordner und die WPF-Bedienelemente der Anwendung. Zwei Sitzungen öffnen denselben Stand. Eine speichert neue Entscheidungen oder löscht die Datei. Die ältere Sitzung darf sie anschließend weder ersetzen noch wiederherstellen. Eine benachbarte Datei mit der Endung `.tmp` behält ihre ursprünglichen Bytes. Auch beschädigte Profile bleiben bei neuen Entscheidungen unberührt.
+
+Die zweite Prüfung verbindet Browser, Word und Outlook mit dem Thema Recherche. In der Ansicht stehen genau eine angenommene und eine abgelehnte Mail. Abbrechen, ein Projektwechsel mit Rückkehr und eine Änderung zwischen Ansicht und Bestätigung sperren die Löschung. Nach erfolgreicher Löschung ist das Lernen aus und die gewählte Gestaltung noch vorhanden.
+
+Der [Diagrammtest](Tests/Program.cs) bestätigt viermal eine Säule für dieselbe Zeitreihe. Ohne Freigabe bleibt die Linie an erster Stelle. Mit Freigabe wechselt der erste Vorschlag zur Säule.
+
 ## Browser 0.2.0 · Eingabe in einem zweiten Tab
 
 Zwei getrennte lokale Paketbauten ergaben dieselbe ZIP-Datei. Der [Browsertest](Tests/browser.cjs) verglich die extrahierten Erweiterungsdateien mit dem Quellcode, lud sie in ein neues Profil von Chrome for Testing und verwendete ausschließlich die [lokale Übung](Tests/browser-demo.cjs). Die Eingaben wurden automatisiert. Die normale Browserinstallation und echte Konten blieben außen vor.

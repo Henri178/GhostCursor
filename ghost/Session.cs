@@ -108,10 +108,13 @@ internal sealed class Session
     if (!focused() || !Fresh(plan.From) || plan.To != plan.To.Window.Target() || time() - touched > 45000 || !focused())
       throw new InvalidOperationException("Auswahl oder Ziel geändert");
     Writer.Apply(plan, chosen, focused);
-    if (!plan.To.Word)
-    {
-      intent.Learn(plan.From.Data, chosen);
-      Choices.ChartChoice(plan.From.Data,chosen,true);
-    }
+    if (!plan.To.Word) RememberChart(plan.From.Data,chosen);
+  }
+
+  internal void RememberChart(Selection data, Idea chosen)
+  {
+    if(!Choices.Enabled)return;
+    intent.Learn(data,chosen);
+    Choices.ChartChoice(data,chosen,true);
   }
 }

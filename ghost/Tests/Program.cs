@@ -103,6 +103,8 @@ internal static class Check
       Expect(Selection.Read(new object[,] { { "Tag", "Wert" }, { 45658d, 2d }, { 45659d, 4d } }, "A1:B3", false, true)?.Labels[0] == "01.01.2025", "Datumsachse");
       for (int i = 0; i < 4; i++) intent.Learn(x, Idea.Column);
       Expect(intent.Rank(x)[0] == Idea.Column, "Nutzerwahl ändert die Reihenfolge");
+      ChartLearning(x);
+      ProfileChecks.Run(Expect,args.Contains("--preview"));
       Simulate(x, y);
       LiveExcel(x);
       FlowChecks.Run(Expect);
@@ -146,6 +148,23 @@ internal static class Check
       "WINWORD" when Data == null => new(this, "D", 10, 0, 0, false),
       _ => null
     };
+  }
+
+  static void ChartLearning(Selection data)
+  {
+    Idea First(Preferences profile)
+    {
+      long now=0;
+      var session=new Session(()=>now) {Choices=profile};
+      for(int i=0;i<4;i++)session.RememberChart(data,Idea.Column);
+      session.Observe(new Fixture("EXCEL"){Data=data});
+      now+=280;
+      session.Observe(new Fixture("POWERPNT"));
+      return session.Current!.Options[0];
+    }
+    Expect(First(new(enabled:false))==Idea.Line,"Lernen aus verhindert auch das Umlernen der Diagramme im Arbeitsspeicher");
+    Expect(First(new(enabled:true))==Idea.Column && First(new(enabled:false))==Idea.Line,
+      "Eine freigegebene Diagrammwahl bleibt beim eigenen Lernprofil");
   }
 
   static void LiveExcel(Selection original)

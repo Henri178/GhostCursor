@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.11 für Windows
+# GhostCursor 0.6.0-preview.12 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -7,6 +7,14 @@ Für den lokalen Test brauchst du Windows x64 und die .NET 10 Desktop Runtime. B
 Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
 
 ## Neu in dieser Vorschau
+
+### Entscheidungen pro Projekt ansehen und löschen
+
+Unter **Quellen und Gedächtnis → Gedächtnis** wählst du den Arbeitsbereich. **Aus Entscheidungen lernen** ist zunächst aus. Solange es aus ist, beeinflussen frühere Entscheidungen weder die Reihenfolge der Entwürfe noch die Diagrammwahl. Ein Projektwechsel schaltet das Lernen und die Verknüpfung von Quellen wieder aus. Bei einer ungeklärten ChatGPT-Anmeldung bleibt das Lernen gesperrt.
+
+Mit **Lernprofil ansehen** prüfst du die lokalen Zähler, auch bei ausgeschaltetem Lernen. Die Ansicht zeigt die Gewichtung pro Ausgabeart. Eine Wahl mit mehreren beteiligten Apps zählt hier einmal. Bei häufigen Entscheidungen wird das Gewicht älterer Einträge etwa halbiert. Es gibt keinen Verlauf einzelner Vorgänge.
+
+**Lernprofil löschen → Jetzt löschen** entfernt das angezeigte Profil und schaltet das Lernen aus. Deine Gestaltung und die anderen Projekte bleiben erhalten. Nach einem Projektwechsel oder einer Änderung der Datei musst du den Stand erneut ansehen. Bei einem Schreibkonflikt bleibt die neuere Datei erhalten. Die aktuelle Sitzung kann mit ihren eigenen, vorübergehenden Zählern weiterarbeiten.
 
 ### Eine Tabelle als Folienvergleich zeigen
 

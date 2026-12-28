@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace GhostCursor;
 
@@ -9,31 +10,42 @@ internal sealed class Preferences
 {
   internal static string Location => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
     "GhostCursor", "choices-v1.json");
-  private readonly string? path;
-  private readonly bool enabled;
+  private readonly ProfileFile? file;
+  internal bool Enabled {get;private set;}
   private readonly Dictionary<Key, Count> counts = [];
-  private readonly record struct Key(Tool Source, Tool? Via, Tool Target, TaskKind Kind, Topic Topic = Topic.General);
-  private record Count(Key Path, int Yes, int No);
+  private readonly record struct Key([property:JsonRequired] Tool Source, Tool? Via, [property:JsonRequired] Tool Target,
+    [property:JsonRequired] TaskKind Kind, Topic Topic = Topic.General);
+  private record Count([property:JsonRequired] Key Path,[property:JsonRequired] int Yes,[property:JsonRequired] int No);
+  private static readonly JsonSerializerOptions format=new()
+    { AllowDuplicateProperties=false, UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow };
   internal bool StorageError { get; private set; }
+  internal bool HasFile=>file?.Data!=null;
+
+  // The same decision may also have an intermediate app and a topic-specific
+  // counter. Show only its base weight, never a sum over all four variants.
+  internal IEnumerable<(TaskKind Kind,int Yes,int No)> Summary()=>
+    counts.Values.Where(c=>c.Path.Via==null && c.Path.Topic==Topic.General)
+      .GroupBy(c=>c.Path.Kind).Select(g=>(Kind:g.Key,Yes:g.Sum(c=>c.Yes),No:g.Sum(c=>c.No)))
+      .OrderByDescending(x=>x.Yes+x.No).ThenBy(x=>x.Kind);
 
   internal Preferences(string? path = null,bool enabled=true)
   {
-    this.enabled=enabled;
-    if(!enabled)return;
-    this.path = path;
-    if (path == null) return;
+    Enabled=enabled;
+    if (!enabled || path==null) return;
     try
     {
-      if (!File.Exists(path)) return;
-      if (new FileInfo(path).Length > 262144) throw new InvalidDataException();
-      var saved = JsonSerializer.Deserialize<Count[]>(File.ReadAllBytes(path)) ?? [];
-      foreach (var c in saved.Take(1024))
-        if (c != null && Enum.IsDefined(c.Path.Source) && Enum.IsDefined(c.Path.Target) &&
-            (!c.Path.Via.HasValue || Enum.IsDefined(c.Path.Via.Value)) && Enum.IsDefined(c.Path.Kind) && Enum.IsDefined(c.Path.Topic) &&
-            c.Yes is >= 0 and <= 100 && c.No is >= 0 and <= 100) counts[c.Path] = c;
+      file=new ProfileFile(path,262144);
+      if(file.Data==null)return;
+      var saved=JsonSerializer.Deserialize<Count[]>(file.Data,format);
+      if(saved==null || saved.Length>1024)throw new InvalidDataException();
+      foreach (var c in saved)
+        if (c==null || !Enum.IsDefined(c.Path.Source) || !Enum.IsDefined(c.Path.Target) ||
+            (c.Path.Via.HasValue && !Enum.IsDefined(c.Path.Via.Value)) || !Enum.IsDefined(c.Path.Kind) ||
+            !Enum.IsDefined(c.Path.Topic) || c.Yes is < 0 or > 100 || c.No is < 0 or > 100 ||
+            !counts.TryAdd(c.Path,c))throw new InvalidDataException();
     }
     catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
-    { StorageError = true; }
+    { counts.Clear(); StorageError = true; }
   }
 
   private static IEnumerable<Key> Keys(IReadOnlyList<Tool> route, TaskKind kind, Topic topic)
@@ -49,7 +61,7 @@ internal sealed class Preferences
 
   internal void Learn(IReadOnlyList<Tool> route, TaskKind kind, bool accepted, Topic topic = Topic.General)
   {
-    if(!enabled)return;
+    if(!Enabled)return;
     foreach (var key in Keys(route, kind, topic))
     {
       var c = counts.GetValueOrDefault(key) ?? new(key, 0, 0);
@@ -57,14 +69,8 @@ internal sealed class Preferences
       if (counts.Count >= 1024 && !counts.ContainsKey(key)) counts.Remove(counts.Keys.First());
       counts[key] = new(key, c.Yes + (accepted ? 1 : 0), c.No + (accepted ? 0 : 1));
     }
-    if (path == null || StorageError) return;
-    try
-    {
-      Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-      var temp = path + ".tmp";
-      File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(counts.Values));
-      File.Move(temp, path, true);
-    }
+    if (file == null || StorageError) return;
+    try { file.Save(JsonSerializer.SerializeToUtf8Bytes(counts.Values,format)); }
     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { StorageError = true; }
   }
 
@@ -140,22 +146,30 @@ internal sealed class Preferences
 
   internal static string Project(int slot) => slot switch
   {
+    0 => Location,
     1 => Location + ".project1",
     2 => Location + ".project2",
-    _ => Location
+    _ => throw new ArgumentOutOfRangeException(nameof(slot))
   };
 
   internal static string? Scoped(int slot, string? key)
   {
+    if(slot is < 0 or > 2)return null;
     if (key == null) return Project(slot); // Windows-local, no ChatGPT connection
     if (key.Length != 64 || !key.All(char.IsAsciiHexDigit)) return null;
     return Project(slot) + "." + key.ToLowerInvariant();
   }
 
-  internal static bool Reset(int slot = 0, string? key = null)
+  internal bool Reset()
   {
-    if (Scoped(slot,key) is not string path) return false;
-    try { File.Delete(path); File.Delete(path + ".tmp"); return true; }
+    if (file==null) return false;
+    try
+    {
+      file.Save(null);
+      counts.Clear();
+      Enabled=false;
+      return true;
+    }
     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
   }
 }

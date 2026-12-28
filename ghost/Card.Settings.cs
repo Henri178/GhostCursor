@@ -147,7 +147,12 @@ internal sealed partial class Card
       pane.Children.Add(Section("Arbeitsbereich"));
       pane.Children.Add(Projects());
       pane.Children.Add(Switch("Kontext verbinden","Bis zu drei verwandte Quellen für 45 Sekunden. Der Assistent erhält nur das Entwurfsziel.",Join,v=>Join=v));
-      pane.Children.Add(Switch("Aus Entscheidungen lernen","Pro Projekt nur Kategorien und Häufigkeiten auf diesem Gerät speichern.",SaveChoices,v=>SaveChoices=v));
+      var learning=Switch("Aus Entscheidungen lernen",LearningPath==null ?
+        "Erst nach der Anmeldung verfügbar." : "Kategorien und Häufigkeiten nur für dieses Projekt lokal speichern.",
+        SaveChoices,v=>SaveChoices=v && LearningPath!=null);
+      learning.IsEnabled=LearningPath!=null;
+      pane.Children.Add(learning);
+      ProfileReview(pane,learning);
       pane.Children.Add(Btn("Profil und Skills",()=>Page(3)));
     }
     else if (page==6) StylePane(pane);
@@ -161,9 +166,9 @@ internal sealed partial class Card
   {
     if (Project==i) return;
     Project=i;
-    StyleChoice=Design.Load(Design.FileFor(Project,Account));
+    LoadStyle();
     LastSession=storageNotice=null;
-    Automatic=ShareStyle=false;
+    Join=SaveChoices=Automatic=ShareStyle=false;
     Page(page);
   });
 }

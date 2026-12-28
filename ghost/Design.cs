@@ -42,12 +42,16 @@ internal sealed record Design(Look Look = Look.Native, int Points = 5, bool Form
   internal string Mail(string points) => $"{Greet}\n\n{points}\n\n" +
     (Formal ? "Haben Sie dazu Ergänzungen?" : "Gibt es dazu noch Ergänzungen?") + $"\n\n{Sign}";
 
-  internal static Design Load(string? path)
+  internal static Design Load(string? path)=>Load(path,out _);
+
+  internal static Design Load(string? path,out ProfileFile? stored)
   {
+    stored=null;
     try
     {
-      if (File.Exists(path) && new FileInfo(path).Length <= 512 &&
-          JsonSerializer.Deserialize<Design>(File.ReadAllBytes(path)) is { Points: >= 3 and <= 5 } d &&
+      if(path==null)return Default;
+      stored=new ProfileFile(path,512);
+      if (stored.Data!=null && JsonSerializer.Deserialize<Design>(stored.Data) is { Points: >= 3 and <= 5 } d &&
           Enum.IsDefined(d.Look)) return d;
     }
     catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
@@ -56,15 +60,16 @@ internal sealed record Design(Look Look = Look.Native, int Points = 5, bool Form
 
   internal bool Save(string? path)
   {
-    if (path == null) return false;
+    Load(path,out var stored);
+    return SaveTo(stored);
+  }
+
+  internal bool SaveTo(ProfileFile? stored)
+  {
+    if(stored==null || !Enum.IsDefined(Look) || Points is < 3 or > 5)return false;
     try
     {
-      if (!Enum.IsDefined(Look) || Points is < 3 or > 5) return false;
-      Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-      if (this == Default) { File.Delete(path); return true; }
-      string temp = path + ".tmp";
-      File.WriteAllBytes(temp,JsonSerializer.SerializeToUtf8Bytes(this));
-      File.Move(temp,path,true);
+      stored.Save(this==Default?null:JsonSerializer.SerializeToUtf8Bytes(this));
       return true;
     }
     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }

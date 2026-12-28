@@ -16,8 +16,8 @@ internal sealed partial class Card
   internal bool ListItems { get; set; }
   internal bool Fields { get; set; }
   internal bool Join { get; set; }
-  internal Design StyleChoice { get; private set; } = Design.Load(Design.FileFor(0));
-  internal int Project { get; set; }
+  internal Design StyleChoice { get; private set; } = Design.Default;
+  internal int Project { get; private set; }
   internal string? LastSession { get; set; }
   internal bool Automatic { get; set; }
   internal bool CanUseModel => Provider.Length > 0 && (Provider != "ChatGPT" || Account != "");
@@ -165,6 +165,8 @@ internal sealed partial class Card
 
   private static string ShortName(TaskKind kind) => kind switch
   {
+    TaskKind.ChartColumn => "Säulendiagramm", TaskKind.ChartLine => "Liniendiagramm",
+    TaskKind.ChartBar => "Balkendiagramm", TaskKind.ChartTable => "Tabelle",
     TaskKind.Deck => "Folienserie",
     TaskKind.Creative => "Briefing", TaskKind.Message => "Chat",
     TaskKind.Combine => "Quellen", TaskKind.Brief => "Kurzfassung", TaskKind.Reply => "Mail", TaskKind.Tasks => "Aufgaben",

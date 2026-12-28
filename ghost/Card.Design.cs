@@ -11,11 +11,14 @@ internal sealed partial class Card
   internal Action? ScanSkills;
   internal Action<string,Design?>? SuggestStyle;
   internal string? Account { get; private set; }
-  internal string? LearningPath => Preferences.Scoped(Project,Account);
+  private readonly Func<int,string?,string?> profilePath;
+  internal string? LearningPath => profilePath(Project,Account);
+  private ProfileFile? styleFile;
+  private void LoadStyle()=>StyleChoice=Design.Load(LearningPath is string path?path+".design":null,out styleFile);
 
   internal void SetAccount(string? key)
   {
-    Account = key;
+    Account = key==null || Preferences.Scoped(0,key)!=null ? key : "";
     storageNotice=null;
     page=0;
     Join = Automatic = ShareStyle = false;
@@ -23,13 +26,13 @@ internal sealed partial class Card
     Project = 0;
     SaveChoices = false;
     LastSession = null;
-    StyleChoice = Design.Load(Design.FileFor(Project,Account));
+    LoadStyle();
     SuggestStyle = null;
   }
   private void ChangeDesign(Design next)
   {
     StyleChoice=next;
-    storageNotice=next.Save(Design.FileFor(Project,Account)) ? "Lokal gespeichert" : "Nur für diese Sitzung";
+    storageNotice=next.SaveTo(styleFile) ? "Lokal gespeichert" : "Nur für diese Sitzung";
     Page(6);
   }
 
@@ -107,8 +110,6 @@ internal sealed partial class Card
     var clear=Btn("Gestaltung zurücksetzen",()=>ChangeDesign(Design.Default));
     clear.Margin=new(0,6,0,6);
     panel.Children.Add(clear);
-    var reset=Btn("Lernprofil löschen",()=>{});
-    reset.Click+=(_,_)=>reset.Content=Preferences.Reset(Project,Account)?"Profil gelöscht":"Löschen fehlgeschlagen";
-    panel.Children.Add(reset);
+    ProfileReview(panel);
   }
 }
