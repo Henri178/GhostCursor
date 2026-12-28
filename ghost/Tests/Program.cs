@@ -11,7 +11,6 @@ internal static class Check
     if (!yes) throw new Exception(label);
     Console.WriteLine($"OK {++count} {label}");
   }
-  [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint hwnd);
   [STAThread]
   static int Main(string[] args)
   {
@@ -34,6 +33,9 @@ internal static class Check
       }
       if(args is ["--field-edge",var edgeFolder]) return FieldEdge.Run(edgeFolder);
       if(args is ["--field-source",var sourceFolder]) return FieldSource.Run(sourceFolder);
+      if(args is ["--field-tables",var tablesFolder]) return FieldTables.Run(tablesFolder);
+      if(args is ["--field-plots",var plotsFolder]) return FieldPlots.Run(plotsFolder);
+      if(args is ["--field-chart",var chartFolder]) return FieldChart.Run(chartFolder);
       if(args is ["--office-browser",var browserOutput]) return BrowserOffice.Run(browserOutput);
       if(args is ["--browser-word",var browser] && int.TryParse(browser,out int ownerId) && ownerId>0)
         return BrowserWord.Run(ownerId);
@@ -269,22 +271,18 @@ internal static class Check
 
   static OfficeWindow Front(dynamic app, string label)
   {
-    nint handle = Process.GetProcessesByName(label).Select(p => p.MainWindowHandle).Single(h => h != 0);
-    for (int i = 0; i < 25; i++)
-    {
-      SetForegroundWindow(handle); Thread.Sleep(90);
-      if (i == 3)
-      {
-        Console.WriteLine(label + " class " + System.Windows.Automation.AutomationElement.FromHandle(handle).Current.ClassName + " front " + (OfficeWindow.GetForegroundWindow() == handle));
-        // Avoid redirecting keyboard input into a worksheet when Windows
-        // has kept a different application in the foreground.
-        if (OfficeWindow.GetForegroundWindow() != handle)
-          try { app.ActiveWindow.Activate(); } catch (COMException) { }
-      }
-      var view = OfficeWindow.Inspect(OfficeWindow.GetForegroundWindow());
-      if (view?.Handle == handle && view.App == label) return view;
-    }
-    throw new Exception("Testfenster nicht vorn " + label);
+    nint handle=label switch {
+      "WINWORD"=>(nint)(int)app.ActiveWindow.Hwnd,
+      "POWERPNT"=>Process.GetProcessesByName(label).Single().MainWindowHandle,
+      "EXCEL"=>(nint)(int)app.Hwnd,
+      _=>throw new InvalidOperationException()
+    };
+    var window=OfficeWindow.Inspect(handle);
+    if(window==null || window.App!=label)throw new Exception("Testfenster nicht eindeutig");
+    if(label=="POWERPNT" && ((int)app.Presentations.Count!=1 ||
+      window.Target()?.Document!=(string)app.Presentations[1].FullName))throw new Exception("Testpräsentation nicht eindeutig");
+    FieldEnergy.Front(window);
+    return OfficeWindow.Inspect(handle)==window ? window : throw new Exception("Testfenster geändert");
   }
   static void Automatic(dynamic excel, dynamic sheet, dynamic ppt, dynamic deck, dynamic slide)
   {
@@ -330,24 +328,44 @@ internal static class Check
       WaitFor("Umsatz");
       Expect((int)slide.Shapes.Count == 0, "Kein Schreiben vor Freigabe");
       Click("Säulen");
+      WaitFor("Neue Folie nach Folie 1");
       w.Activate(); Click("Übernehmen");
       WaitFor("Eingefügt", 60);
-      Expect((int)slide.Shapes.Count == 1 && (int)slide.Shapes[1].Chart.ChartType == 51, "Timer und UI erzeugen genau ein Säulendiagramm");
+      Expect((int)slide.Shapes.Count==0 && (int)deck.Slides.Count==2 && (int)deck.Slides[2].Shapes.Count==1 &&
+        (int)deck.Slides[2].Shapes[1].Chart.ChartType==51,"Timer und UI erzeugen genau ein Säulendiagramm hinter der leeren Folie");
       // Some chart versions report a zero theme index even for an accent.
       // Test its effect against a deliberately non-default presentation.
       int accent = (int)deck.SlideMaster.Theme.ThemeColorScheme.Colors(5).RGB;
-      int actual = (int)slide.Shapes[1].Chart.SeriesCollection(1).Format.Fill.ForeColor.RGB;
+      int actual = (int)deck.Slides[2].Shapes[1].Chart.SeriesCollection(1).Format.Fill.ForeColor.RGB;
       Console.WriteLine($"Template {accent:X6}, chart {actual:X6}");
       Expect(accent == 0x7C309B && actual == accent,
         "Diagramm übernimmt die erste Akzentfarbe der PowerPoint-Vorlage");
+      sheet.Range["A1:B5"].Select(); Front(excel, "EXCEL");
+      WaitFor("Auswahl erkannt");
+      deck.Windows[1].Activate(); Front(ppt, "POWERPNT");
+      WaitFor("Umsatz");
+      Click("Tabelle");
+      WaitFor("PowerPoint · Folie 1");
+      w.Activate(); Click("Übernehmen");
+      // The button is clicked on this test card before the Office thread
+      // can fill a whole table. A pause must invalidate the ongoing action.
       Click("Pause"); WaitFor("pausiert");
+      Expect((int)slide.Shapes.Count==0 || ((int)slide.Shapes.Count==1 &&
+        (string)slide.Shapes[1].Table.Cell(5,2).Shape.TextFrame.TextRange.Text==""),
+        "Pause unterbricht einen laufenden Tabellenauftrag");
     }
-    finally { w.Close(); application.Shutdown(); }
+    finally
+    {
+      w.Close();
+      bool stopped=panel.WaitForOffice(5000);
+      application.Shutdown();
+      Expect(stopped,"Office-Thread der Leiste beendet");
+    }
   }
   static void Real(bool timer)
   {
     foreach (string name in new[] { "POWERPNT", "EXCEL", "WINWORD" })
-      if (Process.GetProcessesByName(name).Any(process => process.MainWindowHandle != 0)) throw new Exception("Office belegt. Keine bestehende Sitzung verwenden.");
+      if (Process.GetProcessesByName(name).Length!=0) throw new Exception("Office belegt. Keine bestehende Sitzung verwenden.");
     dynamic excel = Activator.CreateInstance(Type.GetTypeFromProgID("Excel.Application", true)!)!;
     dynamic? ppt = null, book = null, deck = null, word = null, doc = null;
     try
@@ -413,18 +431,21 @@ internal static class Check
       FromExcel(); target = ToSlide();
       var plan = session.Current!;
       session.Commit(plan, plan.Options[0], () => OfficeWindow.GetForegroundWindow() == target.Handle);
-      Expect((int)slide.Shapes.Count == 1 && (int)slide.Shapes[1].HasChart == -1, "Bearbeitbares PowerPoint-Diagramm");
-      dynamic chart = slide.Shapes[1].Chart;
+      Expect((int)slide.Shapes.Count==0 && (int)deck.Slides.Count==2 && (int)deck.Slides[2].Shapes.Count==1 &&
+        (int)deck.Slides[2].Shapes[1].HasChart==-1 && (int)deck.Windows[1].View.Slide.SlideID==(int)slide.SlideID,
+        "Bearbeitbares PowerPoint-Diagramm hinter unveränderter aktiver Folie");
+      dynamic chart = deck.Slides[2].Shapes[1].Chart;
       Expect((int)chart.ChartType == 65 && (int)chart.SeriesCollection(1).Points().Count == 4, "Linie und vier Werte");
       Expect((string)chart.ChartTitle.Text == "Umsatz", "Originalüberschrift");
       Expect((int)chart.SeriesCollection(1).Format.Line.ForeColor.RGB == session.Style.Palette[0],
         "Editorial-Farbe im bearbeitbaren Diagramm");
       Expect((double)sheet.Range["B3"].Value2 == 27d && session.Current == null, "Quelle unverändert und Vorschlag verbraucht");
+      deck.Windows[1].View.GotoSlide(2);
       FromExcel(); target = ToSlide();
       Expect(session.Current!.To.NewSlide, "Belegte Folie schützen");
       session.Commit(session.Current!, Idea.Table, () => OfficeWindow.GetForegroundWindow() == target.Handle);
-      Expect((int)deck.Slides.Count == 2 && (string)deck.Slides[2].Shapes[1].Table.Cell(3, 2).Shape.TextFrame.TextRange.Text == "27", "Neue Folie mit Tabelle");
-      dynamic table = deck.Slides[2].Shapes[1].Table;
+      Expect((int)deck.Slides.Count == 3 && (string)deck.Slides[3].Shapes[1].Table.Cell(3, 2).Shape.TextFrame.TextRange.Text == "27", "Neue Folie mit Tabelle");
+      dynamic table = deck.Slides[3].Shapes[1].Table;
       Expect((int)table.Cell(1,1).Shape.Fill.ForeColor.RGB == session.Style.Palette[0] &&
         (int)table.Cell(3,2).Shape.TextFrame.TextRange.ParagraphFormat.Alignment == 3,
         "PowerPoint-Kopfzeile und rechtsbündige Werte");
@@ -456,21 +477,21 @@ internal static class Check
       Expect(session.Prepared, "Word-Auswahl vorbereitet");
       // The writer now leaves the editor on its original slide. Navigate
       // explicitly to the next test's anchor, as the user would.
-      deck.Windows[1].View.GotoSlide(2);
+      deck.Windows[1].View.GotoSlide(3);
       target = ToSlide();
       Expect(session.Current?.Options.Single() == Idea.Points, "Stichpunkt-Vorschlag");
       session.Commit(session.Current!, Idea.Points, () => OfficeWindow.GetForegroundWindow() == target.Handle);
-      string points = deck.Slides[3].Shapes[1].TextFrame.TextRange.Text;
+      string points = deck.Slides[4].Shapes[1].TextFrame.TextRange.Text;
       Expect(points.Contains("Umsatz steigt") && points.Contains("Kosten sinken"), "Word nach PowerPoint");
-      deck.Windows[1].View.GotoSlide(3);
+      deck.Windows[1].View.GotoSlide(4);
       var slideText = new Draft(TaskKind.Slides,"Entwurf","• Drei Vorschläge\n• Freigabe am Freitag");
       Writer.InsertText(target.Target()!, slideText,()=>OfficeWindow.GetForegroundWindow()==target.Handle, new Design(Look.Studio));
-      Expect((int)deck.Slides.Count == 4 && ((string)deck.Slides[4].Shapes[1].TextFrame.TextRange.Text).Contains("Freitag"),"Mehrzeiliger KI-Entwurf als Folie");
-      dynamic lead = deck.Slides[4].Shapes[1].TextFrame.TextRange.Paragraphs(1,1);
+      Expect((int)deck.Slides.Count == 5 && ((string)deck.Slides[5].Shapes[1].TextFrame.TextRange.Text).Contains("Freitag"),"Mehrzeiliger KI-Entwurf als Folie");
+      dynamic lead = deck.Slides[5].Shapes[1].TextFrame.TextRange.Paragraphs(1,1);
       Expect((int)lead.Font.Color.RGB == new Design(Look.Studio).Palette[0] && (int)lead.ParagraphFormat.Bullet.Visible == 0,
         "Studio-Folie mit hervorgehobener erster Aussage");
       var storyboard = Storyboard.Prepare([PlanningChecks.Example],Design.Default)!;
-      deck.Windows[1].View.GotoSlide(4);
+      deck.Windows[1].View.GotoSlide(5);
       var before = target.Target()!;
       int attempts = 0;
       try
@@ -479,18 +500,18 @@ internal static class Check
         throw new Exception("Abbruch ignoriert");
       }
       catch (InvalidOperationException) when (attempts == 3) { }
-      Expect((int)deck.Slides.Count == 4 && (int)deck.Slides[4].SlideID == before.Id,
+      Expect((int)deck.Slides.Count == 5 && (int)deck.Slides[5].SlideID == before.Id,
         "Abgebrochene Folienserie hinterlässt keine neue Folie");
-      deck.Windows[1].View.GotoSlide(4);
+      deck.Windows[1].View.GotoSlide(5);
       target=Front(ppt,"POWERPNT");
       Storyboard.Insert(target.Target()!,storyboard,Design.Default,()=>OfficeWindow.GetForegroundWindow()==target.Handle);
-      Expect((int)deck.Slides.Count == 6 && (int)deck.Slides[4].SlideID == before.Id &&
-        ((string)deck.Slides[5].Shapes[3].TextFrame.TextRange.Text).Contains("Berlin") &&
-        ((string)deck.Slides[6].Shapes[5].TextFrame.TextRange.Text).Contains("8. Mai"),
+      Expect((int)deck.Slides.Count == 7 && (int)deck.Slides[5].SlideID == before.Id &&
+        ((string)deck.Slides[6].Shapes[3].TextFrame.TextRange.Text).Contains("Berlin") &&
+        ((string)deck.Slides[7].Shapes[5].TextFrame.TextRange.Text).Contains("8. Mai"),
         "Bearbeitbare Folienserie in der richtigen Reihenfolge");
-      deck.Slides[5].Export(System.IO.Path.GetFullPath("../work/ghost-real-slide.png"),"PNG",960,540);
+      deck.Slides[6].Export(System.IO.Path.GetFullPath("../work/ghost-real-slide.png"),"PNG",960,540);
       var reply = new Flow(new());
-      deck.Windows[1].View.GotoSlide(6);
+      deck.Windows[1].View.GotoSlide(7);
       reply.Answer(PlanningChecks.Table);
       reply.Observe(new(target.Handle,target.Pid,target.Started,Tool.Slides),null,target.Target());
       var candidate = reply.Current!;
@@ -499,7 +520,7 @@ internal static class Check
       Writer.ApplyData(candidate.Office!,draft.Grid!,Idea.Line,
         ()=>reply.Valid(candidate,draft) && OfficeWindow.GetForegroundWindow()==target.Handle,Design.Default);
       dynamic result = deck.Slides[candidate.Office!.Index+1].Shapes[1].Chart;
-      Expect((int)deck.Slides.Count==7 && Writer.MatchesValues((Array)result.SeriesCollection(1).Values,draft.Grid!,0) &&
+      Expect((int)deck.Slides.Count==8 && Writer.MatchesValues((Array)result.SeriesCollection(1).Values,draft.Grid!,0) &&
         (string)result.SeriesCollection(1).Name=="Umsatz","Antwort als bearbeitbares Diagramm mit allen Werten und Reihennamen");
       doc.Close(0);
       doc=null;
@@ -537,13 +558,29 @@ internal static class Check
         if (word is not null && (int)word.Documents.Count == 0) word.Quit();
       });
       CloseFixture("PowerPoint", () => {
-        if (deck != null) { deck.Saved = -1; deck.Close(); }
-        if (ppt is not null && (int)ppt.Presentations.Count == 0) ppt.Quit();
+        if (deck != null) { deck.Saved = -1; deck.Close(); Marshal.FinalReleaseComObject(deck); }
+        if (ppt is not null && (int)ppt.Presentations.Count == 0 && (int)ppt.ProtectedViewWindows.Count==0)
+        {
+          ppt.Quit();
+          Console.WriteLine("PowerPoint · Testpräsentation geschlossen");
+        }
       });
       CloseFixture("Excel", () => {
-        if (book != null) book.Close(false);
-        if ((int)excel.Workbooks.Count == 0) excel.Quit();
+        if (book != null) { book.Close(false); Marshal.FinalReleaseComObject(book); }
+        if ((int)excel.Workbooks.Count == 0 && (int)excel.ProtectedViewWindows.Count==0)
+        {
+          excel.Quit();
+          Console.WriteLine("Excel · Testmappe geschlossen");
+        }
       });
+      // The test owns these local activation proxies. Release nested
+      // objects before the main COM apartment goes away.
+      foreach(object? app in new object?[]{word,ppt,excel})
+        if(app!=null && Marshal.IsComObject(app))Marshal.FinalReleaseComObject(app);
+      GC.Collect();
+      GC.WaitForPendingFinalizers();
+      GC.Collect();
+      GC.WaitForPendingFinalizers();
       if (errors.Count != 0) throw new AggregateException(errors);
     }
   }

@@ -98,8 +98,6 @@ internal sealed partial class Panel
       outcome=confirmed?"Übernommen · "+review.Label:"Fenster gewechselt · Einfügung im Ziel prüfen";
     }
     catch { outcome="Nicht bestätigt · Ziel vor erneutem Versuch prüfen"; }
-    finally { writing=placingSlides=false; }
-    if(enabled)ReviewNotice(outcome);
-    else card.Close();
+    if(FinishWrite())ReviewNotice(outcome);
   }
 }

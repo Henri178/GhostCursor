@@ -153,6 +153,7 @@ internal static class ParallelChecks
 
   internal static void Run(Action<bool,string> check,bool export)
   {
+    PlotChecks.Run(check);
     var plan=Demo();
     ConcurrentEditor(check);
     LocalEdits(check);

@@ -160,6 +160,7 @@ internal static partial class ParallelDocuments
     XElement TextTree(int i)
     {
       var page=pages[i];
+      if(page.Plot!=null)return PlotTree(page,i+1,pages.Length,style);
       var tree=Tree();
       string color=style.Accent[1..];
       bool dark=style.Look==Look.Studio;

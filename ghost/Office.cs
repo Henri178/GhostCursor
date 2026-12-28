@@ -173,7 +173,9 @@ internal sealed record Source(OfficeWindow Window, string Document, string Sheet
 internal sealed record Destination(OfficeWindow Window, string Document, int Id, int Index, int Count, bool NewSlide)
 {
   internal bool Word => Window.App == "WINWORD";
-  internal string Label => Word ? "Word · Dokumentende" : NewSlide ? "Neue Folie nach Folie " + Index : "PowerPoint · Folie " + Index;
+  internal string LabelFor(Idea? format=null) => Word ? "Word · Dokumentende" :
+    NewSlide || format is Idea.Line or Idea.Bar or Idea.Column ? "Neue Folie nach Folie " + Index : "PowerPoint · Folie " + Index;
+  internal string Label=>LabelFor();
 }
 internal sealed record Suggestion(Source From, Destination To, Idea[] Options,
     System.Windows.Media.Imaging.BitmapSource? Image = null, Design? Style = null);

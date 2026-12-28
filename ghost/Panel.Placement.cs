@@ -131,8 +131,6 @@ internal sealed partial class Panel
       outcome=$"{review.Draft.Pages!.Length} Folien nach Folie {review.Anchor.After.Index} eingefügt";
     }
     catch { outcome="Einfügen gestoppt · Präsentation prüfen"; }
-    finally { writing=placingSlides=false; }
-    if(enabled)ReviewNotice(outcome);
-    else card.Close();
+    if(FinishWrite())ReviewNotice(outcome);
   }
 }

@@ -90,6 +90,9 @@ internal static partial class ParallelDocuments
   {
     bool line=kind==Idea.Line,bar=kind==Idea.Bar;
     string format=data.Percent?"0.##%":"General";
+    bool direct=line && data.Series==1 && data.Count<=8 &&
+      data.Values.Cast<double>().All(v=>data.Format(v).Length<=8 &&
+        (!data.Percent || decimal.Round((decimal)v*100,2)==(decimal)v*100));
     XElement Val(string key,object value)=>new(C+key,new XAttribute("val",value));
     XElement Reference(string type,string range,object[] values)=>new(C+(type+"Ref"),
       new XElement(C+"f","Daten!"+range),new XElement(C+(type+"Cache"),
@@ -105,9 +108,12 @@ internal static partial class ParallelDocuments
       return new(C+"ser",Val("idx",j),Val("order",j),
         new XElement(C+"tx",Reference("str",$"${column}$1",[data.Keys[j]])),
         new XElement(C+"spPr",line?new XElement(A+"ln",new XAttribute("w",28575),fill):fill),
+        line?new XElement(C+"marker",Val("symbol","circle"),Val("size",7),
+          new XElement(C+"spPr",fill,new XElement(A+"ln",new XElement(A+"noFill")))):null,
         new XElement(C+"cat",Reference("str",$"$A$2:$A${data.Count+1}",data.Labels)),
         new XElement(C+"val",Reference("num",$"${column}$2:${column}${data.Count+1}",
-          Enumerable.Range(0,data.Count).Select(i=>(object)data.Values[i,j]).ToArray())));
+          Enumerable.Range(0,data.Count).Select(i=>(object)data.Values[i,j]).ToArray())),
+        line?Val("smooth",0):null);
     }
     XElement AxisLine()=>new(C+"spPr",new XElement(A+"ln",new XElement(A+"noFill")));
     XElement Labels()=>new(C+"txPr",new XElement(A+"bodyPr"),new XElement(A+"lstStyle"),new XElement(A+"p",
@@ -115,7 +121,10 @@ internal static partial class ParallelDocuments
     var plot=new XElement(C+"plotArea",new XElement(C+"layout"),
       new XElement(C+(line?"lineChart":"barChart"),line?null:Val("barDir",bar?"bar":"col"),
         Val("grouping",line?"standard":"clustered"),Val("varyColors",0),
-        Enumerable.Range(0,data.Series).Select(Series),Val("axId",1),Val("axId",2)),
+        Enumerable.Range(0,data.Series).Select(Series),
+        direct?new XElement(C+"dLbls",Labels(),Val("dLblPos","t"),Val("showLegendKey",0),
+          Val("showVal",1),Val("showCatName",0),Val("showSerName",0)):null,
+        line?Val("smooth",0):null,Val("axId",1),Val("axId",2)),
       new XElement(C+"catAx",Val("axId",1),new XElement(C+"scaling",Val("orientation","minMax")),
         Val("delete",0),Val("axPos",bar?"l":"b"),Val("majorTickMark","none"),Val("minorTickMark","none"),
         Val("tickLblPos","low"),AxisLine(),Labels(),Val("crossAx",2)),
@@ -127,7 +136,7 @@ internal static partial class ParallelDocuments
         AxisLine(),Labels(),Val("crossAx",1),Val("crossBetween","between")));
     var title=new XElement(C+"title",new XElement(C+"tx",new XElement(C+"rich",new XElement(A+"bodyPr"),
       new XElement(A+"lstStyle"),new XElement(A+"p",new XElement(A+"r",
-        new XElement(A+"rPr",new XAttribute("b",1),Fill(style.Accent[1..]),new XElement(A+"latin",new XAttribute("typeface",style.Font))),
+        new XElement(A+"rPr",new XAttribute("b",1),new XAttribute("sz",2400),Fill(style.Accent[1..]),new XElement(A+"latin",new XAttribute("typeface",style.Font))),
         new XElement(A+"t",data.Title))))),Val("overlay",0));
     return new(C+"chartSpace",new XAttribute(XNamespace.Xmlns+"c",C),new XAttribute(XNamespace.Xmlns+"a",A),
       new XElement(C+"chart",title,plot,data.Series>1?new XElement(C+"legend",Val("legendPos","b"),Val("overlay",0),Labels()):null,

@@ -199,9 +199,6 @@ internal static class FieldParallel
       doc=word.Documents.Open(FileAt("Bericht.docx"));
       Check(((string)doc.Content.Text).ReplaceLineEndings("\n").Contains("Projekt Testpark\n"+report+"\nWeiterarbeiten"),
         "Mitgewanderter Absatz nach erneutem Öffnen");
-      var result=research.GetAwaiter().GetResult();
-      Check(result.Body.Contains("https://pubmed.ncbi.nlm.nih.gov/") && result.Body.Contains("https://europepmc.org/article/MED/"),"Öffentliche Recherche mit Fundstellen");
-      File.WriteAllText(FileAt("Recherche.txt"),result.Body);
       ppt=Activator.CreateInstance(Type.GetTypeFromProgID("PowerPoint.Application",true)!)!;
       if((int)ppt.Presentations.Count!=0)throw new Exception("PowerPoint busy");
       deck=ppt.Presentations.Add(-1);
@@ -234,11 +231,24 @@ internal static class FieldParallel
           "Titel und Masterschrift "+i);
         for(int p=0;p<page.Points.Length;p++)
         {
-          dynamic shape=slide.Shapes[5+p*2];
-          Check((string)shape.TextFrame.TextRange.Text==page.Points[p] &&
-            (float)shape.TextFrame.TextRange.BoundHeight<=(float)shape.Height+1,"Text und Platz "+i+"."+p);
+          dynamic shape=page.Plot==null?slide.Shapes[5+p*2]:
+            slide.Shapes[p==page.Points.Length-1?"GC Grundlage":"GC Befund "+(p+1)];
+          string actual=(string)shape.TextFrame.TextRange.Text;
+          if(page.Plot!=null && p<page.Plot.Findings.Length)
+            actual=(string)slide.Shapes["GC Hinweis "+(p+1)].TextFrame.TextRange.Text+page.Plot.Findings[p].Join+actual;
+          Check(actual==page.Points[p] &&
+            (float)shape.TextFrame.TextRange.BoundHeight<=(float)shape.Height+1 &&
+            (float)shape.TextFrame.TextRange.BoundWidth<=(float)shape.Width+1,"Text und Platz "+i+"."+p);
         }
+        Check(page.Plot?.Rows.Length==3 && (string)slide.Shapes["GC Zeile 3"].TextFrame.TextRange.Text=="West" &&
+          (string)slide.Shapes["GC Wert 3"].TextFrame.TextRange.Text==new[]{"+3,0 MWh","17","20"}[i],
+          "Der dritte Messwert ist einzeln bearbeitbar "+i);
       }
+      // Check the independently started request last. A temporary outage
+      // still fails this live test but cannot suppress the Office checks.
+      var result=research.GetAwaiter().GetResult();
+      Check(result.Body.Contains("https://pubmed.ncbi.nlm.nih.gov/") && result.Body.Contains("https://europepmc.org/article/MED/"),"Öffentliche Recherche mit Fundstellen");
+      File.WriteAllText(FileAt("Recherche.txt"),result.Body);
     }
     catch(Exception ex)
     {

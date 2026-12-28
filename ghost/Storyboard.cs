@@ -5,6 +5,7 @@ namespace GhostCursor;
 
 internal sealed record SlidePage(Tool Source, string Heading, string[] Points)
 {
+  internal ValuePlot? Plot { get; init; }
   internal string Text => Heading + "\n" + string.Join("\n", Points.Select(p => "• " + p));
   // Only emphasize a single, explicit positive observation. Keep ranges,
   // estimates, forecasts, dates and comparisons in their full sentence.
@@ -23,16 +24,25 @@ internal sealed record SlidePage(Tool Source, string Heading, string[] Points)
 internal static class Storyboard
 {
   private sealed record ShapeState(int Id,float X,float Y,float Width,float Height,float Angle,
-    int Color,string? Text,string? Face,float Size,int Bold,int Italic);
+    int Color,string? Text,string? Face,float Size,int Bold,int Italic,
+    string Name,string Alt,string Title,int Visible,int Line,int Fill,float Transparency);
+  private static bool ContentMatches(object item,string? expected)
+  {
+    dynamic shape=item;
+    return expected==null ? (int)shape.HasTextFrame==0 || (int)shape.TextFrame.HasText==0
+      : (string)shape.TextFrame.TextRange.Text==expected;
+  }
   private static ShapeState Snapshot(object item,string? expected)
   {
     dynamic shape=item;
     dynamic? text=expected==null?null:shape.TextFrame.TextRange;
-    if(text is not null && (string)text.Text!=expected)throw new InvalidOperationException();
+    if(!ContentMatches(item,expected))throw new InvalidOperationException();
     return new((int)shape.Id,(float)shape.Left,(float)shape.Top,(float)shape.Width,(float)shape.Height,
       (float)shape.Rotation,text==null?(int)shape.Fill.ForeColor.RGB:(int)text.Font.Color.RGB,
       expected,text==null?null:(string)text.Font.Name,text==null?0:(float)text.Font.Size,
-      text==null?0:(int)text.Font.Bold,text==null?0:(int)text.Font.Italic);
+      text==null?0:(int)text.Font.Bold,text==null?0:(int)text.Font.Italic,
+      (string)shape.Name,(string)shape.AlternativeText,(string)shape.Title,(int)shape.Visible,
+      (int)shape.Line.Visible,(int)shape.Fill.Visible,(float)shape.Fill.Transparency);
   }
 
   // Office returns COLORREF with red in the low byte.
@@ -104,9 +114,31 @@ internal static class Storyboard
         dynamic shape=slide.Shapes[i+1];
         var expected=shapes[i];
         if((int)shape.Id!=expected.Id || (detailed ? Snapshot((object)shape,expected.Text)!=expected :
-          expected.Text!=null && (string)shape.TextFrame.TextRange.Text!=expected.Text))return false;
+          !ContentMatches((object)shape,expected.Text)))return false;
       }
       return true;
+    }
+    // Text in a rectangle, accessibility metadata and presenter notes
+    // can all change without changing the slide's shape count. Only
+    // attempt rollback at the original position, on a still-empty notes
+    // page. Failure to inspect any Office object preserves the slide.
+    bool Removable(object item,int index)
+    {
+      dynamic slide=item;
+      if((int)slide.SlideIndex!=index || (string)view.Presentation.FullName!=dest.Document ||
+         (int)slide.Comments.Count!=0 || (int)slide.TimeLine.MainSequence.Count!=0 ||
+         (int)slide.Tags.Count!=0)return false;
+      dynamic notes=slide.NotesPage.Shapes;
+      for(int i=1;i<=(int)notes.Count;i++)
+      {
+        dynamic part=notes[i];
+        if((int)part.Type!=14)return false;
+        // A newly created notes page can already contain an automatic
+        // slide number. Never exempt the notes body or an edited field.
+        if(!ContentMatches((object)part,null) && ((int)part.PlaceholderFormat.Type!=13 ||
+            (string)part.TextFrame.TextRange.Text!=((int)slide.SlideNumber).ToString()))return false;
+      }
+      return Untouched(item,true) && (int)view.View.Slide.SlideID!=(int)slide.SlideID;
     }
     try
     {
@@ -163,27 +195,46 @@ internal static class Storyboard
         backgrounds.Add((int)slide.SlideID,paper);
         int accent = style.Look == Look.Native
           ? (int)master.Theme.ThemeColorScheme.Colors(5).RGB : style.Palette[0];
-        dynamic rule = slide.Shapes.AddShape(1, w*inset,h*.104f,w*.055f,h*.009f);
-        rule.Line.Visible = 0;
-        rule.Fill.Solid();
-        rule.Fill.ForeColor.RGB = accent;
-        created.Add(Snapshot((object)rule,null));
-        void Box(string value, float x, float y, float width, float height, float size, int color, bool bold)
+        void Ready()
         {
-          if(!valid() || (int)view.View.Slide.SlideID==(int)slide.SlideID)throw new InvalidOperationException("Folie übernommen");
+          if(!valid() || (int)view.View.Slide.SlideID==(int)slide.SlideID ||
+            (int)slide.SlideIndex!=dest.Index+added.Count || (int)slide.Shapes.Count!=created.Count)
+            throw new InvalidOperationException("Folie übernommen");
+        }
+        void Rectangle(PlotPart part)
+        {
+          Ready();
+          dynamic shape=slide.Shapes.AddShape(1,w*part.X,h*part.Y,w*part.Width,h*part.Height);
+          shape.Name="GC "+part.Name;
+          shape.Line.Visible=0;
+          shape.Shadow.Visible=0;
+          shape.Fill.Solid();
+          shape.Fill.ForeColor.RGB=part.Color;
+          created.Add(Snapshot((object)shape,null));
+        }
+        void Box(string value,float x,float y,float width,float height,float size,int color,bool bold,PlotPart? part=null)
+        {
+          Ready();
           dynamic shape = slide.Shapes.AddTextbox(1,w*x,h*y,w*width,h*height);
           dynamic frame = shape.TextFrame;
           frame.AutoSize = 0;
-          frame.WordWrap = -1;
+          frame.WordWrap = part is { Wrap:false } ? 0 : -1;
+          if(part!=null)
+          {
+            shape.Name="GC "+part.Name;
+            frame.VerticalAnchor=3;
+          }
           frame.MarginLeft = frame.MarginTop = frame.MarginRight = frame.MarginBottom = 0f;
           dynamic range = frame.TextRange;
-          range.Text = value;
+          if((string)range.Text!="")throw new InvalidOperationException("Textfeld belegt");
+          range.InsertAfter(value);
+          range=frame.TextRange;
           range.Font.Name = bold ? titleFont : bodyFont;
           range.Font.Color.RGB = TextColor(color);
           range.Font.Size = h*size;
           range.Font.Bold = bold ? -1 : 0;
           range.ParagraphFormat.Bullet.Visible = 0;
-          range.ParagraphFormat.Alignment = 1;
+          range.ParagraphFormat.Alignment = part?.Right==true ? 3 : 1;
           // Measure the actual PowerPoint glyphs, including fallback fonts.
           float minimum=Math.Min(h*size,14f);
           while((float)range.BoundHeight>height*h+1 || (float)range.BoundWidth>width*w+1)
@@ -195,6 +246,15 @@ internal static class Storyboard
           }
           created.Add(Snapshot((object)shape,value));
         }
+        if(page.Plot!=null)
+        {
+          int secondary=style.Look==Look.Native ? (int)master.Theme.ThemeColorScheme.Colors(6).RGB : style.Palette[1];
+          foreach(var part in PlotLayout.Draw(page,added.Count,pages.Length,inset,paper,accent,secondary))
+            if(part.Text is {} value)Box(value,part.X,part.Y,part.Width,part.Height,part.Size,part.Color,part.Bold,part);
+            else Rectangle(part);
+          continue;
+        }
+        Rectangle(new("Akzent",inset,.104f,.055f,.009f,PlotLayout.Accent(paper,accent)));
         Box($"{added.Count:00}   /   {pages.Length:00}",inset+.075f,.088f,.32f,.048f,.031f,0x645344,true);
         Box(page.Heading,inset,.18f,1-2*inset,.24f,.075f,0x302117,true);
         if (page.Metric is string number)
@@ -203,12 +263,7 @@ internal static class Storyboard
           // reduce contrast for the number or the source statement.
           Box(number,inset-.007f,.43f,.43f,.29f,.19f,0x302117,true);
           Box(page.Points[0],.52f,.49f,.40f,.32f,.054f,0x453526,false);
-          if(!valid())throw new InvalidOperationException();
-          dynamic underline=slide.Shapes.AddShape(1,w*inset,h*.81f,w*(1-2*inset),h*.006f);
-          underline.Line.Visible=0;
-          underline.Fill.Solid();
-          underline.Fill.ForeColor.RGB=accent;
-          created.Add(Snapshot((object)underline,null));
+          Rectangle(new("Linie",inset,.81f,1-2*inset,.006f,PlotLayout.Accent(paper,accent)));
           continue;
         }
         float step = .47f / page.Points.Length;
@@ -223,8 +278,8 @@ internal static class Storyboard
     }
     catch
     {
-      foreach (object slide in added.AsEnumerable().Reverse())
-        try { if(Untouched(slide,true))((dynamic)slide).Delete(); } catch { /* Never delete on an uncertain read. */ }
+      for(int i=added.Count-1;i>=0;i--)
+        try { if(Removable(added[i],dest.Index+i+1))((dynamic)added[i]).Delete(); } catch { /* Keep on uncertain read. */ }
       throw;
     }
     finally { Marshal.ReleaseComObject(view); }

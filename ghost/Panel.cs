@@ -11,7 +11,8 @@ internal sealed partial class Panel
   private readonly DispatcherTimer poll = new() { Interval = TimeSpan.FromMilliseconds(280) };
   private readonly Card card;
   internal Card Window => card;
-  private bool enabled, reading, writing;
+  internal bool WaitForOffice(int milliseconds)=>worker.Thread.Join(milliseconds);
+  private bool enabled, reading, writing, pauseRequested;
   private long revision, notice;
   private nint self;
   private int cycles;
@@ -33,6 +34,9 @@ internal sealed partial class Panel
       _ = Task.Run(panel.Host);
     }
     application.Run(panel.card);
+    // Let the STA unwind its Office proxies instead of dropping the
+    // background thread as soon as the last WPF window disappears.
+    panel.WaitForOffice(2500);
     GC.KeepAlive(instance);
   }
 
@@ -43,6 +47,11 @@ internal sealed partial class Panel
     {
       started.SetResult(Dispatcher.CurrentDispatcher);
       Dispatcher.Run();
+      // Office proxies created by the observer must be released while
+      // their apartment still exists. Do this once, at shutdown only.
+      GC.Collect();
+      GC.WaitForPendingFinalizers();
+      System.Runtime.InteropServices.Marshal.CleanupUnusedObjectsInCurrentContext();
     })
     { IsBackground = true, Name = "GhostCursor Office" };
     thread.SetApartmentState(ApartmentState.STA);
@@ -102,8 +111,7 @@ internal sealed partial class Panel
         if (command.StartsWith('{')) { await card.Dispatcher.InvokeAsync(() => Receive(command)); continue; }
         if (command == "pause") await card.Dispatcher.InvokeAsync(() =>
         {
-          if(placingSlides){placement.Reset();enabled=false;poll.Stop();}
-          else if(enabled && !writing)Toggle();
+          if(enabled)Toggle();
         });
       }
     }
@@ -117,8 +125,16 @@ internal sealed partial class Panel
 
   private void Toggle()
   {
-    if(placingSlides){placement.Reset();return;}
-    if (writing || connecting) return;
+    if(writing)
+    {
+      // Interrupt at the next guard without tearing down an in-flight
+      // COM call. Complete the pause on the UI thread after it returns.
+      pauseRequested=true;
+      placement.Reset();
+      poll.Stop();
+      return;
+    }
+    if (connecting) return;
     enabled = !enabled; revision++; notice = 0; displayed = null; caption = null;
     ResetWork();
     DropProposal();
@@ -152,8 +168,19 @@ internal sealed partial class Panel
       worker.InvokeAsync(() => { session.Clear(); flow.Clear(); });
       card.LastSession = flow.Decisions.Total > 0 ? flow.Decisions.Summary : null;
       if (profile.StorageError) card.LastSession = "Lernprofil nicht verfügbar · nur diese Sitzung";
+      if(pauseRequested)card.LastSession="Unterbrochen · Bereits eingefügte Inhalte im Ziel prüfen";
+      pauseRequested=false;
       card.Welcome(true);
     }
+  }
+
+  private bool FinishWrite()
+  {
+    writing=placingSlides=false;
+    if(!enabled){card.Close();return false;}
+    if(!pauseRequested)return true;
+    Toggle();
+    return false;
   }
 
   private void Status(string label,Source? sheet=null)
@@ -243,17 +270,18 @@ internal sealed partial class Panel
   {
     if (!enabled || writing || plan != displayed) return;
     writing = true; revision++;
+    long id=placement.Reset();
     Status("Wird eingefügt …");
     bool Focused()
     {
       var foreground = OfficeWindow.GetForegroundWindow();
-      return foreground == plan.To.Window.Handle || foreground == self;
+      return placement.Active(id) && (foreground == plan.To.Window.Handle || foreground == self);
     }
     string outcome;
     try
     {
       await worker.InvokeAsync(() => session.Commit(plan, choice, Focused));
-      outcome = "Eingefügt · " + plan.To.Label;
+      outcome = "Eingefügt · " + plan.To.LabelFor(choice);
     }
     catch
     {
@@ -261,9 +289,9 @@ internal sealed partial class Panel
     }
     await card.Dispatcher.InvokeAsync(() =>
     {
+      if(!FinishWrite())return;
       notice = Environment.TickCount64 + 3500;
-      writing = false;
-      if (enabled) Status(outcome); else card.Close();
+      Status(outcome);
     });
   }
 
@@ -302,7 +330,7 @@ internal sealed partial class Panel
     answers.Answer("Quartal\tUmsatz\nQ1\t12,5\nQ2\t28\nQ3\t19\nQ4\t34");
     answers.Observe(new(2,2,2,Tool.Slides),null,dest);
     var chart = answers.Current!;
-    demo.Present(chart,chart.Options[0],chart.Options[0].Body,"4 Zeilen · 1 Datenreihe · nur lokal\n"+dest.Label,false,false);
+    demo.Present(chart,chart.Options[0],chart.Options[0].Body,"4 Zeilen · 1 Datenreihe · nur lokal\n"+dest.LabelFor(chart.Options[0].Format),false,false);
     demo.Export("../work/ghost-answer.png");
     var session=ParallelPlan.Prepare(new([new(Tool.Browser,example.Text)],new(Look.Editorial,3,true),TaskKind.Deck,true),default);
     session.Note="Den Zeitplan vor der Freigabe mit dem Team abstimmen.";
@@ -312,6 +340,13 @@ internal sealed partial class Panel
     var review=new SlideReview(new(dest with {Document="Energiebericht.pptx"},20,9),SlideReview.Prepare(session),session.Input.Style,120000);
     demo.ReviewPlacement(review,()=>{},()=>{});
     demo.Export("../work/ghost-einfuegen.png");
+    var annual=Selection.Read(new object[,]{{"Testpark","2024 · MWh","2025 · MWh"},
+      {"Nord",30d,44d},{"Süd",52d,48d},{"West",17d,20d}},"A1:C4")!;
+    var compared=ParallelPlan.Prepare(WorkInput.FromOffice(annual,Design.Default)!,default);
+    compared.Follow(Tool.Slides);
+    demo.ReviewPlacement(new(new(dest with {Document="Testpark.pptx"},4,9),SlideReview.Prepare(compared),
+      Design.Default,Environment.TickCount64+120000),()=>{},()=>{});
+    demo.Export("../work/ghost-vergleich.png");
     demo.Offer(new(fake, dest, new Intent().Rank(x), Preview.Prepare(x, Idea.Line)));
     demo.Export("../work/ghost-line.png");
     demo.Offer(new(fake with { Data = y }, dest, new Intent().Rank(y)));

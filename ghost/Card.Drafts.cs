@@ -96,6 +96,43 @@ internal sealed partial class Card
     root.Children.Add(actions);
   }
 
+  private void PlotRows(StackPanel tile,ValuePlot plot,Brush accent)
+  {
+    tile.Children.Add(Label(plot.Category,11,secondary,true));
+    foreach(var item in plot.Rows)
+    {
+      var row=new Grid { Margin=new(0,4,0,3) };
+      foreach(double weight in new[]{.29,.36,.35})
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(weight,GridUnitType.Star) });
+      var label=Label(item.Label,13,TextInk);
+      label.Margin=new(0,0,5,0);
+      row.Children.Add(label);
+      var band=new Grid { Height=9,VerticalAlignment=VerticalAlignment.Center };
+      double start=plot.Origin+Math.Min(0,item.Distance);
+      double width=Math.Abs(item.Distance);
+      foreach(double weight in new[]{start,width,1-start-width})
+        band.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(Math.Max(0,weight),GridUnitType.Star) });
+      if(width>0)
+      {
+        var bar=new Border { Background=item.Distance>0?accent:secondary };
+        Grid.SetColumn(bar,1);
+        band.Children.Add(bar);
+      }
+      var axis=new Border { Width=1,Height=15,Background=secondary,VerticalAlignment=VerticalAlignment.Center,
+        HorizontalAlignment=plot.Origin==1?HorizontalAlignment.Right:plot.Origin==0?HorizontalAlignment.Left:HorizontalAlignment.Center };
+      Grid.SetColumnSpan(axis,3);
+      band.Children.Add(axis);
+      Grid.SetColumn(band,1);
+      row.Children.Add(band);
+      var value=Label(item.Value,13,TextInk,true);
+      value.Margin=new(5,0,0,0);
+      value.TextAlignment=TextAlignment.Right;
+      Grid.SetColumn(value,2);
+      row.Children.Add(value);
+      tile.Children.Add(row);
+    }
+  }
+
   private ScrollViewer PageList(SlidePage[] pages)
   {
     var stack = new StackPanel();
@@ -109,12 +146,13 @@ internal sealed partial class Card
       title.FontFamily = new FontFamily(StyleChoice.Font);
       title.Margin = new(0,7,0,4);
       tile.Children.Add(title);
+      if(p.Plot!=null)PlotRows(tile,p.Plot,accent);
       if (p.Metric is string metric) tile.Children.Add(Label(metric,25,accent,true));
       int number = 0;
       foreach (string line in p.Points)
       {
         var row = new DockPanel { Margin = new(0,5,0,0) };
-        if (p.Metric == null) row.Children.Add(Label($"{++number:00}    ",11,accent,true));
+        if (p.Metric == null && p.Plot == null) row.Children.Add(Label($"{++number:00}    ",11,accent,true));
         row.Children.Add(Label(line,13,secondary));
         tile.Children.Add(row);
       }

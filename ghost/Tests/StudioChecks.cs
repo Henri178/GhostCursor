@@ -9,6 +9,14 @@ internal static class StudioChecks
   {
     Selection data=new(["=1+1","Süd & West"],["Anteil"],new double[,]{{.172},{-.03}},false,true,"B2:B3");
     using var ppt=new ZipArchive(new MemoryStream(ParallelDocuments.ChartSlide(data,Idea.Line,Design.Default,"Test")));
+    using(var chart=ppt.GetEntry("ppt/charts/chart1.xml")!.Open())
+    {
+      var source=XDocument.Load(chart);
+      XNamespace c="http://schemas.openxmlformats.org/drawingml/2006/chart";
+      check(source.Descendants(c+"ser").All(s=>(string?)s.Element(c+"smooth")?.Attribute("val")=="0") &&
+        source.Descendants(c+"showVal").Any(v=>(string?)v.Attribute("val")=="1"),
+        "Kurze Einzelreihe mit direkt beschrifteten Punkten und geraden Linien");
+    }
     using var bytes=new MemoryStream();
     using(var embedded=ppt.GetEntry("ppt/embeddings/data.xlsx")!.Open())embedded.CopyTo(bytes);
     using var workbook=new ZipArchive(bytes,ZipArchiveMode.Read);

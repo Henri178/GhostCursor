@@ -257,6 +257,46 @@ internal static class FieldSlides
       Test("Nur verschobener Titel überlebt den Abbruch",moved && kept && (int)slides.Count==initial+1 &&
         Math.Abs((float)slides[2].Shapes[3].Left-147f)<.1f);
       initial=(int)slides.Count;
+      bool annotated=false,aborted=false;
+      bool AddTextToRule()
+      {
+        if(!annotated && (int)slides.Count>initial && (int)slides[2].Shapes.Count>=3)
+        {
+          slides[2].Shapes[1].TextFrame.TextRange.Text="Eigener Hinweis";
+          annotated=true;
+          return false;
+        }
+        return Active();
+      }
+      try { Storyboard.Insert(first,draft,Design.Default,AddTextToRule); }
+      catch(InvalidOperationException) { aborted=true; }
+      Test("Eigener Text in einer Grafik bleibt beim Abbruch erhalten",annotated && aborted &&
+        (int)slides.Count==initial+1 && (string)slides[2].Shapes[1].TextFrame.TextRange.Text=="Eigener Hinweis");
+      void PreserveEdit(string title,Action<dynamic> edit,Func<dynamic,bool> keptEdit)
+      {
+        int size=slides.Count;
+        bool changed=false,halted=false;
+        bool ChangeSlide()
+        {
+          if(!changed && (int)slides.Count>size && (int)slides[2].Shapes.Count>=3)
+          {
+            edit(slides[2]);
+            changed=true;
+            return false;
+          }
+          return Active();
+        }
+        try { Storyboard.Insert(first,draft,Design.Default,ChangeSlide); }
+        catch(InvalidOperationException) { halted=true; }
+        Test(title,changed && halted && (int)slides.Count==size+1 && keptEdit(slides[2]));
+      }
+      PreserveEdit("Eigener Alternativtext bleibt erhalten",
+        slide=>slide.Shapes[1].AlternativeText="Eigene Beschreibung",
+        slide=>(string)slide.Shapes[1].AlternativeText=="Eigene Beschreibung");
+      PreserveEdit("Eigene Vortragsnotiz bleibt erhalten",
+        slide=>slide.NotesPage.Shapes.Placeholders[2].TextFrame.TextRange.Text="Frage zum Netzausbau",
+        slide=>(string)slide.NotesPage.Shapes.Placeholders[2].TextFrame.TextRange.Text=="Frage zum Netzausbau");
+      initial=(int)slides.Count;
       bool takeover=false,stopped=false;
       bool Adopt()
       {

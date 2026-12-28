@@ -207,7 +207,7 @@ internal sealed partial class Panel
       ? $"PowerPoint · nach Folie {proposal.Office!.Index}" : "Lokaler Entwurf";
     if (choice.Manifest != null) status = "Importliste mit lokalen Dateipfaden";
     if (choice.Meeting != null) status = "Entwurf · keine Einladung";
-    if (proposal.CanInsert(choice)) status += "\n" + proposal.Office!.Label;
+    if (proposal.CanInsert(choice)) status += "\n" + proposal.Office!.LabelFor(choice.Format);
     if (proposal.CanFill(choice)) status += "\nLeeres Feld · " + Flow.Name(proposal.Target.Tool);
     card.Present(proposal, choice, improved ?? choice.Body, status, pending, improved != null);
   }
@@ -243,10 +243,11 @@ internal sealed partial class Panel
     if (writing || !enabled || proposal is not { } p || choice is not { } selected) return;
     if (action == "original") { CancelModel(); ShowDraft(); return; }
     var body = improved ?? selected.Body;
+    long id=placement.Reset();
     bool Focused()
     {
       nint h = OfficeWindow.GetForegroundWindow();
-      return h == p.Target.Handle || h == self;
+      return placement.Active(id) && (h == p.Target.Handle || h == self);
     }
     writing = true; revision++;
     string? outcome = null;
@@ -254,7 +255,8 @@ internal sealed partial class Panel
     {
       if (!await worker.InvokeAsync(() => flow.Valid(p, selected) && Focused() &&
           (p.Target.Handle == self && p.Target.Tool == Tool.Opensky ||
-           Foreground.Inspect(p.Target.Handle, OfficeWindow.Inspect(p.Target.Handle), host, moreApps) == p.Target)))
+           Foreground.Inspect(p.Target.Handle, OfficeWindow.Inspect(p.Target.Handle), host, moreApps) == p.Target)) ||
+         !placement.Active(id))
         throw new InvalidOperationException();
       if (action == "model")
       {
@@ -271,7 +273,7 @@ internal sealed partial class Panel
       }
       else if (action == "fill" && fields && p.CanFill(selected))
       {
-        await worker.InvokeAsync(() => p.Field!.Fill(body, self, () => flow.Valid(p, selected)));
+        await worker.InvokeAsync(() => p.Field!.Fill(body, self, () => placement.Active(id) && flow.Valid(p, selected)));
         outcome = "Textfeld ausgefüllt";
       }
       else if (action == "outlook" && p.CanPreview(selected))
@@ -288,7 +290,7 @@ internal sealed partial class Panel
       else if (action == "insert" && p.CanInsert(selected) && selected.Grid is { } grid && selected.Format is { } format)
       {
         await worker.InvokeAsync(() => Writer.ApplyData(p.Office!,grid,format,()=>Focused() && flow.Valid(p,selected),design));
-        outcome = "Eingefügt · " + p.Office!.Label;
+        outcome = "Eingefügt · " + p.Office!.LabelFor(format);
       }
       else if (action == "insert" && p.CanInsert(selected))
       {
@@ -300,7 +302,7 @@ internal sealed partial class Panel
         var cal = action == "ics";
         var dialog = new SaveFileDialog { FileName = cal ? "Termin.ics" : "GhostCursor.txt",
           Filter = cal ? "Kalenderdatei|*.ics" : "Importliste|*.txt", AddExtension = true };
-        if (dialog.ShowDialog(card) != true) return;
+        if (dialog.ShowDialog(card) != true || !placement.Active(id)) return;
         using var output = new FileStream(dialog.FileName, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         output.Write(Encoding.UTF8.GetBytes(cal ? selected.Meeting!.Ics() : selected.Manifest!));
         outcome = cal ? "Terminentwurf gespeichert" : "Importliste gespeichert";
@@ -313,9 +315,7 @@ internal sealed partial class Panel
     {
       await card.Dispatcher.InvokeAsync(() =>
       {
-        writing = false;
-        if (!enabled) card.Close();
-        else if (outcome != null) { notice = Environment.TickCount64 + 2400; Status(outcome); }
+        if (FinishWrite() && outcome != null) { notice = Environment.TickCount64 + 2400; Status(outcome); }
       });
     }
   }

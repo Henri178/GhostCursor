@@ -1,5 +1,31 @@
 # GhostCursor im Praxistest
 
+## Vorschau 10 · Bearbeiten, unterbrechen und nach dem Öffnen nachmessen
+
+Die folgenden Tests verwenden eigene Dateien unter Windows mit lokalem Desktop-Office. Der zweite Zugriff ist automatisiert. Ein gemeinsam mit einem Menschen bedienter Rechner und andere Office-Versionen bleiben offen.
+
+| Aufgabe | Beobachtung |
+| --- | --- |
+| [Eine Tabelle einfügen](Tests/FieldTables.cs) | Neun Fälle und 18 Prüfungen. Die alte Word-Einfügung konnte eine neu markierte Passage ersetzen. Das feste Dokumentende und die Prüfung jeder Zelle schützen jetzt die Eingabe im Test. Bei einem Konflikt in Word oder PowerPoint blieb die belegte Zelle nach dem Öffnen erhalten. Die nächste blieb leer. |
+| [Eine Serie abbrechen](Tests/FieldSlides.cs) | Die ursprüngliche Prüfung übersah Text in einer Grafik, Alternativtext und Vortragsnotizen. Alle drei Eingriffe blieben im Wiederholungstest erhalten. Eine unberührte Ergänzung wurde entfernt. Die Prüfung umfasst die automatisch eingetragene Foliennummer auf der Notizseite. |
+| [Eine leere Präsentation um ein Liniendiagramm ergänzen](Tests/FieldChart.cs) | Zuerst enthielt die Arbeitsmappe 13, 27, 21 und 33. PowerPoint meldete null Datenpunkte und wechselte einmal das Fenster. Der Import einer vorbereiteten Folie bestand alle 16 Prüfungen. Das Original blieb leer. Die vier Werte, Kategorien, Linienfarbe und Beschriftungen waren vor und nach dem Öffnen korrekt. Kein Fokuswechsel und keine Änderung der Zwischenablage. |
+| [Eine Folienserie im Zielformat öffnen](Tests/FieldPlots.cs) | 15 gerenderte Folien und 69 Prüfungen. Drei separat gespeicherte Serien in 16:9 und zwei Serien in einer dunklen 4:3-Vorlage. Geprüft wurden Werte, Nulllinie, Richtung, Breite, Kontrast, Ränder und Textgröße. Der Test misst die tatsächlich sichtbaren Zeichen. PowerPoint berücksichtigt beim gesamten Absatz auch die unsichtbare Absatzmarke. |
+| [Die Leiste während des Schreibens pausieren](Tests/Program.cs) | Der Klick auf Pause direkt nach der Freigabe wurde früher übergangen. Im wiederholten WPF-Test wechselte die Leiste in den pausierten Zustand und die letzte Zelle blieb leer. |
+
+Der kombinierte [Paralleltest](Tests/FieldParallel.cs) startete zusätzlich die öffentliche Suche nach `wind power Germany`. Ein Durchlauf bestand alle 54 Prüfungen. In weiteren Läufen bestanden die 53 lokalen Prüfungen, während der externe Abruf unter anderem mit HTTP 500, HTTP 503 oder Zeitüberschreitung endete. Diese Läufe gelten insgesamt als fehlgeschlagen. Die Office-Prüfung liest das Ergebnis der unabhängig laufenden Recherche erst zum Schluss, damit ein Netzausfall die übrigen Ergebnisse nicht verdeckt.
+
+Zum Wiederholen die Prüfdatei mit `dotnet build ghost/Tests/GhostChecks.csproj -c Release` erzeugen. In einer freien Testsitzung ohne geöffnete Office-Apps jeweils einen **neuen lokalen Ordner** für die Ausgabe angeben. Die folgenden vier Läufe verwenden keine Recherche.
+
+```powershell
+$checks = ".\ghost\Tests\bin\Release\net10.0-windows\GhostChecks.exe"
+foreach ($test in "tables","slides","chart","plots") {
+  $dir = Join-Path $env:TEMP ("GhostCursor-" + [guid]::NewGuid().ToString("N"))
+  & $checks "--field-$test" $dir
+  if ($LASTEXITCODE -ne 0) { throw "Prüfung fehlgeschlagen · $test" }
+  Write-Output $dir
+}
+```
+
 ## Vorschau 9 · Browser im Vordergrund und getrennte Korrekturen
 
 Der [Office-Test mit aktivem Browser](Tests/BrowserOffice.cs) verwendete eigene Word- und Excel-Instanzen. Der zweite Prozess ergänzte die Notiz der lokalen Übungsseite in vier Schritten. Währenddessen schrieb GhostCursor den bearbeiteten Bericht in einen leeren Absatz und den Status in F3. F4 war inzwischen belegt und blieb unverändert. Der Test kontrollierte Fensterereignisse, Text, Schreibposition, Zwischenablage und die zwei wieder geöffneten Office-Dateien. Er prüfte außerdem, dass der Browser während der Einfügungen weder den Fokus verlor noch eine Formularübermittlung auslöste.
@@ -111,7 +137,7 @@ Im ersten Lauf wechselten Text, Serie und Diagramm die Folie und verloren die Au
 | Abbrechen oder die neu angelegte Folie selbst übernehmen | Die unberührte Ergänzung wurde beim Abbruch zurückgenommen. Die übernommene Folie mit dem eigenen Text blieb bestehen. |
 | Speichern, schließen und erneut öffnen | Alle 20 ursprünglichen Folien und drei native Diagramme blieben erhalten. Zusätzlich wurden die eingebetteten Arbeitsmappen unabhängig gegen die Ausgangsdaten geprüft. |
 
-Die bearbeitete Präsentation bleibt im selben Fenster geöffnet. Für ein Diagramm auf einer **neuen** Folie erzeugt GhostCursor kurz eine lokale Einzelfolie mit der ausgewählten Tabelle und fügt sie in PowerPoint ein. Die Quelldatei wird dabei nicht exportiert. Bei einer bereits leeren Zielfolie kann der bisherige Diagrammweg weiterhin Excel aktivieren.
+Die bearbeitete Präsentation bleibt im selben Fenster geöffnet. Für ein Diagramm auf einer **neuen** Folie erzeugt GhostCursor kurz eine lokale Einzelfolie mit der ausgewählten Tabelle und fügt sie in PowerPoint ein. Die Quelldatei wird dabei nicht exportiert. Der frühere Weg für eine leere Zielfolie konnte Excel aktivieren. Vorschau 10 verwendet auch bei einer leeren Ausgangsfolie den Import auf einer neuen Folie.
 
 Die Eingaben erfolgen über das PowerPoint-Objektmodell. Das misst keine verpassten physischen Anschläge, keine Verzögerung beim Ziehen mit der Maus und keinen Sprachdialog. Die Auswahl wird an Prüfpunkten kontrolliert. Der Test zählt Fensterwechsel während des Vorgangs. Er belegt keine allgemeine Konfliktfreiheit. Rein optische Änderungen an einer inzwischen wieder verlassenen Folie sind durch die Struktur- und Textprüfung nur teilweise erkennbar.
 

@@ -184,7 +184,7 @@ internal sealed partial class Card : Window
     string detail = chosen is Idea.Table or Idea.Points && data.Count > 5 ? $" · Vorschau 5 von {data.Count}" : "";
     string look = proposal.Style is { Look: not Look.Native } s ? " · " + s.Name :
       chosen is Idea.Line or Idea.Bar or Idea.Column ? " · Farben der Präsentation" : "";
-    var target = Label(proposal.To.Label + detail + look, 13, secondary);
+    var target = Label(proposal.To.LabelFor(chosen) + detail + look, 13, secondary);
     target.Margin = new(1, 14, 0, 12); root.Children.Add(target);
     var actions = new DockPanel();
     var discard = Btn("Verwerfen", skip); discard.Margin = new(0, 0, 8, 0);

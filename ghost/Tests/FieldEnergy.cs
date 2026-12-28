@@ -17,13 +17,15 @@ internal static class FieldEnergy
   [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd,out int pid);
   internal static void Front(OfficeWindow window)
   {
+    if(OfficeWindow.Inspect(window.Handle)!=window) throw new Exception("Window owner changed");
     if(OfficeWindow.GetForegroundWindow()==window.Handle)return;
-    if(OfficeWindow.Inspect(window.Handle)?.Pid!=window.Pid) throw new Exception("Window owner changed");
     SetForegroundWindow(window.Handle);
     if(!SpinWait.SpinUntil(()=>OfficeWindow.GetForegroundWindow()==window.Handle,500))
     {
       var testWindow=System.Windows.Automation.AutomationElement.FromHandle(window.Handle);
-      if(testWindow.Current.ProcessId!=window.Pid || testWindow.Current.ClassName!=(window.App=="POWERPNT"?"PPTFrameClass":"XLMAIN"))
+      string expected=window.App switch { "POWERPNT"=>"PPTFrameClass","WINWORD"=>"OpusApp","EXCEL"=>"XLMAIN",_=>throw new Exception() };
+      if(testWindow.Current.ProcessId!=window.Pid || testWindow.Current.ClassName!=expected ||
+        OfficeWindow.Inspect(window.Handle)!=window)
         throw new Exception("Test window owner changed");
       testWindow.SetFocus();
     }

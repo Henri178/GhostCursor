@@ -161,17 +161,11 @@ internal sealed class ParallelPlan
     if(input.Data is {} grid)
     {
       items.Add(new("Tabelle",TaskKind.ChartTable,input.Sources[0].Text,Data:grid));
+      var comparison=YearComparison.Describe(grid,samples[0].Source.Tool);
       var pages=Enumerable.Range(0,grid.Series).Select(j=>
-      {
-        int low=Enumerable.Range(0,grid.Count).MinBy(i=>grid.Values[i,j]);
-        int high=Enumerable.Range(0,grid.Count).MaxBy(i=>grid.Values[i,j]);
-        string At(int i) => grid.Labels[i]+"   "+grid.Format(grid.Values[i,j]);
-        return new SlidePage(samples[0].Source.Tool,grid.Keys[j],
-          grid.Values[low,j]==grid.Values[high,j] ? [$"Alle {grid.Count} Werte   {grid.Format(grid.Values[low,j])}"] :
-          ["Minimum   "+At(low),"Maximum   "+At(high),$"Basis   {grid.Count} Zeilen"]);
-      }).ToArray();
-      if(YearComparison.Describe(grid,samples[0].Source.Tool) is {} comparison)
-        pages=[comparison,..pages];
+        ValuePlot.Series(grid,j,samples[0].Source.Tool,grid.Series==1 || comparison!=null)).ToArray();
+      if(pages.Any(p=>p.Plot==null))pages=pages.Select(p=>p with { Plot=null }).ToArray();
+      if(comparison!=null)pages=[comparison,..pages];
       string summary=string.Join("\n\n",pages.Select(p=>p.Text));
       items.Add(new("Folien",TaskKind.Deck,summary,pages));
       items.Add(new("Bericht",TaskKind.Brief,"Auswertung · "+grid.Category+"\n\n"+summary));

@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.9 für Windows
+# GhostCursor 0.6.0-preview.10 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -7,6 +7,28 @@ Für den lokalen Test brauchst du Windows x64 und die .NET 10 Desktop Runtime. B
 Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
 
 ## Neu in dieser Vorschau
+
+### Eine Tabelle als Folienvergleich zeigen
+
+Markiere in Excel die Überschriften und Zahlen gemeinsam. Wechsle zu PowerPoint, öffne **Parallel** und wähle **Folien**. Bei zwei aufeinanderfolgenden Jahren mit derselben Einheit zeigt GhostCursor die Differenzen. Der vorläufige oder endgültige Stand bleibt beim zugehörigen Jahr. Anteile mit Excel-Prozentformat werden in Prozentpunkten verglichen.
+
+| Testpark | 2024 · MWh | 2025 · MWh |
+| --- | ---: | ---: |
+| Nord | 30 | 44 |
+| Süd | 52 | 48 |
+| West | 17 | 20 |
+
+<img src="Vergleich.png" width="270" alt="Vorschau der drei Standorte vor der Freigabe"> <img src="Vergleich-Folie.png" width="510" alt="Die in PowerPoint eingefügte Vergleichsfolie auf einem dunklen Folienmaster">
+
+Die erste Folie zeigt +14,0, −4,0 und +3,0 MWh. Die beiden Jahresfolien teilen sich einen Maßstab. Prüfe Beschriftungen und Zahlen in der Vorschau, bevor du die Serie exportierst oder in PowerPoint einfügst. Die Balken und Texte lassen sich einzeln bearbeiten. Sie haben keine Live-Verbindung zur Quelldatei. Die Grafik eignet sich für zwei bis sechs Zeilen mit kurzen, eindeutigen Beschriftungen. Für lange Texte, unklare Skalen oder sehr kleine Balken bleibt die Zusammenfassung erhalten.
+
+Für ein **natives Diagramm** mit eingebetteter Arbeitsmappe wähle direkt in der Datenvorschau **Linie**, **Balken** oder **Säulen**. Prüfe die angezeigte Foliennummer. GhostCursor fügt das Diagramm auf einer **neuen Folie hinter der aktuellen** ein, auch wenn die aktuelle Folie leer ist. Dadurch musst du beim Einfügen keine Excel-Hilfsmappe bedienen. Kurze einzelne Linienreihen können Werte direkt an den Messpunkten zeigen.
+
+### Beim Einfügen anhalten
+
+**Pause** unterbricht einen laufenden Auftrag am nächsten Prüfpunkt. Eine bereits übergebene Office-Aktion kann noch fertig werden. Prüfe vor einem neuen Versuch den Stand im Dokument. Eine angefangene Tabelle bleibt erhalten. GhostCursor prüft die nächste Zelle vor dem Schreiben und stoppt, wenn sie belegt ist. Sobald du eine neue Folie selbst bearbeitest, können auch Teile einer angefangenen Serie stehen bleiben.
+
+## Seit Vorschau 9
 
 ### Lokale Texte korrigieren
 
@@ -108,7 +130,7 @@ Die Befehle wählen nur eine Position oder brechen ab. Es gibt keine Sprachfreig
 
 **In derselben Präsentation weiterarbeiten.** Wähle eine bereits befüllte Folie als Einfügestelle und bestätige den Vorschlag. Bei einer neuen Folie springt GhostCursor anschließend nicht mehr zum Ergebnis. Die neue Diagrammfolie enthält ein bearbeitbares PowerPoint-Diagramm mit eingebetteter Arbeitsmappe. Bei einer Folienserie kannst du nach Beginn der Einfügung an einer anderen bestehenden Folie im selben Fenster weiterarbeiten. Übernimmst du eine gerade entstehende Folie, stoppt die Serie bei der nächsten Prüfung.
 
-Für den ersten Versuch eignet sich eine eigene Testpräsentation mit mehreren Folien. Auf einer **leeren** Zielfolie nutzt die Diagrammfunktion weiterhin Excel im Vordergrund. Wähle eine befüllte Folie, wenn du diesen Fensterwechsel vermeiden willst. Bei Umbauten der Folienreihenfolge, einem Fensterwechsel oder einer Fehlermeldung prüfe vor dem nächsten Versuch, was bereits eingefügt wurde.
+Für den ersten Versuch eignet sich eine eigene Testpräsentation mit mehreren Folien. Bei Umbauten der Folienreihenfolge, einem Fensterwechsel oder einer Fehlermeldung prüfe vor dem nächsten Versuch, was bereits eingefügt wurde.
 
 ## Seit Vorschau 3
 
