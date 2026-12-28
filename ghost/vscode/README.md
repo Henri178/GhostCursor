@@ -16,6 +16,15 @@ Mit dieser Erweiterung kannst du in einem lokalen Dokument weiterschreiben, wäh
 
 Wähle ab Version 0.2 **GhostCursor: Zeile auch bei Tabwechsel vormerken**. Damit kannst du in bis zu vier geöffneten Dokumenten je eine Stelle vormerken. Nutze beim Warten je einen eigenen Ordner. Für **Text prüfen** kehrst du zum ursprünglichen Tab zurück. Nach dem Öffnen der Vorschau beendet ein erneuter Wechsel den Vorgang.
 
+## Vier Vormerkungen im Blick behalten
+
+Ab Version 0.4 öffnet **GhostCursor: Vormerkungen verwalten** eine Liste mit Zieldokument, Zeile und aktuellem Stand. Bei mehreren Vormerkungen erreichst du sie auch über die Anzahl in der Statusleiste. Die Liste zeigt an, welche Dokumente auf einen Export warten und welche schon bereit sind.
+
+- Wähle eine Vormerkung und **Diese Vormerkung abbrechen**, um genau diesen Auftrag zu beenden. Dein Arbeitsdokument bleibt aktiv. Die exportierte Datei bleibt erhalten.
+- Für ein sichtbares Ziel kannst du **Text prüfen** oder **Text im zweiten Editor prüfen** wählen. Vor der Übernahme erscheint die vollständige Textvorschau. Die Listenauswahl allein fügt nichts ein.
+- Bei einem ausgeblendeten Ziel kannst du die Vormerkung beenden. Zum Einfügen öffne die Zielansicht und setze den Cursor in eine andere Zeile.
+- Eine geänderte Position, ein neuer Export, eine inzwischen geöffnete Prüfung oder der Ablauf der Frist machen eine alte Listenauswahl ungültig. Wenn du eine neue Dateiauswahl abbrichst, bleibt eine noch gültige frühere Vormerkung bestehen.
+
 ## Im zweiten Editor einfügen
 
 Ab Version 0.3 kannst du rechts an deinen Notizen arbeiten und links einen Bericht ergänzen. Beide Dokumente müssen im selben VS-Code-Fenster sichtbar sein.

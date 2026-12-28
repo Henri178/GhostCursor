@@ -62,13 +62,15 @@ Der Windows-Adapter stellt die Datei bereit. Die [optionale Erweiterung](vscode/
 
 Die getrennte Prüfung mit `previewBeside` ist für ausdrücklich tabübergreifende Vormerkungen vorgesehen. Sie bindet den aktiven Editor und die sichtbare Zielansicht in einer anderen Gruppe. Die Zusage gilt einmal für diese Kombination. Ein Wechsel, eine weitere Zielansicht oder ein belegtes Ziel beendet die Prüfung. `TextEditor.edit` erhält die Dokumentversion. Die Erweiterung öffnet das Ziel nicht erneut und speichert keine Datei.
 
-Für den lokalen Test in einer eigenen VS-Code-Instanz zuerst `dotnet build ghost/Tests/GhostChecks.csproj -c Release` ausführen. Der [Integrationstest](Tests/editor.cjs) verwendet den echten Windows-Dateiadapter, ungespeicherte Testdokumente und zwei temporäre Dateien. Er ruft die Einfügungslogik direkt auf. Die Bestätigung im modalen Dialog bleibt eine manuelle Prüfung.
+Die [Auftragsverwaltung](vscode/extension.js) nimmt beim Öffnen der Liste je Vormerkung eine Momentaufnahme. Vor der Auswahl und vor dem Auslösen der Aktion vergleicht sie die Identität des Vorgangs, Dokumentversion, Zeile, Quelle, Frist und Prüfstatus. Eine neue Dateiauswahl ersetzt einen bestehenden Auftrag erst nach erfolgreicher Auswahl. Die [Dialogtests](../test/ghost-editor.test.js) spielen verspätete Antworten und Abbrüche durch.
+
+Für den lokalen Test in einer eigenen VS-Code-Instanz zuerst `dotnet build ghost/Tests/GhostChecks.csproj -c Release` ausführen. Der [Integrationstest](Tests/editor.cjs) verwendet den echten Windows-Dateiadapter, ungespeicherte Testdokumente und zwei temporäre Dateien. Er ruft die Einfügungslogik direkt auf. Für die Liste werden nur die beiden Auswahldialoge durch Testantworten ersetzt. Die Bestätigung im modalen Dialog bleibt eine manuelle Prüfung.
 
 ```powershell
 $testRoot = Join-Path $env:TEMP ([guid]::NewGuid().ToString("N"))
 $extension = (Resolve-Path ghost/vscode).Path
 $tests = (Resolve-Path ghost/Tests/editor.cjs).Path
-code.cmd --new-window --disable-extensions --user-data-dir "$testRoot/profile" --extensions-dir "$testRoot/extensions" --extensionDevelopmentPath="$extension" --extensionTestsPath="$tests"
+code.cmd --verbose --disable-updates --new-window --disable-extensions --user-data-dir "$testRoot/profile" --extensions-dir "$testRoot/extensions" --extensionDevelopmentPath="$extension" --extensionTestsPath="$tests"
 ```
 
 Zum lokalen Paketbau im Ordner `ghost/vscode` mit installiertem VSCE `vsce package --no-dependencies` verwenden. Die Erweiterung hat keine Laufzeitabhängigkeiten außerhalb von VS Code und Node.js.

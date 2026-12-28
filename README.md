@@ -10,7 +10,7 @@ Die portable Testversion ist unsigniert und benötigt Windows x64 mit der .NET 1
 
 **Im aktuellen Quellcode** kannst du [parallel mit GhostCursor arbeiten](ghost/ENTWICKLUNG.md). Du schreibst weiter, während GhostCursor aus derselben Auswahl Folien, eine Begleitmail und weitere Entwürfe vorbereitet. Diese Änderungen sind noch nicht im Download 0.5.0 enthalten.
 
-**Neu im Entwicklungsstand** · Die [Browser-Erweiterung](ghost/browser/README.md) kann einen geprüften Bericht in einen anderen Tab einfügen, während du in einem weiteren Tab oder in Word weiterschreibst. Die [Erweiterung für VS Code](ghost/vscode/README.md) unterstützt ein zweites sichtbares Dokument. Die [Praxistests](ghost/PRAXISTEST.md) beschreiben den Ablauf, die Konfliktfälle und die Grenzen. Beide Erweiterungen sind optional und separat zu installieren.
+**Neu im Entwicklungsstand** · Die [Browser-Erweiterung](ghost/browser/README.md) kann einen lokal korrigierten Bericht zwischen zwei vorhandene Absätze einfügen, während du in einem anderen Tab oder in Word weiterschreibst. Die [Erweiterung für VS Code](ghost/vscode/README.md) zeigt bis zu vier Vormerkungen und kann ein zweites sichtbares Dokument ergänzen. Unter **Gedächtnis** kannst du deine Lernprofile ansehen und einzeln löschen. Die [Praxistests](ghost/PRAXISTEST.md) beschreiben den Ablauf und die Grenzen. Beide Erweiterungen sind optional und separat zu installieren.
 
 <img src="ghost/Start.png" width="340" alt="GhostCursor mit Einstellungen"> <img src="ghost/Vorschlag.png" width="340" alt="Vorschau eines Diagramms">
 

@@ -1,5 +1,13 @@
 # GhostCursor im Praxistest
 
+## VS Code 0.4.0 · Mehrere offene Dokumente
+
+Die gebaute VSIX wurde mit einem separaten Profil und einem eigenen Erweiterungsordner installiert. Die installierten Skripte und die Anleitung stimmten nach Vereinheitlichung der Zeilenenden mit dem Quellcode überein. Das Manifest enthielt zusätzlich die von VS Code erzeugten Installationsdaten. Der [Editor-Test](Tests/editor.cjs) lud die installierte Erweiterung und beendete alle 21 Prüfungen erfolgreich.
+
+Vier offene Testdokumente hatten gleichzeitig eine vorgemerkte Zeile. Nach dem Abbruch des zweiten Eintrags blieben die anderen drei, der aktive Editor und seine Auswahl erhalten. Eine Änderung oberhalb der vorgemerkten Zeile während der Auswahl verschob das Ziel und sperrte die alte Auswahl. In zwei nebeneinander geöffneten Dateien wurden eigene Notizen und ein Bericht gleichzeitig ergänzt. Erst nach getrenntem Speichern durch den Test standen die Beiträge auf der Festplatte.
+
+Die Dokumente und Editorgruppen liefen in VS Code. Die Antworten der beiden Auswahldialoge der Auftragsliste wurden im Test vorgegeben. Die [Dialogtests](../test/ghost-editor.test.js) prüfen sieben Abläufe einschließlich verspäteter Auswahl, Ordnerkonflikt und Ersetzen einer Vormerkung. Die manuelle Bedienung des Bestätigungsdialogs bleibt separat zu prüfen.
+
 ## Browser 0.3.0 · Einen vorhandenen Entwurf ergänzen
 
 Zwei getrennte lokale Paketbauten haben dieselbe ZIP-Datei erzeugt. Der [Browsertest](Tests/browser.cjs) hat die entpackten Dateien mit den Quellen verglichen. 82 Prüfungen liefen mit einer lokalen Übungsseite im sichtbaren Chromium für Tests. Die Eingaben wurden über die Testverbindung dieses eigenen Browserprozesses ausgelöst.

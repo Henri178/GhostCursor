@@ -32,16 +32,21 @@ async function run() {
     const { Transfer } = require(
       path.join(extension.extensionPath, "transfer.js"),
     );
+    const { manageJobs } = require(
+      path.join(extension.extensionPath, "extension.js"),
+    );
     const commands = await vscode.commands.getCommands();
     for (const action of [
       "reserve",
       "reserveAcross",
       "review",
       "reviewBeside",
+      "manage",
       "cancel",
     ])
       assert(commands.includes("ghostcursor." + action));
-    console.log("OK Erweiterung aktiv, fünf Befehle verfügbar");
+    await vscode.commands.executeCommand("ghostcursor.manage");
+    console.log("OK Erweiterung aktiv, sechs Befehle verfügbar");
     cursor(1);
     let resolve;
     const ready = new Promise((done) => {
@@ -290,6 +295,90 @@ async function run() {
     assert.equal(targetDoc.lineAt(1).text, "");
     assert.equal(third.getText(), "Andere Datei");
     console.log("OK Verdecktes Ziel beendet die Prüfung");
+
+    // The documents and anchors are real. Replace only the two picker
+    // responses so no simulated system keystrokes or approvals are needed.
+    const live = new Map();
+    const stopOnly = () => assert.fail("Kein Textauftrag beim Abbrechen");
+    const reservations = [];
+    try {
+      for (let i = 0; i < 4; i++) {
+        const sample = await vscode.workspace.openTextDocument({
+          content: "Ort " + i + "\n\nArbeitsstand",
+          language: "plaintext",
+        });
+        const view = await ui.showTextDocument(sample, { preview: false });
+        view.selection = new vscode.Selection(1, 0, 1, 0);
+        const queued = new Transfer(
+          view,
+          (item) => {
+            if (item.closed) live.delete(item.document);
+          },
+          true,
+        );
+        queued.setFile(source);
+        live.set(sample, queued);
+        reservations.push(queued);
+      }
+      const current = ui.activeTextEditor;
+      const before = current.document.getText();
+      const selection = current.selection;
+      let step = 0;
+      const chooser = {
+        get activeTextEditor() {
+          return ui.activeTextEditor;
+        },
+        showQuickPick: async (rows) => {
+          if (step++ === 0) {
+            assert.equal(rows.length, 4);
+            assert.equal(rows[1].label, reservations[1].document.fileName);
+            return rows[1];
+          }
+          return rows.find((row) => row.action === "cancel");
+        },
+        setStatusBarMessage: () => {},
+      };
+      await manageJobs(chooser, live, stopOnly);
+      assert.equal(live.size, 3);
+      assert.deepEqual(
+        reservations.map((item) => !!item.closed),
+        [false, true, false, false],
+      );
+      assert.equal(ui.activeTextEditor, current);
+      assert.equal(current.document.getText(), before);
+      assert(current.selection.isEqual(selection));
+      console.log(
+        "OK Vier echte Dokumente, nur die zweite Vormerkung verworfen, aktiver Editor bleibt stehen",
+      );
+      let changed = false;
+      await manageJobs(
+        {
+          ...chooser,
+          activeTextEditor: current,
+          showQuickPick: async (rows) => {
+            assert(
+              await current.edit((edit) =>
+                edit.insert(new vscode.Position(0, 0), "Zusatz\n"),
+              ),
+            );
+            return rows.at(-1);
+          },
+          setStatusBarMessage: () => {
+            changed = true;
+          },
+        },
+        live,
+        stopOnly,
+      );
+      assert(changed && live.size === 3);
+      assert.equal(reservations[3].line, 2);
+      assert.equal(current.document.lineAt(2).text, "");
+      console.log(
+        "OK Änderung während der Auswahl sperrt die alte Zeile und erhält die neue Position",
+      );
+    } finally {
+      for (const item of reservations) item.stop();
+    }
 
     // Exercise two real files, including edits sent to both groups in the
     // same turn. Nothing is saved by the transfer itself.

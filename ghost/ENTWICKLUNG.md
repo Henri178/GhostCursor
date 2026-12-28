@@ -119,6 +119,8 @@ Mit **Textziel prüfen** kannst du bei aktivierter Feldübergabe ein fokussierte
 
 Mit der [optionalen VS-Code-Erweiterung](vscode/README.md) kannst du vor dem Export eine leere Zeile im offenen Dokument reservieren. Wähle **GhostCursor: Leere Zeile vormerken → Auf nächsten Export warten** und den Zielordner. Schreibe im selben Dokument weiter. Speichere aus GhostCursor eine neue Datei wie **GhostCursor - Bericht.txt** in diesen Ordner. In VS Code prüfst du den Text über die Statusleiste und bestätigst die Einfügung. Das Zeitfenster beträgt zwei Minuten. Die Freigabe für die Datei und die für den Editor gelten jeweils für einen Vorgang.
 
+Mit **GhostCursor: Zeile auch bei Tabwechsel vormerken** kannst du bis zu vier Dokumente vorbereiten. In Version 0.4 zeigt **GhostCursor: Vormerkungen verwalten** die einzelnen Zeilen und den Fortschritt. Du kannst einen Eintrag abbrechen und im aktiven Dokument bleiben. Über die gesonderte Prüfung für den zweiten Editor lässt sich ein sichtbares Nachbardokument ergänzen.
+
 Im Stil **Office** orientiert sich die Folienserie an der Überschrifts- und Textschrift, der Akzentfarbe und dem linken Titelrand des Zielmasters. Sie übernimmt einfarbige, deckende Masterhintergründe und passt die Schriftfarbe an. Bei anderen Hintergründen verwendet sie Weiß. Grafiken aus dem Master sind ausgeblendet. PowerPoints Textmaße helfen bei der Prüfung des Platzes.
 
 ## Seit Vorschau 5
