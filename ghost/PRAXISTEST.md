@@ -1,5 +1,33 @@
 # GhostCursor im Praxistest
 
+## Vorschau 8 · Excel-Bericht im Browser, Notizen in Word
+
+Der [Quelltest](Tests/FieldSource.cs) öffnete unter Windows eigene Office-Dokumente. In der Excel-Tabelle **Testpark** änderte er den Jahreswert für Nord von 44 auf 49 MWh. Die Vorschau am gleichen freien Word-Absatz verschwand. Die erneute Auswahl ergab **+19,0 MWh** statt **+14,0 MWh**. Süd blieb bei **−4,0 MWh**. Die Auswahl der separaten Notiz sperrte die alte Freigabe. Der Test las den neuen Bericht nach dem Export wieder ein. Alle zwölf Prüfungen bestanden.
+
+Mit der separat gebauten Browser-Erweiterung 0.1.0 und Chrome for Testing 159 öffnete der [Browsertest](Tests/browser.cjs) eine lokale Übungsseite. Er lud genau diesen Bericht und wählte das erste der zwei Textfelder. Im sichtbaren Browser bestanden 33 Prüfungen, darunter Rückkehr zum Formular, Abbruch, Dateiaustausch, ein zeitversetztes Zurücksetzen durch die Webseite und der Austausch eines Elements mit gleicher ID. Ein Skriptklick im Prüftab genügte nicht zur Freigabe.
+
+Für den Fensterwechsel schrieb ein [zweiter Testprozess](Tests/BrowserWord.cs) in sechs Schritten einen Satz in ein neues Word-Dokument. In einem Lauf kam das Eingabeereignis im inaktiven Formular 401 Millisekunden nach dem ersten abgeschlossenen Schritt und vor dem letzten Schritt bei 1.682 Millisekunden an. Word blieb bei den Kontrollen vorn. Die Übungsseite meldete genau eine Eingabe, keinen Fokuswechsel zurück zum Formular und keinen Versand. Der Bericht stimmte vollständig, die Notiz „Rückfrage“ blieb unangetastet.
+
+Der Test verwendet automatisierte Änderungen in echtem Word. Er belegt weder eine manuelle Eingabe durch einen Menschen noch das Verhalten fremder Webseiten, anderer Browser oder anderer Office-Versionen. Die Webseite kann Eingaben später selbst ändern oder versenden.
+
+### Ablauf wiederholen
+
+Unter Windows mit Desktop-Office, .NET 10 SDK, Node.js 24 und einer lokalen Kopie von Chrome for Testing mit Unterstützung für `Extensions.triggerAction`. Verwende eine eigene Testsitzung ohne geöffnetes Word. Die beiden sichtbaren Schritte wechseln zwischen den eigenen Testfenstern. Eine neue lokale Ablage und ein neues Browserprofil sind Teil des Tests.
+
+```powershell
+dotnet build ghost/Tests/GhostChecks.csproj -c Release
+$checks = (Resolve-Path ghost/Tests/bin/Release/net10.0-windows/GhostChecks.exe).Path
+$sample = Join-Path ([IO.Path]::GetTempPath()) ("Testpark-" + [guid]::NewGuid().ToString("N"))
+& $checks --field-source $sample
+if ($LASTEXITCODE -ne 0) { throw "Excel-Prüfung fehlgeschlagen" }
+$env:GHOST_OFFICE_SAMPLE = Join-Path $sample "GhostCursor - Bericht.txt"
+$env:GHOST_CHROMIUM = (Resolve-Path 'C:/Test/Chrome/chrome.exe').Path
+node ghost/Tests/browser.cjs
+node ghost/Tests/browser.cjs --visible --word
+```
+
+Passe den Beispielpfad zu Chrome for Testing an. Ohne `GHOST_OFFICE_SAMPLE` erzeugt der Test einen kurzen eigenen Export. Mit `GHOST_BROWSER_DIR` lässt sich der entpackte Ordner aus dem [Paketbau](ADAPTER.md#erweiterungen-lokal-bauen) prüfen. Vor dem Start vergleicht der Test die enthaltenen Programmdateien mit dem lokalen Quellstand. Er verwendet ausschließlich den eigenen Browser über eine private Pipe. Der Übungsserver lauscht nur auf der lokalen Loopback-Adresse.
+
 ## VS Code mit zwei sichtbaren Editoren und Erweiterung 0.3.0
 
 Im getrennten Testprofil von VS Code 1.150.0 unter Windows bestanden 19 Prüfungen mit der installierten Erweiterung. Der [Test](Tests/editor.cjs) schickte gleichzeitig eine Ergänzung an die aktiven Notizen und den freigegebenen Bericht an die zweite sichtbare Datei. Die Notizen blieben aktiv. Auf der Festplatte waren beide Originale unverändert, bis der Test die zwei Dokumente gesondert speicherte. Nach dem Schließen wurden beide Texte erneut gelesen.

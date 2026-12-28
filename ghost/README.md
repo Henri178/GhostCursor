@@ -1,5 +1,7 @@
 # GhostCursor 0.5.0 für Windows
 
+Für den aktuellen Quellcode siehe die [Anleitung zur Vorschau](ENTWICKLUNG.md), die [optionale Browser-Erweiterung](browser/README.md) und die [Praxistests](PRAXISTEST.md). Diese Seite beschreibt den bisherigen Download.
+
 Starte **GhostCursor-Opensky-x64.exe** unter Windows x64 mit der .NET 10 Desktop Runtime. Die portable Testversion ist unsigniert. Beende eine bereits laufende Opensky-Instanz zuerst über das Tray. Die App verwendet dein bisheriges Opensky-Profil. Der Assistent und die Vorschläge laufen in getrennten Prozessen mit gemeinsamem Start, Tray und Beenden. Ein Klick auf das blaue Logo öffnet den Assistenten. Über **GhostCursor** im Tray kommst du zurück. Das X der GhostCursor-Leiste beendet beide Teile.
 
 <img src="Start.png" width="360" alt="Start mit ausgeschalteter automatischer Übermittlung"> <img src="Quellen.png" width="360" alt="Geöffnete Einstellungen zu Datenquellen und Gedächtnis">

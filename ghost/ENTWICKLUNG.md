@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.7 für Windows
+# GhostCursor 0.6.0-preview.8 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -7,6 +7,20 @@ Für den lokalen Test brauchst du Windows x64 und die .NET 10 Desktop Runtime. B
 Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
 
 ## Neu in dieser Vorschau
+
+### Einen Bericht ins Browserformular einfügen
+
+Die [Browser-Erweiterung](browser/README.md) arbeitet mit einer Textdatei aus **Parallel → Speichern unter … → Editor (*.txt)**. Klicke in ein leeres mehrzeiliges Feld und öffne dann die Erweiterung. Im Prüftab siehst du die Website, die Feldbezeichnung und nach der Dateiwahl den Text. Du kannst direkt in den anderen Tab einfügen oder **Für Fensterwechsel freigeben** wählen. Dann hast du zwölf Sekunden zum Wechsel in eine andere Anwendung, etwa Word. Ein anderer Tab im selben Fenster beendet die Prüfung.
+
+Die Seite kann auf eine Eingabe sofort reagieren und Daten übertragen. Nutze zuerst das [lokale Übungsformular](browser/README.md#lokale-übung). Die Erweiterung hat eine eigene Freigabe und wird separat installiert. Die Feldübergabe der Windows-Leiste benötigt weiterhin ein fokussiertes Feld.
+
+### Änderungen an der Excel-Quelle
+
+Bei einer laufenden Vorschau in Word oder PowerPoint prüft GhostCursor wiederholt, ob Arbeitsmappe, Blatt, Bereich und Werte noch stimmen. Ändert sich die Quelle, verschwindet die alte Vorschau. Markiere den aktualisierten Bereich neu. Direkt vor dem Festhalten oder Einfügen prüft GhostCursor die Quelle erneut. Die Prüfung verlängert die 45 Sekunden der Vorschau nicht.
+
+Ein bereits festgehaltener Auftrag bleibt eine Kopie. Weitere Änderungen in Excel ersetzen diese Daten nicht automatisch. Prüfe für einen neuen Stand die aktualisierte Auswahl und lege einen eigenen Auftrag an.
+
+## Arbeiten mit mehreren Programmen
 
 ### Im anderen Programm weiterschreiben
 
@@ -95,7 +109,7 @@ Du bereitest eine Präsentation vor und möchtest die Rückmeldung ans Team glei
 
 **Was gleichzeitig läuft** – Du kannst deine Anwendung mit Maus und Tastatur bedienen. Der parallele Auftrag rechnet auf einer Kopie und verwendet weder den Zeiger noch die Zwischenablage. Die Antwort erscheint als eigene Variante. Das gilt für die Parallel-Funktion. Die klassische Desktopsteuerung des Assistenten kann weiterhin Maus und Tastatur beanspruchen.
 
-**Grenzen** – Ein Auftrag mit mehreren lokalen Varianten und einer optionalen KI-Fassung kann gleichzeitig festgehalten werden. Weitere Markierungen verändern diesen Stand nicht. Während die große Ansicht offen ist, ruht die Beobachtung anderer Fenster. Die lokale Auswahl kann von ihrer Quelle abweichen, wenn du dort später etwas änderst. Speichere eigene Ergänzungen vor der Pause. Zweimal **Löschen** verwirft den Auftrag. Das normale Kurzzeitgedächtnis ohne Festhalten bleibt auf 45 Sekunden begrenzt.
+**Grenzen** – Du kannst bis zu vier Aufträge offen halten. Für diese Aufträge ist jeweils eine laufende Modellanfrage insgesamt möglich. Während die große Ansicht offen ist, ruht die Beobachtung anderer Fenster. Speichere eigene Ergänzungen vor der Pause. Zweimal **Löschen** verwirft den gewählten Auftrag. Das normale Kurzzeitgedächtnis ohne Festhalten bleibt auf 45 Sekunden begrenzt.
 
 **Zahlen** – Klicke nach einer stabilen Excel-Markierung auf **Parallel**. GhostCursor bereitet eine Word-Tabelle, eine Präsentation mit den Extremwerten je Datenreihe und eine Mail vor. Für ein natives Diagramm in einer offenen Präsentation nutze den normalen Wechsel zu PowerPoint. Tabellen, verbundene Quellen und Markierungen aus den zusätzlichen Apps bleiben im parallelen Arbeitsbereich lokal.
 

@@ -5,8 +5,7 @@ internal sealed class Session
   internal Design Style { get; set; } = Design.Default;
   internal Preferences Choices { get; init; } = new();
   private Source? sampled;
-  private OfficeWindow? sourceWindow;
-  private long touched, quietUntil;
+  private long touched, quietUntil, nextExcelCheck;
   private Idea[]? prepared;
   private System.Windows.Media.Imaging.BitmapSource? image;
   private void Prepare(Selection data)
@@ -25,21 +24,34 @@ internal sealed class Session
     time()-touched<=45000 ? sampled : null;
   internal WorkInput? PinSheet(Source sheet)
   {
-    if(!ReferenceEquals(sheet,PendingSheet) || !sheet.Matches(sheet.Window.Capture()) ||
-       !ReferenceEquals(sheet,PendingSheet)) return null;
+    if(!ReferenceEquals(sheet,PendingSheet)) return null;
+    if(!Fresh(sheet)) { Clear(); return null; }
+    if(!ReferenceEquals(sheet,PendingSheet)) return null;
     return WorkInput.FromOffice(sheet.Data,Style);
   }
   internal WorkInput? Pin(Suggestion plan)
   {
-    if(!ReferenceEquals(plan,Current) || time()-touched>45000 ||
-       !plan.From.Matches(plan.From.Window.Capture())) return null;
+    if(!ReferenceEquals(plan,Current)) return null;
+    if(!Fresh(plan.From)) { Clear(); return null; }
+    if(!ReferenceEquals(plan,Current)) return null;
     return WorkInput.FromOffice(plan.From.Data,Style);
   }
   internal Session(Func<long>? clock = null) { time = clock ?? (() => Environment.TickCount64); }
 
+  private bool Fresh(Source source)
+  {
+    if (time() - touched > 45000) return false;
+    try { return source.Matches(source.Window.Capture(source)) && time() - touched <= 45000; }
+    catch (System.Runtime.InteropServices.COMException) { return false; }
+    catch (System.Runtime.InteropServices.InvalidComObjectException) { return false; }
+    catch (Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { return false; }
+    catch (InvalidOperationException) { return false; }
+    catch (UnauthorizedAccessException) { return false; }
+  }
+
   internal void Clear()
   {
-    Current = null; sampled = null; sourceWindow = null; prepared = null; image = null; dismissed = null;
+    Current = null; sampled = null; prepared = null; image = null; dismissed = null;
   }
   internal void Skip()
   {
@@ -63,7 +75,6 @@ internal sealed class Session
     {
       Current = null;
       var next = active.Capture();
-      sourceWindow = active;
       if (next == null) { Clear(); return; }
       if (!next.Matches(sampled))
       {
@@ -74,14 +85,19 @@ internal sealed class Session
       touched = time();
       return;
     }
-    if (sampled == null || time() - touched > 45000 || sourceWindow == null) { Clear(); return; }
+    if (sampled == null || time() - touched > 45000) { Clear(); return; }
     if (active.App != "POWERPNT" && active.App != "WINWORD") { Clear(); return; }
     if (prepared == null && time() >= quietUntil) Prepare(sampled.Data);
     if (prepared == null) return;
     var dest = active.Target();
     if (dest == null || dest.Word && sampled.Data.Prose || dest == dismissed || time() < quietUntil) { Current = null; return; }
-    if (Current?.To == dest) return;
-    if (!sampled.Matches(sourceWindow.Capture())) { Clear(); return; }
+    // Only the visible, live Excel preview polls. Neither extend its lifetime
+    // nor replace a reviewed selection with new data in the background.
+    bool sameTarget = Current?.To == dest;
+    if (sameTarget && (sampled.Window.App != "EXCEL" || time() < nextExcelCheck)) return;
+    if (!Fresh(sampled)) { Clear(); return; }
+    nextExcelCheck = time() + 1000;
+    if (sameTarget) return;
     Current = new(sampled, dest, dest.Word ? intent.Rank(sampled.Data, true) : prepared, dest.Word ? null : image, Style);
   }
 
@@ -89,7 +105,7 @@ internal sealed class Session
   {
     if (Current == null || Current != plan || !plan.Options.Contains(chosen) || time() - touched > 45000) throw new InvalidOperationException("Vorschlag abgelaufen");
     Clear();
-    if (!focused() || !plan.From.Matches(plan.From.Window.Capture()) || plan.To != plan.To.Window.Target() || !focused())
+    if (!focused() || !Fresh(plan.From) || plan.To != plan.To.Window.Target() || time() - touched > 45000 || !focused())
       throw new InvalidOperationException("Auswahl oder Ziel geändert");
     Writer.Apply(plan, chosen, focused);
     if (!plan.To.Word)

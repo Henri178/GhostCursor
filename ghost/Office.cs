@@ -60,8 +60,9 @@ internal record OfficeWindow(nint Handle, int Pid, long Started, string App, str
     return result;
   }
 
-  internal virtual Source? Capture()
+  internal virtual Source? Capture(Source? expected = null)
   {
+    if (expected != null && expected.Window != this) return null;
     dynamic view = Bind();
     try
     {
@@ -77,6 +78,12 @@ internal record OfficeWindow(nint Handle, int Pid, long Started, string App, str
       dynamic cell = view.Selection;
       if ((int)cell.Areas.Count != 1 || (int)cell.Rows.Count > 41 || (int)cell.Columns.Count > 6 && (int)cell.Rows.Count != 1 ||
           (int)cell.Columns.Count > 40 || (int)cell.Count<2 || cell.MergeCells is not false) return null;
+      // Rechecking a live preview must not read the contents of a new selection.
+      // Bind the address and workbook to the same range used for Value2.
+      dynamic sheet = cell.Worksheet;
+      string document = (string)sheet.Parent.FullName, name = (string)sheet.Name;
+      string address = ((string)cell.Address).Replace("$", "");
+      if (expected != null && !expected.At(document, name, address)) return null;
       // EntireRow.Hidden can report false for a mixed multi-row selection.
       // Compare visible coverage before reading any values, including filtered rows.
       try
@@ -87,7 +94,6 @@ internal record OfficeWindow(nint Handle, int Pid, long Started, string App, str
       catch(COMException) { return null; }
       object? data = cell.Value2;
       if (data is not object[,] grid) return null;
-      string address = ((string)cell.Address).Replace("$", "");
       bool dates = grid.GetLength(1) > 1 && cell.Columns[1].NumberFormat is string format &&
           Regex.IsMatch(format, @"(?:yy|dd|mmm)", RegexOptions.IgnoreCase);
       var parsed = Selection.Read(grid,address,false,dates);
@@ -102,7 +108,7 @@ internal record OfficeWindow(nint Handle, int Pid, long Started, string App, str
         for(int j=firstCol;j<=cols;j++)
         {
           int firstRow=rows==1 ? 1 : rows-parsed.Count+1;
-          dynamic body=cell.Worksheet.Range[cell.Cells[firstRow,j],cell.Cells[rows,j]];
+          dynamic body=sheet.Range[cell.Cells[firstRow,j],cell.Cells[rows,j]];
           if(body.NumberFormat is not string fmt) return null;
           bool isPercent=Regex.Replace(fmt, @"""[^""]*""|\\.", "").Contains('%');
           if(percent!=null && percent!=isPercent) return null;
@@ -110,7 +116,14 @@ internal record OfficeWindow(nint Handle, int Pid, long Started, string App, str
         }
         parsed=parsed with { Percent=percent==true };
       }
-      return new(this, (string)view.ActiveSheet.Parent.FullName, (string)view.ActiveSheet.Name, parsed);
+      if (expected != null)
+      {
+        dynamic current = view.Selection;
+        if (!ReferenceEquals((object)current.Worksheet, (object)sheet) ||
+            !expected.At((string)sheet.Parent.FullName, (string)sheet.Name,
+              ((string)current.Address).Replace("$", ""))) return null;
+      }
+      return new(this, document, name, parsed);
     }
     finally { Marshal.ReleaseComObject(view); }
   }
@@ -152,6 +165,8 @@ internal record OfficeWindow(nint Handle, int Pid, long Started, string App, str
 
 internal sealed record Source(OfficeWindow Window, string Document, string Sheet, Selection Data)
 {
+  internal bool At(string document, string sheet, string range) =>
+    Document == document && Sheet == sheet && Data.Range == range;
   internal bool Matches(Source? other) => other != null && Window == other.Window && Document == other.Document &&
       Sheet == other.Sheet && Data.Same(other.Data);
 }

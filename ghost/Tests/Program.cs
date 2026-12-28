@@ -15,7 +15,7 @@ internal static class Check
   [STAThread]
   static int Main(string[] args)
   {
-    if (args is ["--selection" or "--items" or "--field" or "--window-fixture", ..])
+    if (args is ["--selection" or "--items" or "--field" or "--window-fixture" or "--field-source", ..])
       Console.OutputEncoding = new System.Text.UTF8Encoding(false);
     try
     {
@@ -33,6 +33,9 @@ internal static class Check
         return 0;
       }
       if(args is ["--field-edge",var edgeFolder]) return FieldEdge.Run(edgeFolder);
+      if(args is ["--field-source",var sourceFolder]) return FieldSource.Run(sourceFolder);
+      if(args is ["--browser-word",var browser] && int.TryParse(browser,out int ownerId) && ownerId>0)
+        return BrowserWord.Run(ownerId);
       if(args is ["--field-parallel",var parallelFolder]) return FieldParallel.Run(parallelFolder);
       if(args is ["--field-slides",var slidesFolder]) return FieldSlides.Run(slidesFolder);
       if(args is ["--field-mail",var mailFolder]) return FieldMail.Run(mailFolder);
@@ -97,6 +100,7 @@ internal static class Check
       for (int i = 0; i < 4; i++) intent.Learn(x, Idea.Column);
       Expect(intent.Rank(x)[0] == Idea.Column, "Nutzerwahl ändert die Reihenfolge");
       Simulate(x, y);
+      LiveExcel(x);
       FlowChecks.Run(Expect);
       JourneyChecks.Run(Expect);
       StudioChecks.Run(Expect,x,y);
@@ -120,13 +124,87 @@ internal static class Check
   {
     internal Selection? Data;
     internal int Slide = 1;
-    internal override Source? Capture() => Data == null ? null : new(this, "A", "B", Data);
+    internal int Captures;
+    internal Action? BeforeCapture;
+    internal override Source? Capture(Source? expected = null)
+    {
+      Captures++;
+      BeforeCapture?.Invoke();
+      return Data == null ? null : new(this, "A", "B", Data);
+    }
     internal override Destination? Target() => App switch
     {
       "POWERPNT" => new(this, "C", Slide, Slide, 0, false),
       "WINWORD" when Data == null => new(this, "D", 10, 0, 0, false),
       _ => null
     };
+  }
+
+  static void LiveExcel(Selection original)
+  {
+    long now = 0;
+    var session = new Session(() => now);
+    var excel = new Fixture("EXCEL");
+    var deck = new Fixture("POWERPNT");
+    var word = new Fixture("WINWORD");
+    var changed = original with { Values = (double[,])original.Values.Clone() };
+    changed.Values[0, 0]++;
+    Suggestion Show(Fixture target)
+    {
+      excel.Data = original;
+      excel.BeforeCapture = null;
+      session.Observe(excel);
+      now += 280;
+      session.Observe(target);
+      return session.Current ?? throw new Exception("Vorschau fehlt");
+    }
+
+    var plan = Show(deck);
+    Expect(!plan.From.At("anderes Buch","B",original.Range) &&
+      !plan.From.At("A","anderes Blatt",original.Range) && !plan.From.At("A","B","C1:D5"),
+      "Neue Mappe, neues Blatt oder anderer Bereich sperrt die Prüfung");
+    int captures = excel.Captures;
+    now += 200;
+    session.Observe(deck);
+    Expect(excel.Captures == captures, "Keine Excel-Abfrage bei jedem Tick");
+    excel.Data = changed;
+    now += 1000;
+    session.Observe(deck);
+    Expect(!session.Prepared && session.Current == null && session.Pin(plan) == null,
+      "Geänderter Einzelwert entfernt Vorschau auf unveränderter Folie");
+    plan = Show(word);
+    now += 1100;
+    captures = excel.Captures;
+    session.Observe(word);
+    Expect(excel.Captures == captures + 1 && ReferenceEquals(plan, session.Current),
+      "Unveränderte Quelle behält dieselbe Word-Vorschau");
+    excel.Data = changed;
+    Expect(session.Pin(plan) == null && !session.Prepared && session.Current == null,
+      "Festhalten prüft auch innerhalb des Prüfintervalls");
+    Show(deck);
+    excel.BeforeCapture = () => throw new COMException("Excel beschäftigt");
+    now += 1100;
+    session.Observe(deck);
+    Expect(!session.Prepared && session.Current == null, "Abgelehnte Quellenabfrage verwirft die Vorschau");
+    Show(deck);
+    now += 44000;
+    excel.BeforeCapture = () => now += 1200;
+    session.Observe(deck);
+    Expect(!session.Prepared && session.Current == null, "Quelle läuft auch während der erneuten Abfrage ab");
+    Show(deck);
+    captures = excel.Captures;
+    now += 45001;
+    session.Observe(deck);
+    Expect(!session.Prepared && excel.Captures == captures, "Keine Excel-Abfrage nach Ablauf der Vorschau");
+    plan = Show(deck);
+    var snapshot = session.Pin(plan);
+    session.Clear();
+    excel.Data = changed;
+    captures = excel.Captures;
+    now += 1200;
+    session.Observe(deck);
+    Expect(snapshot?.Data?.Same(original) == true && excel.Captures == captures,
+      "Festgehaltene Momentaufnahme bleibt von der Live-Prüfung getrennt");
   }
 
   static void Simulate(Selection x, Selection y)
@@ -146,6 +224,7 @@ internal static class Check
     excel.Data=y;
     Expect(state.PinSheet(pending)==null,"Geänderte Excel-Werte vor paralleler Vorbereitung abweisen");
     excel.Data=x;
+    state.Observe(excel);
     now += 280;
     state.Switching();
     state.Observe(deck);
