@@ -16,7 +16,8 @@ internal static class FieldSource
     Console.WriteLine("OK " + description);
   }
 
-  internal static int Run(string directory)
+  internal static int Run(string directory)=>OfficeFixture.Verify(suite=>Run(suite,directory));
+  private static int Run(OfficeFixture suite,string directory)
   {
     string folder = Path.GetFullPath(directory);
     if (Directory.Exists(folder) || File.Exists(folder) || folder.StartsWith(@"\\") ||
@@ -26,7 +27,7 @@ internal static class FieldSource
     string workbook = Path.Combine(folder, "Testpark.xlsx");
     string output = Path.Combine(folder, "GhostCursor - Bericht.txt");
     var previous = Process.GetProcessesByName("EXCEL").Select(p => p.Id).ToHashSet();
-    dynamic excel = Activator.CreateInstance(Type.GetTypeFromProgID("Excel.Application", true)!)!;
+    dynamic excel = suite.Open("Excel");
     GetWindowThreadProcessId((nint)(int)excel.Hwnd, out int pid);
     Check(pid > 0 && !previous.Contains(pid) && (int)excel.Workbooks.Count == 0, "Eigene Excel-Instanz");
     dynamic? book = null, word = null, doc = null;
@@ -49,7 +50,7 @@ internal static class FieldSource
         "Auswahl im eigenen Excel-Fenster");
 
       if (Process.GetProcessesByName("WINWORD").Length != 0) throw new Exception("Word inzwischen belegt");
-      dynamic created = Activator.CreateInstance(Type.GetTypeFromProgID("Word.Application", true)!)!;
+      dynamic created = suite.Open("Word");
       if ((int)created.Documents.Count != 0) throw new Exception("Word inzwischen belegt");
       word = created;
       doc = word.Documents.Add();
@@ -108,12 +109,10 @@ internal static class FieldSource
       try
       {
         if (doc is {} blank && (string)blank.Content.Text == "\r") blank.Close(0);
-        if (word is {} app && (int)app.Documents.Count == 0) app.Quit(0);
       }
       finally
       {
         if (book != null) book.Close(false);
-        if ((int)excel.Workbooks.Count == 0) excel.Quit();
       }
     }
   }

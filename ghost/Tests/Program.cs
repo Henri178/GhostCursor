@@ -39,7 +39,8 @@ internal static class Check
       if(args is ["--office-browser",var browserOutput]) return BrowserOffice.Run(browserOutput);
       if(args is ["--browser-word",var browser] && int.TryParse(browser,out int ownerId) && ownerId>0)
         return BrowserWord.Run(ownerId);
-      if(args is ["--field-parallel",var parallelFolder]) return FieldParallel.Run(parallelFolder);
+      if(args is ["--field-parallel",var parallelFolder]) return FieldParallel.Run(parallelFolder,true);
+      if(args is ["--field-workspace",var workFolder]) return FieldParallel.Run(workFolder,false);
       if(args is ["--field-slides",var slidesFolder]) return FieldSlides.Run(slidesFolder);
       if(args is ["--field-mail",var mailFolder]) return FieldMail.Run(mailFolder);
       if(args is ["--field-energy",var outFolder]) return FieldEnergy.Run(outFolder);
@@ -111,9 +112,13 @@ internal static class Check
       ParallelChecks.Run(Expect,args.Contains("--artifacts"));
       PlacementChecks.Run(Expect);
       TargetChecks.Run(Expect);
+      LiteratureChecks.Run(Expect);
       if(args.Contains("--parallel-demo")) ParallelChecks.Examples("../work/parallel-beispiel");
       if (args.Contains("--preview")) Panel.RenderSample(x, y);
-      if (args.Contains("--office")) Real(args.Contains("--timer"));
+      if (args.Contains("--office")) return OfficeFixture.Verify(suite=>{
+        Real(suite,args.Contains("--timer"));
+        return 0;
+      });
       return 0;
     }
     catch (Exception e)
@@ -362,11 +367,11 @@ internal static class Check
       Expect(stopped,"Office-Thread der Leiste beendet");
     }
   }
-  static void Real(bool timer)
+  static void Real(OfficeFixture suite,bool timer)
   {
     foreach (string name in new[] { "POWERPNT", "EXCEL", "WINWORD" })
       if (Process.GetProcessesByName(name).Length!=0) throw new Exception("Office belegt. Keine bestehende Sitzung verwenden.");
-    dynamic excel = Activator.CreateInstance(Type.GetTypeFromProgID("Excel.Application", true)!)!;
+    dynamic excel = suite.Open("Excel");
     dynamic? ppt = null, book = null, deck = null, word = null, doc = null;
     try
     {
@@ -375,7 +380,7 @@ internal static class Check
       excel.Visible = true;
       dynamic sheet = book.Worksheets[1];
       sheet.Range["A1:B5"].Value2 = new object[,] { { "Quartal", "Umsatz" }, { "Q1", 13d }, { "Q2", 27d }, { "Q3", 21d }, { "Q4", 33d } };
-      ppt = Activator.CreateInstance(Type.GetTypeFromProgID("PowerPoint.Application", true)!)!;
+      ppt = suite.Open("PowerPoint");
       if ((int)ppt.Presentations.Count != 0) throw new Exception("Andere Präsentation geöffnet");
       deck = ppt.Presentations.Add(-1);
       dynamic slide = deck.Slides.Add(1, 12);
@@ -449,7 +454,7 @@ internal static class Check
       Expect((int)table.Cell(1,1).Shape.Fill.ForeColor.RGB == session.Style.Palette[0] &&
         (int)table.Cell(3,2).Shape.TextFrame.TextRange.ParagraphFormat.Alignment == 3,
         "PowerPoint-Kopfzeile und rechtsbündige Werte");
-      word = Activator.CreateInstance(Type.GetTypeFromProgID("Word.Application", true)!)!;
+      word = suite.Open("Word");
       if ((int)word.Documents.Count != 0) throw new Exception("Anderes Dokument geöffnet");
       doc = word.Documents.Add();
       word.Visible = true;
@@ -555,32 +560,13 @@ internal static class Check
       }
       CloseFixture("Word", () => {
         if (doc != null) doc.Close(0);
-        if (word is not null && (int)word.Documents.Count == 0) word.Quit();
       });
       CloseFixture("PowerPoint", () => {
-        if (deck != null) { deck.Saved = -1; deck.Close(); Marshal.FinalReleaseComObject(deck); }
-        if (ppt is not null && (int)ppt.Presentations.Count == 0 && (int)ppt.ProtectedViewWindows.Count==0)
-        {
-          ppt.Quit();
-          Console.WriteLine("PowerPoint · Testpräsentation geschlossen");
-        }
+        if (deck != null) { deck.Saved = -1; deck.Close(); }
       });
       CloseFixture("Excel", () => {
-        if (book != null) { book.Close(false); Marshal.FinalReleaseComObject(book); }
-        if ((int)excel.Workbooks.Count == 0 && (int)excel.ProtectedViewWindows.Count==0)
-        {
-          excel.Quit();
-          Console.WriteLine("Excel · Testmappe geschlossen");
-        }
+        if (book != null) book.Close(false);
       });
-      // The test owns these local activation proxies. Release nested
-      // objects before the main COM apartment goes away.
-      foreach(object? app in new object?[]{word,ppt,excel})
-        if(app!=null && Marshal.IsComObject(app))Marshal.FinalReleaseComObject(app);
-      GC.Collect();
-      GC.WaitForPendingFinalizers();
-      GC.Collect();
-      GC.WaitForPendingFinalizers();
       if (errors.Count != 0) throw new AggregateException(errors);
     }
   }

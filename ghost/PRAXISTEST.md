@@ -1,5 +1,20 @@
 # GhostCursor im Praxistest
 
+## Vorschau 11 · Von der Excel-Auswahl zum Bericht mit Quellen
+
+Der [Integrationstest](Tests/FieldParallel.cs) verwendet eine eigene Excel-Mappe mit drei Standorten, einen Word-Bericht und eine PowerPoint-Vorlage. Während ein zweiter Testzugriff in Excel schreibt, wird ein freier Absatz in Word ergänzt. Nach dem Wechsel des PowerPoint-Ziels kommen die Folien hinter Folie 2. Anschließend wählt der Test die Fundstellen aus und prüft das Textziel in Word. Der vorab bearbeitete Bericht bleibt erhalten.
+
+| Lauf | Geprüftes Ergebnis |
+| --- | --- |
+| `--field-workspace` | 57 Prüfungen mit ausdrücklich gekennzeichneten Testdaten. Kein Internetabruf. |
+| `--field-parallel` | 58 Prüfungen einschließlich der Suche nach **wind power Germany** und des Abgleichs mit PubMed. Die Recherche wird unabhängig gestartet. Das Schreiben des Quellenblocks bei aktivem Excel änderte den Vordergrund nicht. Nach erneutem Öffnen entsprach der gesamte Word-Text der erwarteten Fassung mit einer zusätzlichen eigenen Notiz und genau einem Quellenblock. |
+| [Ausfall und Abbruch](Tests/LiteratureChecks.cs) | Simulierte HTTP-Fehler, Wartefrist, Umleitung, Zeitüberschreitung und Stopp zwischen zwei Abrufen. Ein im Original zurückgewiesener Satzteil genügte früher als Treffer. Jetzt muss ein ganzer Satz in beiden Abstracts vorkommen. |
+| [Windows-Leiste](Tests/Program.cs) | 318 lokale Prüfungen, 332 im Lauf mit `--office --timer` einschließlich der lokalen Prüfungen. Die Leiste lässt sich nach dem Wechsel auf einen separaten Office-Thread zeichnen und während der Eingabe pausieren. |
+
+Ein früherer Lauf bestand alle 54 Inhaltsprüfungen, doch die Excel-Testinstanz stürzte beim Beenden ab. Die [Testumgebung](Tests/OfficeFixture.cs) überwacht jetzt auch die Prozesshandles der selbst gestarteten Apps. Sie gibt die Office-Objekte auf dem Erzeugerthread frei und prüft die Exitcodes nach dessen Ende. In den beiden oben genannten Berichtsabläufen schlossen Excel, Word und PowerPoint regulär. In einem früheren Folienlauf stoppte die Änderungsprüfung beim zweiten Vorlagenbeispiel. Bei der Wiederholung bestanden alle 69 Prüfungen. Die genaue Ursache dieses einzelnen Stopps blieb offen.
+
+Die Versuche verwenden automatisierte zweite Eingaben. Siehe [Testbefehle und Voraussetzungen](ADAPTER.md#lokal-prüfen).
+
 ## Vorschau 10 · Bearbeiten, unterbrechen und nach dem Öffnen nachmessen
 
 Die folgenden Tests verwenden eigene Dateien unter Windows mit lokalem Desktop-Office. Der zweite Zugriff ist automatisiert. Ein gemeinsam mit einem Menschen bedienter Rechner und andere Office-Versionen bleiben offen.

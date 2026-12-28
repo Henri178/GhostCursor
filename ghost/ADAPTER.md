@@ -34,7 +34,13 @@ Mit PowerShell ab 7.3 im Projektordner erzeugt `./scripts/ghost-addons.ps1 -Outp
 
 `dotnet run --project ghost/Tests/GhostChecks.csproj -c Release` führt die lokalen Prüfungen aus.
 
-Für den Integrationstest müssen Word und PowerPoint geschlossen sein. Der Test legt eine eigene Excel-Instanz an, erzeugt drei neue Beispieldokumente und sendet einmal die festen Suchwörter **wind power Germany** an Europe PMC und die öffentlichen Artikelnummern an PubMed. Nutze einen neuen Ausgabeordner.
+Für den Integrationstest müssen Word, Excel und PowerPoint geschlossen sein. Der Test legt eigene Beispieldokumente an. Er kontrolliert nach der Arbeit auch den Prozessabschluss. Für einen rein lokalen Lauf verwende `--field-workspace` mit einem neuen Ausgabeordner.
+
+```powershell
+dotnet run --project ghost/Tests/GhostChecks.csproj -c Release -- --field-workspace ../work/field/lokal-01
+```
+
+Der folgende Lauf sendet zusätzlich die festen Suchwörter **wind power Germany** an Europe PMC und die öffentlichen Artikelnummern an PubMed. Bei einer kurzen Störung ist eine Wiederholung je Abruf möglich.
 
 ```powershell
 dotnet run --project ghost/Tests/GhostChecks.csproj -c Release -- --field-parallel ../work/field/beispiel-01

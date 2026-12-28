@@ -83,7 +83,8 @@ internal static class FieldPlots
     }
   }
 
-  internal static int Run(string directory)
+  internal static int Run(string directory)=>OfficeFixture.Verify(suite=>Run(suite,directory));
+  private static int Run(OfficeFixture suite,string directory)
   {
     string root=Path.GetFullPath(directory);
     if(Directory.Exists(root) || File.Exists(root) || root.StartsWith(@"\\") || Process.GetProcessesByName("POWERPNT").Length>0)
@@ -94,7 +95,7 @@ internal static class FieldPlots
       {"Photovoltaik",59.7,70.1},{"Wasserkraft",20.4,15.8}},"A5:C11")!;
     var shares=Selection.Read(new object[,]{{"Anteil am Budget","2024 · %","2025 · %"},
       {"Planung",.14,.20},{"Fertigung",.65,.59},{"Logistik",.21,.21}},"A1:C4",true)!;
-    dynamic ppt=Activator.CreateInstance(Type.GetTypeFromProgID("PowerPoint.Application",true)!)!;
+    dynamic ppt=suite.Open("PowerPoint");
     if((int)ppt.Presentations.Count!=0)throw new Exception("PowerPoint belegt");
     dynamic? deck=null;
     try
@@ -152,7 +153,6 @@ internal static class FieldPlots
     finally
     {
       if(deck!=null){deck.Saved=-1;deck.Close();}
-      if((int)ppt.Presentations.Count==0)ppt.Quit();
     }
   }
 }

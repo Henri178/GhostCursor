@@ -38,9 +38,7 @@ internal sealed partial class Panel
     card.Idle("Einfügestelle wird geprüft …");
     try
     {
-      var item=plan.Current;
-      if(expected==Tool.Word && plan.Input.Data!=null && item.Kind!=TaskKind.Brief)
-        item=plan.Items.Single(x=>x.Kind==TaskKind.Brief);
+      var item=plan.TextFor(expected);
       var edition=plan.Edition(item);
       string body=plan.Output(item).Body+(string.IsNullOrWhiteSpace(plan.Note)?"":"\n\n"+plan.Note);
       if(!Drafts.Allowed(body) || string.IsNullOrWhiteSpace(body))throw new InvalidOperationException();

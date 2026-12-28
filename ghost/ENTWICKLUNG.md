@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.10 für Windows
+# GhostCursor 0.6.0-preview.11 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -82,7 +82,7 @@ Die Befehle funktionieren in der Leiste und bei erkannten lokalen Sprachbefehlen
 ### Excel, Word und mehrere Aufträge
 
 1. Markiere in Excel eine zusammenhängende Tabelle mit Beschriftungen und Zahlen. Öffne **Parallel → Bericht**. Du kannst zwischen Tabelle, Bericht, Folien und Mail wechseln. Die Daten entsprechen dem Zeitpunkt der Auswahl.
-2. Setze den Cursor in einen leeren Absatz im Haupttext von Word. Wähle **Textziel prüfen** oder sage **Ghost Word hier**. Bei einer Excel-Quelle wählt dieser Sprachbefehl den Bericht. Prüfe Dokument und Text.
+2. Setze den Cursor in einen leeren Absatz im Haupttext von Word. Wähle **Textziel prüfen** oder sage **Ghost Word hier**. Ist bei einem Excel-Auftrag die Tabelle oder die Folienserie sichtbar, schlägt der Sprachbefehl den Bericht vor. Bei einem Textentwurf bleiben die sichtbare Fassung und auch ausdrücklich gewählte Fundstellen erhalten. Prüfe Dokument und Text.
 3. Schreibe im selben Dokument in einem anderen Absatz weiter. Klicke innerhalb von zwei Minuten auf **Absatz ergänzen**. Ein aktiver, belegter, geschützter oder ausgeblendeter Absatz stoppt den Vorgang. Tabellen und die Änderungsverfolgung werden hier nicht unterstützt.
 4. In Excel wählst du eine einzelne leere, sichtbare Standard- oder Textzelle außerhalb einer Tabelle. Nutze **Textziel prüfen** oder **Ghost Excel hier** und wechsle im selben Blatt in eine andere Zelle. Wähle nur ein Arbeitsblatt aus. Erst **Zelle füllen** schreibt den Text. Der gesamte Text landet in einer einzigen Zelle. Du kannst die Spaltenbreite und den Zeilenumbruch danach selbst einstellen.
 5. Mit **Ghost Vorschau abbrechen** verwirfst du die aktuelle Einfügestelle. Eine neue Vorschau ersetzt die vorherige. Bei einem Konflikt prüfe das Dokument vor einem neuen Versuch. Die Prüfungen und der einzelne Office-Schreibzugriff sind getrennte Schritte. Gleichzeitige Änderungen im letzten Augenblick können unentdeckt bleiben.
@@ -93,7 +93,11 @@ Die Befehle funktionieren in der Leiste und bei erkannten lokalen Sprachbefehlen
 
 Öffne **Literatur · Europe PMC und PubMed**. Gib selbst ein bis sechs Suchwörter ein, etwa **wind power Germany**. Mit **Suchen** übermittelst du die Suchwörter an Europe PMC bei EMBL-EBI. Für die Textprüfung gehen bis zu zehn öffentliche Artikelnummern an PubMed bei NCBI. **Stoppen** verwirft eine laufende Suche. Du kannst währenddessen an einem anderen Auftrag arbeiten. Öffne danach **Fundstellen** für bis zu drei datierte Abstract-Ausschnitte. Pro Auftrag sind drei erfolgreiche Suchen möglich.
 
-Die Suche prüft die Suchwörter im Abstract, die Kennung und das Erstpublikationsdatum. Sie gleicht die Kennung, den Titel und den Belegsatz mit [PubMed](https://pmc.ncbi.nlm.nih.gov/tools/get-metadata/) ab. Das ist eine Kontrolle derselben Veröffentlichung. Ein Treffer fehlt, wenn der Satz abweicht oder der Abgleich scheitert. Zwei verschiedene Auszüge mit gegenläufigen englischen Begriffen können einen nummerierten Prüfhinweis auslösen. Prüfe im Original, ob Messgröße, Zeitraum und Vergleichsgruppe zusammenpassen. Für den gewählten Ausschnitt gibt es die Textvorschau und den Word-Export.
+GhostCursor prüft die Wörter in beiden Abstracts. Kennung, Titel und ein ganzer Belegsatz müssen mit [PubMed](https://pmc.ncbi.nlm.nih.gov/tools/get-metadata/) übereinstimmen. Das ist ein Abgleich derselben Veröffentlichung. Ein Treffer entfällt bei einem fehlenden Abgleich. Wenn sich das Erstpublikationsdatum bei Europe PMC und das [elektronische Datum](https://dtd.nlm.nih.gov/ncbi/pubmed/doc/out/250101/el-ArticleDate.html) bei PubMed unterscheiden, siehst du beide. Fehlt bei PubMed der genaue Tag, siehst du nur das Datum von Europe PMC. Der Satzabgleich arbeitet mit Satzzeichen und kann an ungewöhnlichen Abkürzungen oder Formatierungen scheitern.
+
+Zwei verschiedene Auszüge mit gegenläufigen englischen Begriffen können einen nummerierten Prüfhinweis auslösen. Prüfe im Original, ob Messgröße, Zeitraum und Vergleichsgruppe zusammenpassen. Für den gewählten Ausschnitt gibt es die Textvorschau und den Word-Export.
+
+Bei einem vorübergehenden Verbindungsfehler, einer Zeitüberschreitung oder bestimmten Serverfehlern wiederholt GhostCursor den betroffenen Leseabruf einmal. Bei einer vom Dienst angeforderten Pause entfällt diese Wiederholung. **Stoppen** gilt auch während der Wartezeit. Die Suchanzeige unterscheidet fehlende Treffer, fehlende Bestätigung und einen ausgefallenen Dienst.
 
 ### Weitere Ziele
 

@@ -56,9 +56,10 @@ internal sealed partial class Panel
       job.Plan.AddSources(result);
       job.Status="Fundstellen bereit";
     }
+    catch(Exception) when(cancel.IsCancellationRequested || job.Search!=cancel) { return; }
     catch(ArgumentException) { job.Status="Ein bis sechs Suchwörter eingeben"; }
-    catch(Exception) when(cancel.IsCancellationRequested) { return; }
-    catch { job.Status="Kein bestätigter Beleg oder Dienst nicht erreichbar"; }
+    catch(LiteratureIssue error) { job.Status=error.Message; }
+    catch { job.Status="Recherche fehlgeschlagen · Erneut versuchen"; }
     finally
     {
       if(job.Search==cancel)

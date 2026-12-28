@@ -42,7 +42,8 @@ internal static class FieldSlides
     }
   }
 
-  internal static int Run(string directory)
+  internal static int Run(string directory)=>OfficeFixture.Verify(suite=>Run(suite,directory));
+  private static int Run(OfficeFixture suite,string directory)
   {
     if(Directory.Exists(directory))throw new IOException("Use a new folder");
     if(Process.GetProcessesByName("POWERPNT").Length!=0)throw new Exception("Close PowerPoint before testing");
@@ -54,7 +55,7 @@ internal static class FieldSlides
       Console.WriteLine((ok?"OK ":"FAIL ")+name);
     }
     string PathFor(string name)=>Path.GetFullPath(Path.Combine(directory,name));
-    dynamic app=Activator.CreateInstance(Type.GetTypeFromProgID("PowerPoint.Application",true)!)!;
+    dynamic app=suite.Open("PowerPoint");
     dynamic? deck=null;
     try
     {
@@ -339,7 +340,6 @@ internal static class FieldSlides
     finally
     {
       if(deck!=null){deck.Saved=-1;deck.Close();}
-      if((int)app.Presentations.Count==0)app.Quit();
       File.WriteAllText(PathFor("Pruefung.json"),JsonSerializer.Serialize(results));
     }
   }

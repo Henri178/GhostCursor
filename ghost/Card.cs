@@ -19,6 +19,7 @@ internal sealed partial class Card : Window
   private readonly Brush secondary = Ink("#606477"), ice = Ink("#1953E6");
   private static readonly Brush TextInk=Ink("#0A0B13");
   private static readonly Brush Primary=new LinearGradientBrush(Ink("#4787FF").Color,Ink("#1452F2").Color,74);
+  static Card()=>Primary.Freeze();
   private readonly Action pause, skip;
   private readonly Action<Suggestion, Idea> accept;
   private bool anchored = true;

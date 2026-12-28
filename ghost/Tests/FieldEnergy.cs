@@ -32,7 +32,8 @@ internal static class FieldEnergy
     if(!SpinWait.SpinUntil(()=>OfficeWindow.GetForegroundWindow()==window.Handle,4000))
       throw new Exception("Test window not active: "+window.App);
   }
-  internal static int Run(string directory,int testPid=0)
+  internal static int Run(string directory,int testPid=0)=>OfficeFixture.Verify(suite=>Run(suite,directory,testPid));
+  private static int Run(OfficeFixture suite,string directory,int testPid)
   {
     if(Directory.Exists(directory)) throw new IOException("Use a new output directory");
     Directory.CreateDirectory(directory);
@@ -45,7 +46,7 @@ internal static class FieldEnergy
     }
     if(Process.GetProcessesByName("POWERPNT").Any(p=>p.MainWindowHandle!=0))throw new Exception("PowerPoint already open");
     var previous=Process.GetProcessesByName("EXCEL").Select(p=>p.Id).ToHashSet();
-    dynamic excel=Activator.CreateInstance(Type.GetTypeFromProgID("Excel.Application",true)!)!;
+    dynamic excel=suite.Open("Excel");
     GetWindowThreadProcessId((nint)(int)excel.Hwnd,out int pid);
     if(pid==0 || previous.Contains(pid) || (int)excel.Workbooks.Count!=0) throw new Exception("Excel is not isolated");
     dynamic? book=null,ppt=null,deck=null;
@@ -147,7 +148,7 @@ internal static class FieldEnergy
       foreach(var item in plan.Items)
         ParallelDocuments.SaveNew(FileAt(item.Name+item.Extension),item,
           ParallelDocuments.Build(item,plan.Input.Style,"Quelle: Destatis, Mitteilung 073 vom 6. März 2026. Sechs ausgewählte Energieträger."));
-      ppt=Activator.CreateInstance(Type.GetTypeFromProgID("PowerPoint.Application",true)!)!;
+      ppt=suite.Open("PowerPoint");
       if((int)ppt.Presentations.Count!=0)throw new Exception("PowerPoint in use");
       deck=ppt.Presentations.Add(-1);
       deck.PageSetup.SlideWidth=960;
@@ -225,12 +226,10 @@ internal static class FieldEnergy
       try
       {
         if(deck!=null){deck.Saved=-1;deck.Close();}
-        if(ppt is not null && (int)ppt.Presentations.Count==0)ppt.Quit();
       }
       finally
       {
         if(book!=null)book.Close(false);
-        if(excel is not null && (int)excel.Workbooks.Count==0)excel.Quit();
       }
     }
   }

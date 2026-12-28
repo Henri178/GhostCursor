@@ -203,7 +203,7 @@ internal sealed partial class Card
     {
       var section=new Expander {Header="Literatur · Europe PMC und PubMed",Margin=new(1,2,1,10),FontSize=13};
       var stack=new StackPanel();
-      stack.Children.Add(Label("Die Suchwörter gehen an Europe PMC. PubMed erhält zum Abgleich nur die öffentlichen Artikelnummern.",13,secondary));
+      stack.Children.Add(Label("Europe PMC erhält die Suchwörter, PubMed nur öffentliche Artikelnummern. Bei einem kurzen Ausfall wiederholt GhostCursor den betroffenen Abruf einmal.",13,secondary));
       var row=new DockPanel {Margin=new(0,6,0,0)};
       search=Btn("Suchen",()=>ParallelCommand?.Invoke("search"));
       DockPanel.SetDock(search,Dock.Right);

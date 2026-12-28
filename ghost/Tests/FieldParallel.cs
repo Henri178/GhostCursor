@@ -6,7 +6,8 @@ using System.Runtime.InteropServices;
 internal static class FieldParallel
 {
   [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd,out int pid);
-  internal static int Run(string directory)
+  internal static int Run(string directory,bool online)=>OfficeFixture.Verify(owner=>Run(owner,directory,online));
+  private static int Run(OfficeFixture owner,string directory,bool online)
   {
     if(Directory.Exists(directory) || Process.GetProcessesByName("WINWORD").Length>0 ||
        Process.GetProcessesByName("POWERPNT").Length>0) throw new InvalidOperationException("Test environment busy");
@@ -24,7 +25,7 @@ internal static class FieldParallel
       throw new Exception(title);
     }
     var previous=Process.GetProcessesByName("EXCEL").Select(p=>p.Id).ToHashSet();
-    dynamic excel=Activator.CreateInstance(Type.GetTypeFromProgID("Excel.Application",true)!)!;
+    dynamic excel=owner.Open("Excel");
     GetWindowThreadProcessId((nint)(int)excel.Hwnd,out int pid);
     Check(pid!=0 && !previous.Contains(pid) && (int)excel.Workbooks.Count==0,"Eigene Excel-Instanz");
     dynamic? book=null,word=null,doc=null,ppt=null,deck=null;
@@ -41,7 +42,7 @@ internal static class FieldParallel
       var xl=OfficeWindow.Inspect((nint)(int)excel.Hwnd)!;
       Check(xl.Pid==pid,"Excel-Fenster gebunden");
       var input=WorkInput.FromOffice(xl.Capture()!.Data,Design.Default)!;
-      var research=Literature.Search("wind power Germany",default);
+      var research=online?Literature.Search("wind power Germany",default):null;
       var plan=ParallelPlan.Prepare(input,default);
       Check(plan.Items.Any(x=>x.Kind==TaskKind.Brief),"Word-Bericht zur Excel-Auswahl");
       var sourceReport=plan.Items.Single(x=>x.Kind==TaskKind.Brief);
@@ -108,7 +109,7 @@ internal static class FieldParallel
       // This separates application startup from the monitored edit.
       book.Close(false);book=null;
       excel.Visible=false;
-      word=Activator.CreateInstance(Type.GetTypeFromProgID("Word.Application",true)!)!;
+      word=owner.Open("Word");
       if((int)word.Documents.Count!=0)throw new Exception("Word busy");
       doc=word.Documents.Add();
       doc.Content.Text="Testpark\r\rMeine Notizen";
@@ -199,7 +200,7 @@ internal static class FieldParallel
       doc=word.Documents.Open(FileAt("Bericht.docx"));
       Check(((string)doc.Content.Text).ReplaceLineEndings("\n").Contains("Projekt Testpark\n"+report+"\nWeiterarbeiten"),
         "Mitgewanderter Absatz nach erneutem Öffnen");
-      ppt=Activator.CreateInstance(Type.GetTypeFromProgID("PowerPoint.Application",true)!)!;
+      ppt=owner.Open("PowerPoint");
       if((int)ppt.Presentations.Count!=0)throw new Exception("PowerPoint busy");
       deck=ppt.Presentations.Add(-1);
       for(int i=1;i<=3;i++)deck.Slides.Add(i,12);
@@ -246,9 +247,46 @@ internal static class FieldParallel
       }
       // Check the independently started request last. A temporary outage
       // still fails this live test but cannot suppress the Office checks.
-      var result=research.GetAwaiter().GetResult();
-      Check(result.Body.Contains("https://pubmed.ncbi.nlm.nih.gov/") && result.Body.Contains("https://europepmc.org/article/MED/"),"Öffentliche Recherche mit Fundstellen");
-      File.WriteAllText(FileAt("Recherche.txt"),result.Body);
+      var result=research==null?LiteratureChecks.Example():research.GetAwaiter().GetResult();
+      if(research!=null)
+      {
+        Check(result.Body.Contains("https://pubmed.ncbi.nlm.nih.gov/") && result.Body.Contains("https://europepmc.org/article/MED/"),"Öffentliche Recherche mit Fundstellen");
+        File.WriteAllText(FileAt("Recherche.txt"),result.Body);
+      }
+      plan.AddSources(result);
+      Check(plan.ForExport.Body==report,"Die eintreffende Recherche ersetzt die eigene Fassung nicht");
+      plan.Choose(result);
+      var chosen=plan.TextFor(Tool.Word);
+      Check(ReferenceEquals(chosen,result) && !plan.CanAsk && !plan.CanRevise,"Word übernimmt die gewählten Fundstellen");
+      string beforeEvidence=doc.Content.Text;
+      const string note="Eigene Schlussnotiz";
+      int end=(int)doc.Content.End-1;
+      doc.Range(end,end).InsertAfter("\r\r"+note);
+      word.Visible=true;
+      doc.Activate();
+      doc.Paragraphs[(int)doc.Paragraphs.Count-1].Range.Select();
+      word.Selection.Collapse(1);
+      var reportWindow=OfficeWindow.Inspect((nint)(int)doc.ActiveWindow.Hwnd)!;
+      var evidence=new TextReview(OfficeText.Capture(reportWindow),plan.Output(chosen).Body,Environment.TickCount64+120000);
+      doc.Paragraphs[(int)doc.Paragraphs.Count].Range.Select();
+      word.Selection.Collapse(1);
+      word.Selection.TypeText("Bitte prüfen · ");
+      book.Activate();
+      var workspace=OfficeWindow.Inspect((nint)(int)excel.Hwnd)!;
+      if(workspace.Pid!=pid || (string)excel.ActiveWorkbook.FullName!=FileAt("Testpark.xlsx"))throw new InvalidOperationException();
+      FieldEnergy.Front(workspace);
+      var active=ForegroundPartner.Capture(workspace.Handle)??throw new InvalidOperationException();
+      using(var focus=new FieldSlides.Monitor(workspace.Handle))
+      {
+        Check(evidence.Claim() && evidence.CommitBeside(active,()=>plan.Current==chosen) && focus.Switches==0,
+          "Fundstellen in Word bei aktivem Excel ohne Fokuswechsel");
+      }
+      doc.Save();
+      doc.Close(0);doc=null;
+      doc=word.Documents.Open(FileAt("Bericht.docx"),false,true);
+      string expectedText=beforeEvidence+result.Body.ReplaceLineEndings("\r")+"\rBitte prüfen · "+note+"\r";
+      Check((string)doc.Content.Text==expectedText && (int)doc.Fields.Count==0,
+        "Gespeicherter Bericht mit genau einem unveränderten Quellenblock und eigener Schlussnotiz");
     }
     catch(Exception ex)
     {
@@ -257,12 +295,12 @@ internal static class FieldParallel
     }
     finally
     {
-      if(deck!=null){deck.Saved=-1;deck.Close();}
-      if(ppt is {} slidesApp && (int)slidesApp.Presentations.Count==0)slidesApp.Quit();
-      if(doc!=null)doc.Close(0);
-      if(word is {} wordApp && (int)wordApp.Documents.Count==0)wordApp.Quit(0);
-      if(book!=null)book.Close(false);
-      if((int)excel.Workbooks.Count==0)excel.Quit();
+      try { if(deck!=null){deck.Saved=-1;deck.Close();} }
+      finally
+      {
+        try { if(doc!=null)doc.Close(0); }
+        finally { if(book!=null)book.Close(false); }
+      }
     }
     return 0;
   }

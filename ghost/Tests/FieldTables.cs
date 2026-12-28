@@ -30,16 +30,18 @@ internal static class FieldTables
     catch(InvalidOperationException) { return false; }
   }
 
-  internal static int Run(string directory)
+  internal static int Run(string directory)=>OfficeFixture.Verify(suite=>Run(suite,directory));
+  private static int Run(OfficeFixture suite,string directory)
   {
     string root=Path.GetFullPath(directory);
     if(Directory.Exists(root) || File.Exists(root) || root.StartsWith(@"\\") ||
       Process.GetProcessesByName("WINWORD").Length>0 || Process.GetProcessesByName("POWERPNT").Length>0)
       throw new InvalidOperationException("Freie Office-Instanzen und neuer lokaler Ordner erforderlich");
     Directory.CreateDirectory(root);
-    dynamic word=Activator.CreateInstance(Type.GetTypeFromProgID("Word.Application",true)!)!;
+    dynamic word=suite.Open("Word");
     if((int)word.Documents.Count!=0)throw new Exception("Word belegt");
-    try
+    WordCases();
+    void WordCases()
     {
       foreach(string scenario in new[]{"Normal","Wechsel","Konflikt","Abbruch"})
       {
@@ -88,11 +90,11 @@ internal static class FieldTables
         finally { doc.Close(0); }
       }
     }
-    finally { if((int)word.Documents.Count==0)word.Quit(0); }
     if(Process.GetProcessesByName("POWERPNT").Length!=0)throw new Exception("PowerPoint belegt");
-    dynamic ppt=Activator.CreateInstance(Type.GetTypeFromProgID("PowerPoint.Application",true)!)!;
+    dynamic ppt=suite.Open("PowerPoint");
     if((int)ppt.Presentations.Count!=0)throw new Exception("PowerPoint belegt");
-    try
+    SlideCases();
+    void SlideCases()
     {
       foreach(string scenario in new[]{"Normal","Leer","Konflikt","Abbruch","Übernahme"})
       {
@@ -146,7 +148,6 @@ internal static class FieldTables
         finally { deck.Saved=-1;deck.Close(); }
       }
     }
-    finally { if((int)ppt.Presentations.Count==0)ppt.Quit(); }
     return failed==0?0:2;
   }
 }

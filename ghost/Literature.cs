@@ -25,36 +25,62 @@ internal static class Literature
     return terms;
   }
 
-  internal static async Task<WorkItem> Search(string query,CancellationToken cancel)
+  internal static Task<WorkItem> Search(string query,CancellationToken cancel)=>Search(query,cancel,Client);
+  internal static async Task<WorkItem> Search(string query,CancellationToken cancel,HttpClient client)
   {
     var terms=Terms(query);
     var filter=string.Join(" AND ",terms.Select(t=>"ABSTRACT:\""+t+"\""))+" AND SRC:MED";
     var url="https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&resultType=core&pageSize=10&query=";
-    using var response=await Client.GetAsync(url+Uri.EscapeDataString(filter),cancel);
-    response.EnsureSuccessStatusCode();
-    var bytes=await response.Content.ReadAsByteArrayAsync(cancel);
+    var bytes=await LiteratureAccess.Read(client,url+Uri.EscapeDataString(filter),false,cancel).ConfigureAwait(false);
     cancel.ThrowIfCancellationRequested();
     var date=DateOnly.FromDateTime(DateTime.UtcNow);
-    var items=Candidates(terms,bytes,date);
-    if(items.Count==0)throw new InvalidOperationException();
+    List<Paper> items;
+    try { items=Candidates(terms,bytes,date); }
+    catch(Exception e) when(e is JsonException or InvalidOperationException or KeyNotFoundException or ArgumentException)
+    { throw new LiteratureIssue("Europe PMC · Antwort nicht lesbar"); }
+    if(items.Count==0)throw new LiteratureIssue("Kein passender Auszug · Suchwörter ändern");
     // Only validated public numerical identifiers leave this process here.
     var ids=string.Join(",",items.Select(x=>x.Id));
     const string records="https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&retmode=xml&id=";
-    using var check=await Client.GetAsync(records+ids,cancel);
-    check.EnsureSuccessStatusCode();
-    var xml=await check.Content.ReadAsByteArrayAsync(cancel);
+    var xml=await LiteratureAccess.Read(client,records+ids,true,cancel).ConfigureAwait(false);
     cancel.ThrowIfCancellationRequested();
-    return Report(terms,Verified(items,xml),date,true);
+    List<Paper> verified;
+    try { verified=Verified(items,xml,terms); }
+    catch(Exception e) when(e is XmlException or InvalidOperationException or ArgumentException)
+    { throw new LiteratureIssue("PubMed · Antwort nicht lesbar"); }
+    cancel.ThrowIfCancellationRequested();
+    if(verified.Count==0)throw new LiteratureIssue("PubMed · Kein übereinstimmender Beleg");
+    return Report(terms,verified,date,true);
   }
 
-  private sealed record Paper(string Id,string Title,string Quote,DateOnly Published);
+  private sealed record Paper(string Id,string Title,string[] Quotes,DateOnly Published,string Electronic="")
+  {
+    internal string Quote=>Quotes[0];
+  }
+  private static string Normal(string text)=>Regex.Replace(text.Normalize(),@"\s+"," ").Trim();
+  private static IEnumerable<string> Sentences(string text)=>Regex.Split(Normal(text),
+      @"(?<!\b(?:Dr|Mr|Prof|Fig|al|etc|vs|e\.g|i\.e)\.)(?<=[.!?])\s+",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)
+    .Where(s=>s.Length is >=25 and <=420 && s[^1] is '.' or '!' or '?' && Drafts.Allowed(s));
+  private static int Score(string sentence,string[] terms)=>terms.Count(t=>Regex.IsMatch(sentence,
+    @"\b"+Regex.Escape(t)+@"\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant));
+  private static string Iso(DateOnly date)=>date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+
+  // An electronic date can differ from the first-publication date. It
+  // never substitutes a print issue, indexing timestamp or missing day.
+  private static string Electronic(XElement article)
+  {
+    var dates=article.Elements("ArticleDate").Where(x=>(string?)x.Attribute("DateType")=="Electronic").ToArray();
+    if(dates.Length!=1)return "";
+    var value=string.Join("-",new[]{"Year","Month","Day"}.Select(key=>dates[0].Element(key)?.Value));
+    return DateOnly.TryParseExact(value,"yyyy-M-d",CultureInfo.InvariantCulture,DateTimeStyles.None,out var date)?Iso(date):"";
+  }
   internal static WorkItem Extract(string[] terms,byte[] bytes,DateOnly today,byte[]? xml=null)
   {
     var items=Candidates(terms,bytes,today);
-    return Report(terms,xml==null?items:Verified(items,xml),today,xml!=null);
+    return Report(terms,xml==null?items:Verified(items,xml,terms),today,xml!=null);
   }
 
-  private static List<Paper> Verified(List<Paper> items,byte[] xml)
+  private static List<Paper> Verified(List<Paper> items,byte[] xml,string[] terms)
   {
     using var stream=new MemoryStream(xml);
     using var reader=XmlReader.Create(stream,new XmlReaderSettings
@@ -63,44 +89,53 @@ internal static class Literature
     });
     var records=XDocument.Load(reader).Root?.Elements("PubmedArticle")
       .Select(p=>p.Element("MedlineCitation")).OfType<XElement>().ToArray()??[];
-    static string Normal(string text)=>Regex.Replace(text.Normalize(),@"\s+"," ").Trim();
-    bool Matches(Paper paper)
+    var verified=new List<Paper>();
+    foreach(var paper in items)
     {
       var matches=records.Where(c=>c.Element("PMID")?.Value==paper.Id).ToArray();
-      if(matches.Length!=1 || matches[0].Element("Article") is not {} article)return false;
+      if(matches.Length!=1 || matches[0].Element("Article") is not {} article)continue;
       if(matches[0].Descendants("CommentsCorrections").Any(c=>(string?)c.Attribute("RefType") is
-           "RetractionIn" or "RetractionOf" or "ExpressionOfConcernIn") ||
-         article.Descendants("PublicationType").Any(t=>t.Value.Contains("Retract",StringComparison.OrdinalIgnoreCase)))return false;
+           "RetractionIn" or "RetractionOf" or "ExpressionOfConcernIn" or "ExpressionOfConcernFor") ||
+         article.Descendants("PublicationType").Any(t=>Regex.IsMatch(t.Value,
+           "Retract|Expression of Concern",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)))continue;
       var title=Normal(article.Element("ArticleTitle")?.Value??"");
-      return title.Equals(Normal(paper.Title),StringComparison.OrdinalIgnoreCase) &&
-        article.Element("Abstract")?.Elements("AbstractText").Any(t=>Normal(t.Value).Contains(Normal(paper.Quote),StringComparison.Ordinal))==true;
+      if(!title.Equals(paper.Title,StringComparison.OrdinalIgnoreCase) || article.Element("Abstract") is not {} summary)continue;
+      string[] sections=summary.Elements("AbstractText").Select(t=>Normal(t.Value)).ToArray();
+      if(Score(string.Join(" ",sections),terms)!=terms.Length)continue;
+      // Substrings can omit a negation or attribution in the same sentence.
+      var sentences=sections.SelectMany(Sentences).ToHashSet(StringComparer.Ordinal);
+      if(paper.Quotes.FirstOrDefault(sentences.Contains) is {} quote)
+        verified.Add(paper with {Quotes=[quote],Electronic=Electronic(article)});
     }
-    return items.Where(Matches).ToList();
+    return verified;
   }
 
   private static List<Paper> Candidates(string[] terms,byte[] bytes,DateOnly today)
   {
     using var json=JsonDocument.Parse(bytes);
     var sources=new List<Paper>();
+    var results=json.RootElement.GetProperty("resultList").GetProperty("result");
+    if(results.GetArrayLength()>10)throw new InvalidOperationException();
     var ids=new HashSet<string>();
-    foreach(var item in json.RootElement.GetProperty("resultList").GetProperty("result").EnumerateArray())
+    foreach(var item in results.EnumerateArray())
     {
       string Field(string key)=>item.TryGetProperty(key,out var v) && v.ValueKind==JsonValueKind.String?v.GetString()!:"";
-      string Clean(string value)=>Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(value,"<[^>]{1,120}>"," ")),@"\s+"," ").Trim();
+      string Clean(string value)=>Normal(WebUtility.HtmlDecode(Regex.Replace(
+        Regex.Replace(value,@"</?(?:b|i|em|strong|sup|sub)>","",RegexOptions.IgnoreCase),"<[^>]{1,120}>"," ")));
       string id=Field("pmid"),title=Clean(Field("title")),excerpt=Clean(Field("abstractText"));
-      if(Field("source")!="MED" || !Regex.IsMatch(id,@"^[1-9][0-9]{0,9}$") || Field("id")!=id ||
-        !DateOnly.TryParseExact(Field("firstPublicationDate"),"yyyy-MM-dd",CultureInfo.InvariantCulture,
+      if(Field("source")!="MED" || !Regex.IsMatch(id,@"\A[1-9][0-9]{0,9}\z") || Field("id")!=id)continue;
+      if(!ids.Add(id))
+      {
+        sources.RemoveAll(x=>x.Id==id);
+        continue;
+      }
+      if(!DateOnly.TryParseExact(Field("firstPublicationDate"),"yyyy-MM-dd",CultureInfo.InvariantCulture,
           DateTimeStyles.None,out var date) || date>today || !Drafts.Allowed(title) || title.Length is <3 or >300 ||
-        Regex.IsMatch(item.GetRawText(),@"retracted publication|retraction of publication",RegexOptions.IgnoreCase) ||
-        ids.Contains(id))continue;
-      int Score(string sentence)=>terms.Count(t=>Regex.IsMatch(sentence,@"\b"+Regex.Escape(t)+@"\b",RegexOptions.IgnoreCase));
-      if(Score(excerpt)!=terms.Length)continue;
-      var line=Regex.Split(excerpt,@"(?<=[.!?])\s+").Where(s=>s.Length is >=25 and <=420 && Drafts.Allowed(s) && Score(s)>0)
-        .OrderByDescending(Score).FirstOrDefault();
-      if(line==null)continue;
-      ids.Add(id);
-      sources.Add(new(id,title,line,date));
-      if(sources.Count==10)break;
+        Regex.IsMatch(item.GetRawText(),@"retracted publication|retraction of publication|expression of concern",RegexOptions.IgnoreCase) ||
+        Score(excerpt,terms)!=terms.Length)continue;
+      var lines=Sentences(excerpt).Select(text=>(text,score:Score(text,terms))).Where(s=>s.score>0)
+        .OrderByDescending(s=>s.score).Take(12).Select(s=>s.text).ToArray();
+      if(lines.Length>0)sources.Add(new(id,title,lines,date));
     }
     return sources;
   }
@@ -120,14 +155,17 @@ internal static class Literature
         if(up)positive=n;
         else negative=n;
       }
-      sources.Add($"[{n}] {item.Title} ({item.Published:yyyy-MM-dd})\n„{item.Quote}“\nhttps://europepmc.org/article/MED/{item.Id}"+
+      var date=Iso(item.Published);
+      var dates=item.Electronic==""?$"Europe PMC · {date}":item.Electronic==date?$"Europe PMC und PubMed online · {date}":
+        $"Datumsangaben prüfen · Europe PMC {date} · PubMed online {item.Electronic}";
+      sources.Add($"[{n}] {item.Title}\n{dates}\n„{item.Quote}“\nhttps://europepmc.org/article/MED/{item.Id}"+
         (verified?$"\nhttps://pubmed.ncbi.nlm.nih.gov/{item.Id}/":""));
     }
     if(sources.Count==0)throw new InvalidOperationException();
     var hint=positive>0 && negative>0?$"Gegenläufige Begriffe in [{positive}] und [{negative}]. Messgrößen, Zeiträume und Gruppen vergleichen.":
       "Ausschnitte aus Abstracts. Aussage und Kontext im Original prüfen.";
     if(verified)hint="Titel und Belegsatz mit PubMed abgeglichen. Beide Datenbanken zeigen dieselbe Studie.\n"+hint;
-    return new("Fundstellen",TaskKind.Notes,$"Europe PMC · {string.Join(" ",terms)} · Abruf {today:yyyy-MM-dd}\n{hint}\n\n"+
+    return new("Fundstellen",TaskKind.Notes,$"Europe PMC · {string.Join(" ",terms)} · Abruf {Iso(today)}\n{hint}\n\n"+
       string.Join("\n\n",sources));
   }
 }

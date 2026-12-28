@@ -86,6 +86,11 @@ internal sealed class ParallelPlan
       ? item with { Body=edit.Text } : item;
   }
   internal WorkItem ForExport => Output(Current);
+  // A table or deck has a dedicated written report. When a text draft is
+  // visible, a voice request must review exactly the same item as the card.
+  internal WorkItem TextFor(Tool? expected)=>expected==Tool.Word && Input.Data!=null &&
+    (Current.Data!=null || Current.Pages!=null)
+    ? Items.Single(x=>x.Kind==TaskKind.Brief) : Current;
   private bool Owns(WorkItem item)=>ReferenceEquals(item,Variant) || Items.Any(x=>ReferenceEquals(item,x));
   internal void ToggleOriginal()
   {

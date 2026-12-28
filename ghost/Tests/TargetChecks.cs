@@ -106,6 +106,17 @@ internal static class TargetChecks
       """;
     WorkItem Pubmed(string xml)=>Literature.Extract(terms,sample,new(2025,1,1),Encoding.UTF8.GetBytes(xml));
     var verified=Pubmed(record);
+    var grid=Selection.Read(new object[,]{{"Ort","Ertrag"},{"Nord",12d},{"Süd",9d}},"A1:B3")!;
+    var study=ParallelPlan.Prepare(WorkInput.FromOffice(grid,Design.Default)!,default);
+    check(study.TextFor(Tool.Word).Kind==TaskKind.Brief,"Word-Befehl bietet zur Excel-Tabelle den Bericht an");
+    study.AddSources(verified);
+    study.Choose(verified);
+    check(ReferenceEquals(study.TextFor(Tool.Word),verified) && study.TextFor(null)==study.TextFor(Tool.Word) &&
+      !study.CanRevise && !study.CanAsk,"Die gewählten Fundstellen bleiben auch beim Word-Befehl sichtbar");
+    study.Follow(Tool.Mail);
+    study.Revise("Bitte prüft diese Änderungen vor dem Termin.");
+    check(study.Output(study.TextFor(Tool.Word))==study.ForExport && study.TextFor(Tool.Excel)==study.Current,
+      "Geänderter Mailentwurf aus Excel gilt auch für das gesprochene Textziel");
     check(verified.Body.Contains("pubmed.ncbi.nlm.nih.gov/2/") && !verified.Body.Contains("MED/3"),
       "Nur in PubMed wiedergefundene Belegsätze");
     Reject(()=>Pubmed(record.Replace("region A","region B")),"Geänderter Beleg abgewiesen");

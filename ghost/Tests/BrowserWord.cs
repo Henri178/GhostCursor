@@ -8,11 +8,12 @@ using System.Runtime.InteropServices;
 internal static class BrowserWord
 {
   [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd,out int pid);
-  internal static int Run(int browserPid)
+  internal static int Run(int browserPid)=>OfficeFixture.Verify(suite=>Run(suite,browserPid));
+  private static int Run(OfficeFixture suite,int browserPid)
   {
     if (Process.GetProcessesByName("WINWORD").Length != 0)
       throw new InvalidOperationException("Word already in use");
-    dynamic word = Activator.CreateInstance(Type.GetTypeFromProgID("Word.Application", true)!)!;
+    dynamic word = suite.Open("Word");
     if (word.Visible || (int)word.Documents.Count != 0) throw new Exception("Word busy");
     dynamic? doc = null;
     string expected = "";
@@ -65,7 +66,6 @@ internal static class BrowserWord
     finally
     {
       if (doc is {} own && (string)own.Content.Text == expected + "\r") own.Close(0);
-      if ((int)word.Documents.Count == 0) word.Quit(0);
     }
   }
 }

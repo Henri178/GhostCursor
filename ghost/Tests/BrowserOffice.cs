@@ -21,14 +21,15 @@ internal static class BrowserOffice
     if(!ok)throw new InvalidOperationException(condition);
   }
 
-  internal static int Run(string directory)
+  internal static int Run(string directory)=>OfficeFixture.Verify(suite=>Run(suite,directory));
+  private static int Run(OfficeFixture suite,string directory)
   {
     var path=Path.GetFullPath(directory);
     Require(!path.StartsWith(@"\\") && !File.Exists(path) && !Directory.Exists(path) &&
       !Process.GetProcessesByName("WINWORD").Any(),"A new local test directory and unused Word are required");
     Directory.CreateDirectory(path);
     var previous=Process.GetProcessesByName("EXCEL").Select(p=>p.Id).ToHashSet();
-    dynamic excel=Activator.CreateInstance(Type.GetTypeFromProgID("Excel.Application",true)!)!;
+    dynamic excel=suite.Open("Excel");
     GetWindowThreadProcessId((nint)(int)excel.Hwnd,out int pid);
     Require(pid>0 && !previous.Contains(pid) && (int)excel.Workbooks.Count==0,"Test Excel not isolated");
     dynamic? book=null,word=null,doc=null;
@@ -68,7 +69,7 @@ internal static class BrowserOffice
       book.Save();
 
       Require(!Process.GetProcessesByName("WINWORD").Any(),"Word became busy");
-      dynamic app=Activator.CreateInstance(Type.GetTypeFromProgID("Word.Application",true)!)!;
+      dynamic app=suite.Open("Word");
       Require(!app.Visible && (int)app.Documents.Count==0,"Test Word not isolated");
       word=app;
       doc=app.Documents.Add();
@@ -156,12 +157,10 @@ internal static class BrowserOffice
       {
         if(doc is {} own && (string)own.FullName==report && (string)own.Content.Text==expected && (bool)own.Saved)
           own.Close(0);
-        if(word is {} ownWord && (int)ownWord.Documents.Count==0)ownWord.Quit(0);
       }
       finally
       {
         if(book is {} ownBook && (string)ownBook.FullName==workbook && (bool)ownBook.Saved)ownBook.Close(false);
-        if((int)excel.Workbooks.Count==0)excel.Quit();
       }
     }
   }

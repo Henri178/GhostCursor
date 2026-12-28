@@ -6,7 +6,8 @@ using System.Runtime.InteropServices;
 internal static class FieldChart
 {
   [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();
-  internal static int Run(string directory)
+  internal static int Run(string directory)=>OfficeFixture.Verify(suite=>Run(suite,directory));
+  private static int Run(OfficeFixture suite,string directory)
   {
     string root=Path.GetFullPath(directory);
     if(Directory.Exists(root) || File.Exists(root) || root.StartsWith(@"\\") ||
@@ -48,7 +49,7 @@ internal static class FieldChart
         result+" · keine geglätteten Zwischenwerte, direkte Beschriftung der vier Quartale");
     }
 
-    dynamic ppt=Activator.CreateInstance(Type.GetTypeFromProgID("PowerPoint.Application",true)!)!;
+    dynamic ppt=suite.Open("PowerPoint");
     if((int)ppt.Presentations.Count!=0)throw new Exception("PowerPoint belegt");
     dynamic? deck=null;
     try
@@ -90,7 +91,6 @@ internal static class FieldChart
     finally
     {
       if(deck!=null){deck.Saved=-1;deck.Close();}
-      if((int)ppt.Presentations.Count==0)ppt.Quit();
     }
   }
 }
