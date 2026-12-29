@@ -40,6 +40,22 @@ internal sealed class DraftFile : ITextTarget
   }
 }
 
+internal static class DraftExport
+{
+  internal static void Save(string path,Draft draft,bool calendar,Func<bool> valid)
+  {
+    string destination=NewLocalFile.Check(path,calendar?".ics":".txt");
+    string text=draft switch
+    {
+      { Kind:TaskKind.Calendar,Meeting:{} slot } when calendar=>slot.Ics(),
+      { Kind:TaskKind.Render or TaskKind.Layers,Manifest:{Length:>0} list } when !calendar=>list,
+      _=>throw new InvalidOperationException()
+    };
+    NewLocalFile.Write(destination,new UTF8Encoding(false,true).GetBytes(text),
+      ()=>valid() && (!calendar || draft.Meeting!.Start>DateTime.Now));
+  }
+}
+
 internal static class NewLocalFile
 {
   internal static string Check(string destination,string extension)

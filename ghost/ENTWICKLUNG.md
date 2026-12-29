@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.13 für Windows
+# GhostCursor 0.6.0-preview.14 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -16,6 +16,20 @@ Beim eigenen Build erzeugt `npm run ghost:portable` nach der [Vorbereitung](READ
 Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
 
 ## Neu in dieser Vorschau
+
+### Im Browser einen leeren Absatz ergänzen
+
+Die [Browser-Erweiterung 0.4.0](browser/README.md) kann im **Teambericht** der lokalen Übung den zweiten Absatz füllen. Klicke in die Lücke, öffne GhostCursor, wähle den Bericht und bestätige **Absatz 2**. Mit **Für Tabwechsel freigeben** kannst du im nächsten Tab weiterschreiben. Die Hervorhebungen im Bericht bleiben erhalten. Die Erweiterung fügt reinen Text ein. Unterstützt sind einfache, beschriftete Absatzeditoren. Bei Eingriffen der Seite solltest du den Bericht vor einem neuen Versuch prüfen.
+
+### Zeitspannen aus einer Notiz übernehmen
+
+Markiere zum Beispiel „Projekt Testpark morgen von 9 bis 11 Uhr“ in Word. Nach dem Wechsel in eine unterstützte Ziel-App kannst du den **Termin** prüfen. GhostCursor zeigt Anfang, Ende, Dauer und Ortszeit an. Auch „09:15–10:00“, „10.15 Uhr für 45 Minuten“ und „14.15 Uhr für anderthalb Stunden“ werden erkannt. Bei einer einzelnen Uhrzeit ohne Dauer sind 30 Minuten voreingestellt. Bei widersprüchlicher Dauer, Zeitangaben mit mehreren Alternativen, einem Tageswechsel oder einer mehrdeutigen Zeitumstellung entfällt der Vorschlag.
+
+Mit **ICS speichern** exportierst du einen vorläufigen Termin ohne Teilnehmer. Der Kalender enthält einen neutralen Titel und keine Notizen aus dem markierten Text. Wähle eine neue lokale Datei. Nach dem Dateidialog kontrolliert GhostCursor die Freigabe und prüft vor dem abschließenden Speichern erneut, ob der Termin noch in der Zukunft liegt.
+
+Bei **In Outlook öffnen** prüft GhostCursor den neu angelegten Entwurf vor der ersten Änderung. Bereits eingetragene Empfänger, Teilnehmer, Anhänge oder Texte stoppen die Übergabe. Das gilt auch für Empfänger, die während der Vorbereitung hinzukommen. Prüfe ein geöffnetes Entwurfsfenster selbst. Outlook und seine Erweiterungen können den Inhalt anschließend ändern oder speichern.
+
+## Seit Vorschau 13
 
 ### Bei der Arbeit in Word und Excel
 
@@ -80,7 +94,7 @@ Die Auftragsnummer bleibt nach dem Löschen eines anderen Auftrags gleich. Die N
 
 ### Einen Bericht ins Browserformular einfügen
 
-Die [Browser-Erweiterung](browser/README.md) verwendet eine Textdatei aus **Parallel → Speichern unter … → Editor (\*.txt)**. Klicke in ein leeres mehrzeiliges Feld oder ab Version 0.3 in eine leere Zeile zwischen zwei Absätzen eines Textbereichs. Öffne dann die Erweiterung. Im Prüftab siehst du die Website, die Feldbezeichnung, den Feldtyp und nach der Dateiwahl den Text. Mit **Bearbeiten → Änderung prüfen** korrigierst du nur die aktuelle Fassung. Bei einem vorhandenen Text bestätigst du zusätzlich die Nummer der Leerzeile. Wähle die direkte Einfügung, **Beim Wechsel zum Arbeitstab** oder **Beim Wechsel des Fensters**. Für einen freigegebenen Wechsel hast du zwölf Sekunden. Bleibe dann im gewählten Arbeitstab oder in der anderen Anwendung, zum Beispiel Word. Kontrolliere anschließend die Rückmeldung und das Zielfeld. Eine Website kann schon auf die erste Eingabe reagieren.
+Die [Browser-Erweiterung](browser/README.md) verwendet eine Textdatei aus **Parallel → Speichern unter … → Editor (\*.txt)**. Klicke in ein leeres mehrzeiliges Feld, eine Leerzeile zwischen zwei Absätzen oder den leeren Absatz eines einfachen Editors. Öffne dann die Erweiterung. Im Prüftab siehst du die Website, die Feldbezeichnung, den Feldtyp und nach der Dateiwahl den Text. Mit **Bearbeiten → Änderung prüfen** korrigierst du nur die aktuelle Fassung. Bei einem vorhandenen Text bestätigst du zusätzlich die Zeilen- oder Absatznummer. Wähle die direkte Einfügung, **Beim Wechsel zum Arbeitstab** oder **Beim Wechsel des Fensters**. Für einen freigegebenen Wechsel hast du zwölf Sekunden. Bleibe dann im gewählten Arbeitstab oder in der anderen Anwendung, zum Beispiel Word. Kontrolliere anschließend die Rückmeldung und das Zielfeld. Eine Website kann schon auf die erste Eingabe reagieren.
 
 Die Seite kann auf eine Eingabe sofort reagieren und Daten übertragen. Nutze zuerst das [lokale Übungsformular](browser/README.md#lokale-übung). Die Erweiterung hat eine eigene Freigabe und wird separat installiert. Die Feldübergabe der Windows-Leiste benötigt weiterhin ein fokussiertes Feld.
 

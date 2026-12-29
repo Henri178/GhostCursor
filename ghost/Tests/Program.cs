@@ -109,6 +109,7 @@ internal static class Check
       Simulate(x, y);
       LiveExcel(x);
       FlowChecks.Run(Expect);
+      CalendarChecks.Run(Expect);
       JourneyChecks.Run(Expect);
       StudioChecks.Run(Expect,x,y);
       PlanningChecks.Run(Expect);

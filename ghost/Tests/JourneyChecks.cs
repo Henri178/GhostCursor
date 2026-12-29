@@ -178,8 +178,12 @@ internal static class JourneyChecks
     dynamic app = new System.Dynamic.ExpandoObject();
     dynamic item = new System.Dynamic.ExpandoObject();
     int displayed=0;
-    app.CreateItem = (Func<int,object>)(kind => item);
+    app.CreateItem = (Func<int,object>)(kind => {
+      item.Body=""; item.Subject="";
+      return item;
+    });
     item.Recipients = new List<string>();
+    item.Attachments = new List<string>();
     item.Display = (Action<bool>)(_ => displayed++);
     Outlook.PreviewItem((object)app, new Draft(TaskKind.Reply,"Antwort",read.Text),()=>true);
     check(displayed==1 && item.Body==read.Text,"Outlook-Vorschau ohne Versand");

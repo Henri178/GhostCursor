@@ -23,7 +23,7 @@ function event() {
   };
 }
 
-async function fixture({ ack = "inserted", line } = {}) {
+async function fixture({ ack = "inserted", line, paragraph } = {}) {
   const events = {};
   const elements = new Map();
   function element(id) {
@@ -75,6 +75,7 @@ async function fixture({ ack = "inserted", line } = {}) {
         origin: "https://example.invalid",
         label: "Bericht",
         line,
+        paragraph,
         expires: 121000,
       }),
     },
@@ -119,7 +120,7 @@ async function fixture({ ack = "inserted", line } = {}) {
   };
   element("source").files = [file];
   await events["source.change"]();
-  assert.equal(element("insert").disabled, line != null);
+  assert.equal(element("insert").disabled, line != null || paragraph != null);
   function approve(mode = "now", trusted = true) {
     element(mode).checked = true;
     events["insert.click"]({ isTrusted: trusted });
@@ -156,6 +157,37 @@ async function fixture({ ack = "inserted", line } = {}) {
     value: (id) => element(id).textContent,
   };
 }
+
+test("a rich paragraph needs separate consent, bound to its position and final text", async () => {
+  const f = await fixture({ paragraph: 2 });
+  assert.match(f.value("position"), /Absatz 2/);
+  const keep = f.element("keep");
+  keep.checked = true;
+  f.events["keep.change"]({ isTrusted: false });
+  f.approve();
+  assert.equal(f.writes.length, 0);
+  const trusted = { isTrusted: true };
+  keep.checked = true;
+  f.events["keep.change"](trusted);
+  f.events["edit.click"](trusted);
+  f.element("revision").value = "Korrigierter Entwurf";
+  f.events["revision.input"]();
+  f.events["apply.click"](trusted);
+  f.approve();
+  assert.equal(f.writes.length, 0);
+  keep.checked = true;
+  f.events["keep.change"](trusted);
+  f.approve();
+  await flush();
+  assert.deepEqual(f.writes[0].args, [
+    "one",
+    "Korrigierter Entwurf",
+    3000,
+    null,
+    2,
+  ]);
+  assert.equal(f.value("position"), "");
+});
 
 test("inserting into an existing draft requires a separate trusted line confirmation", async () => {
   const f = await fixture({ line: 3 });

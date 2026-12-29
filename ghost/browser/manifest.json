@@ -2,12 +2,12 @@
   "manifest_version": 3,
   "minimum_chrome_version": "106",
   "name": "GhostCursor für den Browser",
-  "version": "0.3.1",
-  "description": "Lokalen Text prüfen, bearbeiten und im Hintergrund in ein leeres Feld oder eine bestätigte Leerzeile einfügen.",
+  "version": "0.4.0",
+  "description": "Lokalen Text prüfen und im Hintergrund in ein leeres Feld, eine bestätigte Leerzeile oder einen leeren Absatz einfügen.",
   "permissions": ["activeTab", "scripting"],
   "background": { "service_worker": "worker.js" },
   "action": {
-    "default_title": "GhostCursor · Leeres Textfeld oder Leerzeile vormerken"
+    "default_title": "GhostCursor · Leeres Textfeld, Leerzeile oder Absatz vormerken"
   },
   "incognito": "not_allowed",
   "content_security_policy": {

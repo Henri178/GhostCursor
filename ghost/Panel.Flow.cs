@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text;
 using System.Text.Json;
 using System.Windows;
 using Microsoft.Win32;
@@ -303,8 +302,9 @@ internal sealed partial class Panel
         var dialog = new SaveFileDialog { FileName = cal ? "Termin.ics" : "GhostCursor.txt",
           Filter = cal ? "Kalenderdatei|*.ics" : "Importliste|*.txt", AddExtension = true };
         if (dialog.ShowDialog(card) != true || !placement.Active(id)) return;
-        using var output = new FileStream(dialog.FileName, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        output.Write(Encoding.UTF8.GetBytes(cal ? selected.Meeting!.Ics() : selected.Manifest!));
+        string destination=dialog.FileName;
+        await worker.InvokeAsync(()=>DraftExport.Save(destination,selected,cal,
+          ()=>Focused() && flow.Valid(p,selected)));
         outcome = cal ? "Terminentwurf gespeichert" : "Importliste gespeichert";
       }
       else return;

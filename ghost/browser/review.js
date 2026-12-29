@@ -6,7 +6,7 @@ const file = el("source"),
   revision = el("revision"),
   timing = el("timing");
 let binding,
-  confirmedLine = false,
+  confirmedPosition = false,
   review,
   snapshot,
   workTab,
@@ -23,10 +23,13 @@ function status(text) {
 function selectedMode() {
   return el("tab").checked ? "tab" : el("switch").checked ? "window" : "now";
 }
+function needsConfirmation() {
+  return binding.line != null || binding.paragraph != null;
+}
 function button() {
   if (phase !== "review") return;
   submit.disabled =
-    !snapshot || (binding.line != null && (!confirmedLine || !keep.checked));
+    !snapshot || (needsConfirmation() && (!confirmedPosition || !keep.checked));
   const mode = selectedMode();
   submit.textContent =
     mode === "tab"
@@ -36,7 +39,9 @@ function button() {
         : "Im Hintergrund einfügen";
   if (snapshot && submit.disabled)
     return status(
-      "Prüfe die Zeilennummer. Bestätige, dass dein Text dort ergänzt werden darf.",
+      binding.paragraph != null
+        ? "Prüfe die Absatznummer. Bestätige, dass dein Text dort ergänzt werden darf."
+        : "Prüfe die Zeilennummer. Bestätige, dass dein Text dort ergänzt werden darf.",
     );
   if (snapshot)
     status(
@@ -78,7 +83,7 @@ function finish(state, title, message) {
   document.body.dataset.state = phase = state;
   snapshot = binding = workTab = approval = null;
   revision.value = "";
-  confirmedLine = keep.checked = false;
+  confirmedPosition = keep.checked = false;
   el("position").textContent = "";
   file.value = "";
   el("length").textContent =
@@ -170,14 +175,14 @@ async function read(source) {
   if (!readable(text)) throw Error();
   return text;
 }
-function clearLine() {
-  confirmedLine = keep.checked = false;
+function clearPosition() {
+  confirmedPosition = keep.checked = false;
   keep.disabled = true;
 }
 function preview(body) {
   phase = "review";
   snapshot.body = body;
-  clearLine();
+  clearPosition();
   keep.disabled = file.disabled = timing.disabled = false;
   revision.hidden = el("apply").hidden = true;
   revision.value = "";
@@ -215,7 +220,7 @@ function canEdit(event) {
 function edit(event) {
   if (phase !== "review" || !canEdit(event)) return;
   phase = "editing";
-  clearLine();
+  clearPosition();
   submit.disabled = file.disabled = timing.disabled = true;
   el("edit").hidden = el("preview").hidden = true;
   el("reset").textContent = "Verwerfen";
@@ -237,7 +242,7 @@ async function choose() {
   if (phase !== "review") return;
   const n = ++version;
   snapshot = null;
-  clearLine();
+  clearPosition();
   el("edit").hidden = el("reset").hidden = true;
   el("draft-title").textContent = "Dein Text";
   submit.disabled = true;
@@ -347,7 +352,7 @@ async function commit() {
   keep.disabled = file.disabled = timing.disabled = submit.disabled = true;
   const n = version;
   const { source, body, original } = snapshot;
-  const { tabId, windowId, documentId, key, line } = binding;
+  const { tabId, windowId, documentId, key, line, paragraph } = binding;
   try {
     const fresh = await read(source).catch(() => null);
     if (n !== version) return;
@@ -403,13 +408,18 @@ async function commit() {
     }, 5000);
     const [response] = await chrome.scripting.executeScript({
       target: { tabId, documentIds: [documentId] },
-      func: (expected, text, until, approvedLine) => {
+      func: (expected, text, until, approvedLine, approvedParagraph) => {
         const slot = globalThis.ghostCursorField;
         if (Date.now() >= until) return "expired";
         if (!slot || slot.key !== expected) return "revoked";
-        return slot.commit(text, approvedLine, until);
+        return slot.commit(text, approvedLine, until, approvedParagraph);
       },
-      args: line == null ? [key, body, until] : [key, body, until, line],
+      args:
+        paragraph != null
+          ? [key, body, until, null, paragraph]
+          : line == null
+            ? [key, body, until]
+            : [key, body, until, line],
     });
     if (n !== version) return;
     if (response?.documentId === documentId && response.result === "inserted")
@@ -442,7 +452,7 @@ function approve(event) {
     !document.hasFocus() ||
     phase !== "review" ||
     !snapshot ||
-    (binding.line != null && (!confirmedLine || !keep.checked)) ||
+    (needsConfirmation() && (!confirmedPosition || !keep.checked)) ||
     submit.disabled
   )
     return;
@@ -499,28 +509,35 @@ async function init() {
   el("field").textContent = binding.label;
   el("kind").textContent = binding.kind;
   el("site").textContent = binding.origin;
-  if (binding.line != null) {
+  if (needsConfirmation()) {
+    const { line, paragraph } = binding;
     if (
-      !Number.isSafeInteger(binding.line) ||
-      binding.line < 2 ||
-      binding.line > 16000
+      (line != null && paragraph != null) ||
+      (line != null &&
+        (!Number.isSafeInteger(line) || line < 2 || line > 16000)) ||
+      (paragraph != null &&
+        (!Number.isSafeInteger(paragraph) || paragraph < 1 || paragraph > 100))
     )
       throw Error();
     el("line-choice").hidden = false;
     el("position").textContent =
-      "Nur in Leerzeile " +
-      binding.line +
-      " einfügen. Vorhandener Text bleibt stehen.";
-    clearLine();
+      paragraph != null
+        ? "Nur in Absatz " +
+          paragraph +
+          " einfügen. Andere Absätze bleiben erhalten."
+        : "Nur in Leerzeile " +
+          line +
+          " einfügen. Vorhandener Text bleibt stehen.";
+    clearPosition();
     keep.addEventListener("change", (event) => {
       if (phase !== "review") return;
-      confirmedLine =
+      confirmedPosition =
         event.isTrusted &&
         !!snapshot &&
         keep.checked &&
         !document.hidden &&
         document.hasFocus();
-      keep.checked = confirmedLine;
+      keep.checked = confirmedPosition;
       button();
     });
   }
@@ -541,6 +558,6 @@ init().catch(() =>
   finish(
     "blocked",
     "Kein freies Textfeld",
-    "Klicke auf einer HTTPS-Seite in ein leeres mehrzeiliges Textfeld oder in eine Leerzeile zwischen zwei Absätzen. Öffne GhostCursor dann über das Erweiterungssymbol.",
+    "Klicke auf einer HTTPS-Seite in ein leeres mehrzeiliges Textfeld, eine Leerzeile zwischen zwei Absätzen oder einen leeren Absatz in einem einfachen Editor. Öffne GhostCursor dann über das Erweiterungssymbol.",
   ),
 );

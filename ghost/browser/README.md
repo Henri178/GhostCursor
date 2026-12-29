@@ -1,6 +1,6 @@
 # GhostCursor für den Browser
 
-Mit dieser separaten Erweiterung kannst du einen Entwurf im Hintergrund in ein leeres mehrzeiliges Textfeld einfügen. Seit Version 0.3.0 kann die Erweiterung außerdem eine **Leerzeile zwischen zwei Absätzen** eines Textbereichs füllen. Währenddessen kannst du in einem anderen Tab oder in Word weiterschreiben. Die Erweiterung funktioniert unabhängig von der Windows-Leiste.
+Mit dieser separaten Erweiterung kannst du einen Entwurf im Hintergrund in ein leeres mehrzeiliges Textfeld einfügen. Seit Version 0.3.0 kann die Erweiterung außerdem eine **Leerzeile zwischen zwei Absätzen** eines Textbereichs füllen. Seit Version 0.4.0 kannst du auch einen **leeren Absatz** in einem einfachen formatierten Text ergänzen. Währenddessen kannst du in einem anderen Tab oder in Word weiterschreiben. Die Erweiterung funktioniert unabhängig von der Windows-Leiste.
 
 ## Einrichten
 
@@ -35,6 +35,14 @@ Eine Installation über einen Store gibt es für diesen Teststand noch nicht. Di
 
 Der Text vor und nach der Lücke bleibt im Zieltab. Erst wenn Inhalt und Cursorposition noch übereinstimmen, wird an der vorgemerkten Stelle eingefügt. Die Zeile darf keine Leerzeichen enthalten. Die erste und die letzte Zeile sind ausgeschlossen. Das vorhandene Feld darf bis zu 16.000 UTF-16-Einheiten enthalten. Das Gesamtergebnis muss in das Feld passen. Bei Nur-Text-Editoren ist weiterhin ein vollständig leeres Ziel erforderlich.
 
+## Den zweiten Absatz im Teambericht füllen
+
+1. Klicke in der Übung unter **Teambericht** auf die leere Zeile zwischen der Überschrift und „Rückfragen am Freitag“. Wähle das Erweiterungssymbol.
+2. Prüfe **Teambericht**, **Formatierter Text** und **Absatz 2**. Wähle deine Textdatei. Nach jeder Korrektur musst du den Absatz erneut bestätigen.
+3. Bestätige den Absatz, gib den Text frei und schreibe bei Bedarf im Arbeitstab weiter. Kontrolliere anschließend den Bericht. Der Text steht zwischen der fett und der kursiv gesetzten Passage. Zeilenumbrüche bleiben im selben Absatz. Auch Zeichen wie `<em>` stehen dort als Text.
+
+Mit Version 0.4.0 funktionieren einfache, beschriftete Editoren aus höchstens 100 direkt aufeinanderfolgenden Absätzen. Der gewählte Absatz muss leer und sichtbar sein und Leerraum erhalten. Wenn sich der Cursor verschiebt oder ein anderer Absatz im Editor geändert wird, verfällt die Vormerkung. Wenn die Webseite unmittelbar nach der Einfügung den Bericht umschreibt, fordert GhostCursor dich zur Kontrolle auf.
+
 ## Lokale Übung
 
 Im Projektordner mit Node.js 24 startet `node ghost/Tests/browser-demo.cjs` die Übung. Liegt die Datei separat im Testpaket, reicht dort `node browser-demo.cjs`. Öffne die angezeigte Adresse mit `127.0.0.1` in zwei Tabs deines Testprofils.
@@ -51,6 +59,7 @@ Mit Strg+C beendest du den lokalen Server. Nach 15 Minuten endet er automatisch.
 - Die Prüfung bindet die Eingabe an das ursprüngliche Dokument und das konkrete Element. Sie legt keine Historie an. Beim Abbrechen oder Abschließen werden der Entwurf und die Zielanzeige im Prüftab geleert. Der Browser kann besuchte Seiten und zuletzt gewählte Dateien selbst verwalten.
 - Unterstützt sind sichtbare `textarea`-Felder und leere `div`-Elemente mit `contenteditable="plaintext-only"`, `role="textbox"`, `aria-multiline="true"` und einer eindeutigen Beschriftung über `aria-label` oder `aria-labelledby`. Eine einzelne leere `br`-Zeile ohne Attribute ist zulässig. Der Inhalt wird als reiner Text eingesetzt.
 - Bei der Leerzeile hält die Erweiterung zum Vergleich den vorhandenen Feldinhalt vorübergehend im isolierten Skript des Zieltabs. Der Prüftab erhält die Zeilennummer. Die ursprüngliche Datei wird auch bei einer Überarbeitung vor dem Einfügen erneut geprüft.
-- Die Eingabe muss im Hauptdokument einer HTTPS-Seite oder der lokalen Übung liegen. Für den Entwurf gelten höchstens 4.000 UTF-16-Einheiten, 16.000 Byte und die Grenzen des Felds. Einfache Eingabefelder, Rich-Text-Editoren, eingebettete Frames, gesperrte und verdeckte Felder bleiben außen vor. Passwort-, Zahlungs- und Codefelder werden nach erkennbaren Merkmalen abgelehnt. Die Prüfung kann vertrauliche Inhalte nicht zuverlässig erkennen.
+- Für den Absatzmodus braucht das entsprechend beschriftete `div` den Wert `contenteditable="true"`. Zulässig sind direkte `p`-Elemente mit Text, einfachen `br`-Umbrüchen und einstufiger Hervorhebung über `b`, `strong`, `i` oder `em`. Die inneren Elemente dürfen keine Attribute haben. Der Prüftab erhält die Absatznummer. Die anderen Absätze bleiben im Zieltab.
+- Die Eingabe muss im Hauptdokument einer HTTPS-Seite oder der lokalen Übung liegen. Für den Entwurf gelten höchstens 4.000 UTF-16-Einheiten, 16.000 Byte und die Grenzen des Felds. Einfache Eingabefelder, komplexe Dokumenteditoren, eingebettete Frames, gesperrte und verdeckte Felder bleiben außen vor. Passwort-, Zahlungs- und Codefelder werden nach erkennbaren Merkmalen abgelehnt. Die Prüfung kann vertrauliche Inhalte nicht zuverlässig erkennen.
 - **Nach deiner Freigabe erhält die Website den Text bereits zur Prüfung.** Seit Version 0.3.1 kann die Seite die Eingabe mit `beforeinput` ablehnen oder selbst bearbeiten. GhostCursor prüft Feld, Zeit und Schreibposition danach erneut. Bei einem Konflikt bleibt die Eingabe der Seite erhalten. Diese Prüfung betrifft die unmittelbare Reaktion der Seite. Spätere Änderungen durch die Website, Synchronisierung oder andere Erweiterungen bleiben möglich.
 - GhostCursor klickt auf keine Senden-Schaltfläche. Die Website kann den Text trotzdem sofort speichern, weitergeben oder versenden, selbst bei einer Ablehnung. Wähle nur vertrauenswürdige Ziele. Prüfe bei einer Ablehnung das Feld vor einem neuen Versuch.

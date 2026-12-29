@@ -65,6 +65,28 @@ internal static class TargetChecks
         Reject(()=>new DraftFile(eml+".txt"),"Mailformat an Endung gebunden");
       }
       finally { File.Delete(eml); }
+      var schedule=Path.Combine(dir.FullName,"Besprechung.ics");
+      var meeting=new Slot(DateTime.Today.AddDays(2).AddHours(9),90);
+      var invite=new Draft(TaskKind.Calendar,"Termin",meeting.Description,meeting);
+      try
+      {
+        int checks=0;
+        Reject(()=>DraftExport.Save(schedule,invite,true,()=>++checks==1),"Abgelaufene Freigabe vor Veröffentlichung der Kalenderdatei");
+        Reject(()=>DraftExport.Save(schedule+".txt",invite,true,()=>true),"Termin nur als Kalenderdatei");
+        Reject(()=>DraftExport.Save(schedule,invite with { Meeting = meeting with { Start=DateTime.Now.AddHours(-2) } },true,()=>true),
+          "Inzwischen vergangener Termin gesperrt");
+        check(!File.Exists(schedule) && dir.GetFiles().Length==1,"Kein Rest einer verworfenen Kalenderdatei");
+        DraftExport.Save(schedule,invite,true,()=>true);
+        string savedCalendar=File.ReadAllText(schedule);
+        Reject(()=>DraftExport.Save(schedule,invite,true,()=>true),"Gespeicherter Kalender unverändert");
+        check(savedCalendar==File.ReadAllText(schedule) && savedCalendar.Contains("STATUS:TENTATIVE\r\n") && !savedCalendar.Contains("ATTENDEE"),
+          "Lokaler Termin ohne Einladung");
+        var files=new Draft(TaskKind.Layers,"Ebenen","Bildreferenzen",Manifest:"Bild 1.png\nBild 2.png");
+        Reject(()=>DraftExport.Save(schedule+".csv",files,false,()=>true),"Importliste nur als Text");
+        DraftExport.Save(schedule+".txt",files,false,()=>true);
+        check(File.ReadAllText(schedule+".txt")==files.Manifest,"Importliste unverändert gespeichert");
+      }
+      finally { File.Delete(schedule); File.Delete(schedule+".txt"); }
       var disabled=new Preferences(file+".state",false);
       disabled.Learn([Tool.Excel,Tool.ParallelOutput],TaskKind.Brief,true);
       disabled.Learn([Tool.Excel,Tool.ParallelOutput],TaskKind.Brief,true);

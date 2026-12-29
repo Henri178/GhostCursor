@@ -1,5 +1,37 @@
 # GhostCursor im Praxistest
 
+## Windows-Vorschau 14 und Browser 0.4.0 · 29. Dezember 2026
+
+### Teambericht mit formatierten Absätzen
+
+Im [lokalen Testformular](Tests/browser-demo.cjs) öffnete der Test per Klick die Lücke zwischen einem fett gesetzten Titel und einem kursiven Schlusssatz. Erst nach Bestätigung von **Absatz 2** durfte die Erweiterung den geprüften Bericht dort eintragen. Im Ziel entstand ein einzelner Textknoten. Leerzeichen, Zeilenumbrüche, Umlaute und als Text geschriebene HTML-Tags blieben erhalten. Die beiden Nachbarabsätze blieben dieselben Elemente. Der Prüftab erfuhr die Absatznummer und erhielt keinen Nachbartext.
+
+| Eingabe im Vordergrund | Ziel im Hintergrund | Beobachtung mit der entpackten Erweiterung |
+| --- | --- | --- |
+| Drei Eingaben im anderen Tab | Leerzeile im Jahresvergleich | Einfügung nach 1.142 ms innerhalb von 2.174 ms |
+| Drei Eingaben im anderen Tab | Absatz 2 im Teambericht | Einfügung nach 1.309 ms innerhalb von 2.343 ms |
+| Sechs Änderungen in Word | Mehrzeiliges Feld, Nur-Text-Editor, Teambericht | Je ein Eintrag zwischen zwei Änderungen nach 411, 428 bzw. 431 ms |
+| Vier Eingaben im Browser | Word und Excel | Bericht und Status nach erneutem Öffnen geprüft. Eine belegte Zelle blieb erhalten |
+
+Die Eingaben kamen aus Testprogrammen. Eingabeposition und Fokus blieben beim Arbeiten erhalten. Die lokale Seite verzeichnete keine Übermittlung. Beim ersten Paketdurchlauf lief eine Prüfung der Dateiauswahl in ein Zeitlimit. Zweimal war der Prüftab vor der Freigabe verborgen. Die Klicks unterblieben. Nach verbesserter Testdiagnose bestanden alle fünf Durchläufe mit derselben ZIP. Die 112 Prüfungen in sichtbarem Chromium 159 bestanden auch mit dem Quellordner. Die Zeiten sind Einzelmessungen.
+
+Eine Änderung am Ziel, am Nachbartext oder an der Schreibposition vor der Freigabe verhinderte den Eintrag. Änderte die Seite direkt beim `input` den Schlussabsatz, meldete die erste Fassung fälschlich Erfolg. Die korrigierte Fassung fordert zur Kontrolle auf und schreibt kein zweites Mal. Spätere Änderungen, automatisches Speichern und Weiterleiten durch die Webseite bleiben möglich.
+
+Für den isolierten Test mit einem eigenen Chromium und einem freien Word verwende `node ghost/Tests/browser.cjs --visible --word --report`. Mit `--paragraphs-only` laufen die 19 Prüfungen für den Teambericht separat ohne Office-Oberfläche. Die [Testdatei](Tests/browser.cjs) verwendet den ausführbaren Chromium-Pfad aus `GHOST_CHROMIUM` und das zuvor in Release gebaute Projekt GhostChecks.
+
+### Word-Notizen und unabhängige Aufträge
+
+Die Auswertung von „von 9 bis 11 Uhr“ hatte bisher die Endzeit als Beginn verwendet. Für „eine Stunde“ war der Standardwert von 30 Minuten möglich. Der [Praxistest](Tests/FieldParallel.cs) speicherte ein Word-Dokument und las nach dem erneuten Öffnen drei Absätze einzeln über Word aus.
+
+- Die erste Notiz erzeugte einen vorläufigen Termin von 9 bis 11 Uhr. Die zweite Notiz mit „14.15 Uhr für anderthalb Stunden“ ergab 14.15 bis 15.45 Uhr. Die dritte mit abweichender Dauer erzeugte keinen Vorschlag.
+- Eine separate Auswertung der beiden Kalenderdateien prüfte die Ortszeiten aus den UTC-Werten, zwei verschiedene Kennungen und die fehlenden Teilnehmer. Der UTF-8-Mailentwurf enthielt weder Empfänger noch Anhänge. Der Dateidialog war kein Teil dieses Tests.
+- Die lokale Variante bestand 62 Prüfungen. Die Variante mit der festen öffentlichen Suchanfrage „wind power Germany“ bestand 63. Drei Treffer aus Europe PMC wurden mit PubMed abgeglichen. Der laufende Abruf ersetzte die eigene Fassung nicht. Nach Freigabe enthielt Word genau einen Quellenblock und die eigene Schlussnotiz. Die Datenbanken verweisen jeweils auf dieselbe Veröffentlichung.
+- Die Vergleichsfolie zeigte Nord +14, Süd −4 und West +3 MWh. Die Jahresfolien zeigten dieselben Ausgangs- und Endwerte wie die zugehörige Excel-Tabelle. Die separat aktualisierte Übungsdatei für den Browser verwendet für Nord 49 statt 44 MWh und damit +19 MWh.
+
+Die [Outlook-Tests](Tests/CalendarChecks.cs) simulierten die COM-Schnittstelle mit lokal erzeugten Objekten. Ein bereits adressierter Entwurf erhielt vor der Korrektur Text, obwohl die Anzeige abgelehnt wurde. Jetzt werden Empfänger, Teilnehmer, Anhänge und bestehende Inhalte vor der ersten Änderung geprüft. Weitere Versuche betrafen einen Empfänger beim Formatwechsel, Abbruch und Rücklesen eines geänderten Inhalts. Ein echtes Outlook-Konto war nicht beteiligt.
+
+Der Windows-Durchlauf bestand 407 Prüfungen. Mit Office waren es 442 und mit der zeitgesteuerten Leiste 421, jeweils einschließlich der gemeinsamen Prüfungen. Die Leiste übernahm die Akzentfarbe des Folienmasters und unterbrach einen laufenden Tabellenauftrag nach **Pause**. Die automatisierten Versuche ersetzen keinen gemeinsamen Test mit einer Person, einem realen Mikrofon oder einem frisch eingerichteten Windows-System.
+
 ## Windows-Vorschau 13 · Start aus der EXE und aus dem Ordner
 
 Der Vergleich verwendete einen eigenen temporären Profilordner je Start, keine Zugangsdaten und Windows x64 mit der installierten .NET 10 Desktop Runtime 10.0.16. Alle 88 Programmdateien aus dem eingebetteten Archiv der portablen EXE stimmten per SHA-256 mit `dist/win-unpacked` überein. Das Archiv enthielt auch die vier geprüften Dateien des Windows-Moduls.

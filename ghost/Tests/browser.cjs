@@ -275,7 +275,7 @@ async function run(office) {
     assert.equal(tabs.length, 1);
     const tab = tabs[0];
     const uiURL = "chrome-extension://" + id + "/review.html";
-    async function review(setup = "") {
+    async function review(setup = "", clickSlot = false) {
       await send("Target.activateTarget", { targetId: page.targetId });
       const loaded = await fixture.call("Page.navigate", {
         url: url + "?case=" + counter,
@@ -296,6 +296,25 @@ async function run(office) {
           setup +
           ";true",
       );
+      if (clickSlot) {
+        const point = await read(
+          "(()=>{const r=slot.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return document.elementFromPoint(x,y)===slot?{x,y}:null})()",
+        );
+        assert(point, "Absatz sichtbar und erreichbar");
+        for (const type of ["mousePressed", "mouseReleased"])
+          await fixture.call("Input.dispatchMouseEvent", {
+            type,
+            ...point,
+            button: "left",
+            clickCount: 1,
+          });
+        assert.equal(
+          await read(
+            "document.activeElement===hostField && getSelection().anchorNode===slot",
+          ),
+          true,
+        );
+      }
       await send("Extensions.triggerAction", { id, targetId: tab.targetId });
       const reviewPage = await until(
         () => find("page", (s) => s.startsWith(uiURL)),
@@ -312,6 +331,11 @@ async function run(office) {
         "preview",
       );
       const choose = async (valid = true, mode = "") => {
+        assert.equal(
+          await ui.evaluate("document.getElementById('review').hidden"),
+          false,
+          "Vormerkung bereits vor der Dateiwahl abgelehnt",
+        );
         const { root } = await ui.call("DOM.getDocument");
         const { nodeId } = await ui.call("DOM.querySelector", {
           nodeId: root.nodeId,
@@ -327,10 +351,17 @@ async function run(office) {
             "draft with existing text",
           );
         else if (valid)
-          await until(
-            () => ui.evaluate("!document.querySelector('#insert').disabled"),
-            "draft",
-          );
+          await until(async () => {
+            const status = await ui.evaluate(
+              "[phase,document.body.dataset.reason,document.hidden,document.hasFocus(),document.querySelector('#insert').disabled]",
+            );
+            assert.equal(
+              status[0],
+              "review",
+              "Vormerkung vor der Prüfung beendet " + JSON.stringify(status),
+            );
+            return !status[4];
+          }, "draft");
         else
           await until(
             () =>
@@ -366,10 +397,13 @@ async function run(office) {
             "Prüfelement nicht aktiv " +
               button +
               " " +
-              (await ui.evaluate(`(()=>{
+              (await ui.evaluate(`(async()=>{
           const el=document.getElementById("${button}");
           const rect=el.getBoundingClientRect();
+          const win=await chrome.windows.getCurrent();
+          const tab=await chrome.tabs.getCurrent();
           return JSON.stringify([phase,document.body.dataset.reason,document.hidden,document.hasFocus(),
+            win.state,win.focused,tab.active,
             el.disabled,location.hash.length,rect.x,rect.y,rect.width,rect.height,
             document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)?.tagName]);
         })()`)),
@@ -395,12 +429,26 @@ async function run(office) {
     }
 
     const plain = 'brief.scrollIntoView({block:"center"});brief.focus();';
+    const reportSetup =
+      "window.hostField=document.getElementById('report');window.slot=hostField.children[1];" +
+      "slot.scrollIntoView({block:'center'});" +
+      "window.heading=hostField.firstChild;window.footer=hostField.lastChild;";
+    const intactReport =
+      "hostField.firstChild===heading && hostField.lastChild===footer && heading.firstChild.localName==='strong' && footer.firstChild.localName==='em'";
     if (process.argv.includes("--word")) {
       if (!process.argv.includes("--visible"))
         throw Error("Use --word only with --visible");
       const usePlain = process.argv.includes("--plain");
-      const ui = await review(usePlain ? plain : "");
-      await ui.choose();
+      const report = process.argv.includes("--report");
+      assert(!(report && usePlain), "Choose one target");
+      const ui = await review(
+        report ? reportSetup : usePlain ? plain : "",
+        report,
+      );
+      if (report) {
+        await ui.choose(false, "line");
+        await ui.click("keep");
+      } else await ui.choose();
       const word = spawn(
         path.join(
           __dirname,
@@ -438,6 +486,7 @@ async function run(office) {
         await ui.click("switch");
         await ui.click("insert");
         assert.equal(await read("target.value"), "");
+        if (report) assert.equal(await read("slot.textContent"), "");
         word.stdin.end("start\n");
         const [code] = await result;
         assert.equal(code, 0, output);
@@ -459,13 +508,14 @@ async function run(office) {
           "Insertion must occur between two actual Word edits",
         );
         assert.equal(
-          await read(usePlain ? "brief.textContent" : "target.value"),
-          body,
+          await read("target.value"),
+          usePlain || report ? "" : body,
         );
-        assert.equal(
-          await read(usePlain ? "target.value" : "brief.textContent"),
-          "",
-        );
+        assert.equal(await read("brief.textContent"), usePlain ? body : "");
+        if (report) {
+          assert.equal(await read("slot.textContent"), body);
+          assert.equal(await read(intactReport), true);
+        }
         assert.equal(await read("notes.value"), "Rückfrage");
         assert.deepEqual(await read("counts"), {
           input: 1,
@@ -488,6 +538,141 @@ async function run(office) {
       await ui.close();
       return;
     }
+    const blockSetup =
+      reportSetup + "hostField.focus();getSelection().collapse(slot,0);";
+    async function paragraphChecks() {
+      const literal = "Nord  +19\n<em>Nur Text</em> & Süden\n\n  Bericht";
+      fs.writeFileSync(source, literal);
+      const item = await review(reportSetup, true);
+      assert.equal(
+        await item.evaluate("document.getElementById('review').hidden"),
+        false,
+        "Ein ausdrücklich gewählter leerer Absatz im Teambericht muss prüfbar sein",
+      );
+      await item.choose(false, "line");
+      assert.equal(
+        await item.evaluate("document.getElementById('insert').disabled"),
+        true,
+      );
+      assert.equal(
+        await item.evaluate(
+          "document.body.innerText.includes('Rückfragen am Freitag')",
+        ),
+        false,
+      );
+      assert.match(
+        await item.evaluate("document.getElementById('position').textContent"),
+        /Absatz 2/,
+      );
+      await item.click("keep");
+      await item.click("insert");
+      assert.equal(await item.state(), "done");
+      assert.equal(await read("slot.textContent"), literal);
+      assert.equal(
+        await read(
+          "slot.childNodes.length===1 && slot.firstChild.nodeType===3",
+        ),
+        true,
+      );
+      assert.equal(await read(intactReport), true);
+      assert.deepEqual(await read("counts"), { input: 1, submit: 0, focus: 0 });
+      await item.close();
+      console.log(
+        "OK Nur Absatz zwei ergänzt, Fett- und Kursivsatz sowie Klartext unverändert",
+      );
+      fs.writeFileSync(source, body);
+      const rewritten = await review(
+        blockSetup +
+          "hostField.addEventListener('input',()=>{footer.textContent='Verändert'})",
+      );
+      await rewritten.choose(false, "line");
+      await rewritten.click("keep");
+      await rewritten.click("insert");
+      assert.equal(
+        await rewritten.state(),
+        "inspect",
+        "Seite hat den Nachbarabsatz geändert",
+      );
+      assert.equal(await read("footer.textContent"), "Verändert");
+      assert.equal(await read("slot.textContent"), body);
+      assert.deepEqual(await read("counts"), { input: 1, submit: 0, focus: 0 });
+      await rewritten.close();
+      console.log(
+        "OK Nachträgliche Änderung im Teambericht gemeldet, kein zweiter Schreibversuch",
+      );
+      for (const [label, edit, expected = ""] of [
+        [
+          "Eigene Eingabe im Absatz",
+          "slot.textContent='Eigener Stand'",
+          "Eigener Stand",
+        ],
+        ["Austausch des Absatzes", "slot.replaceWith(slot.cloneNode(true))"],
+        ["Bearbeitung im Nachbarabsatz", "footer.append('!')"],
+        ["Versetzte Einfügestelle", "getSelection().collapse(footer,0)"],
+        [
+          "Kurz geänderte Absatzformatierung",
+          "slot.className='neu';slot.removeAttribute('class')",
+        ],
+        [
+          "Einspruch der Seite",
+          "hostField.addEventListener('beforeinput',e=>e.preventDefault())",
+        ],
+        [
+          "Eingabe beim Prüfen",
+          "hostField.addEventListener('beforeinput',()=>{slot.textContent='Von der Seite'})",
+          "Von der Seite",
+        ],
+      ]) {
+        const test = await review(blockSetup);
+        await test.choose(false, "line");
+        await test.click("keep");
+        await read(edit + ";true");
+        await test.click("insert");
+        assert.equal(await test.state(), "blocked", label);
+        assert.equal(
+          await read("hostField.children[1].textContent"),
+          expected,
+          label,
+        );
+        assert.deepEqual(await read("counts"), {
+          input: 0,
+          submit: 0,
+          focus: 0,
+        });
+        await test.close();
+        console.log("OK Teambericht gesperrt · " + label);
+      }
+      for (const [label, setup] of [
+        ["Kein leerer Absatz", "slot.append('Text')"],
+        ["Markierter Inhalt", "getSelection().selectAllChildren(hostField)"],
+        ["Leeres Element mit Zusatzdaten", "slot.firstChild.dataset.id='old'"],
+        ["Versteckter Absatz", "slot.hidden=true"],
+        ["Link im Nachbarabsatz", "footer.append(document.createElement('a'))"],
+        ["Fremder eingebetteter Editor", "footer.contentEditable='true'"],
+        ["Eingebettetes Bild", "slot.append(document.createElement('img'))"],
+        [
+          "Abweichende Leerraumdarstellung",
+          "document.querySelector('style').sheet.insertRule('#report p{white-space:normal!important}')",
+        ],
+        [
+          "Maskierte Buchstaben",
+          "document.querySelector('style').sheet.insertRule('#report p{-webkit-text-security:disc}')",
+        ],
+        [
+          "Text aus dem Stylesheet",
+          "document.querySelector('style').sheet.insertRule('#report p:before{content:\"Vorbelegt\"}')",
+        ],
+      ]) {
+        const test = await review(blockSetup + setup);
+        assert.equal(await test.state(), "blocked", label);
+        assert.equal(await read("counts.input"), 0, label);
+        await test.close();
+        console.log("OK Teambericht abgewiesen · " + label);
+      }
+      assert.equal(submissions(), 0);
+    }
+    if (process.argv.includes("--paragraphs-only"))
+      return await paragraphChecks();
     const first = await review(
       "window.sequence=[];for(const type of ['beforeinput','input'])target.addEventListener(type,e=>sequence.push([e.type,e.inputType,e.data,e.cancelable,target.value]))",
     );
@@ -727,6 +912,39 @@ async function run(office) {
       );
       console.log("Leerzeile (ms)", filled - before, after - before);
       await line.close();
+
+      const team = await review(reportSetup, true);
+      await team.choose(false, "line");
+      await team.click("keep");
+      await team.click("tab");
+      await team.click("insert");
+      await activate();
+      await work.evaluate(
+        "notes.focus();notes.setSelectionRange(notes.value.length,notes.value.length);window.blurs=0;true",
+      );
+      await edit(" Bericht");
+      const startReport = await work.evaluate("Date.now()");
+      assert.equal(await read("slot.textContent"), "");
+      await edit(" für Freitag");
+      assert.equal(await team.state(), "done");
+      await edit(".");
+      const endReport = await work.evaluate("Date.now()");
+      const reported = await read("window.inserted");
+      assert(reported > startReport && reported < endReport);
+      assert.equal(await work.evaluate("blurs"), 0);
+      assert.equal(await read("slot.textContent"), body);
+      assert.equal(await read(intactReport), true);
+      assert.deepEqual(await read("counts"), { input: 1, submit: 0, focus: 0 });
+      assert.equal(submissions(), 0);
+      log(
+        "Teambericht im Hintergrund ergänzt, drei Eingaben und Schreibposition im Arbeitstab erhalten",
+      );
+      console.log(
+        "Absatz (ms)",
+        reported - startReport,
+        endReport - startReport,
+      );
+      await team.close();
 
       const blocked = await begin();
       await activate();
@@ -1057,6 +1275,7 @@ async function run(office) {
     );
     await escape.close();
     if (process.argv.includes("--guards-only")) return;
+    await paragraphChecks();
     await conflict(
       "Eigener Vermerk bleibt erhalten",
       "brief.textContent='Meine Eingabe'",

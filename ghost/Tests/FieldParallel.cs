@@ -112,6 +112,42 @@ internal static class FieldParallel
       word=owner.Open("Word");
       if((int)word.Documents.Count!=0)throw new Exception("Word busy");
       doc=word.Documents.Add();
+      var appointmentDay=DateTime.Today.AddDays(3);
+      string appointment=$"Projekt Testpark · Abstimmung am {appointmentDay:dd.MM.yyyy} von 9 bis 11 Uhr.";
+      string reviewNote=$"Auswertung am {appointmentDay:dd.MM.yyyy} um 14.15 Uhr für anderthalb Stunden.";
+      string conflict=$"Nebenbesprechung am {appointmentDay:dd.MM.yyyy} von 9 bis 11 Uhr für eine Stunde.";
+      string calendarNotes=appointment+"\r"+reviewNote+"\r"+conflict+"\rEigene Rückfrage";
+      doc.Content.Text=calendarNotes;
+      doc.SaveAs2(FileAt("Abstimmung.docx"),16);
+      doc.Close(0);doc=null;
+      doc=word.Documents.Open(FileAt("Abstimmung.docx"),false,true);
+      nint meetingHandle=(nint)(int)doc.ActiveWindow.Hwnd;
+      GetWindowThreadProcessId(meetingHandle,out int wordPid);
+      using var wordProcess=Process.GetProcessById(wordPid);
+      Check(wordProcess.ProcessName=="WINWORD" && (string)doc.FullName==FileAt("Abstimmung.docx"),
+        "Erneut geöffnetes Word-Testdokument für den Terminvorschlag");
+      var meetingSource=new Surface(meetingHandle,wordPid,wordProcess.StartTime.Ticks,Tool.Word);
+      Draft? FromParagraph(int index)
+      {
+        string text=((string)doc.Paragraphs[index].Range.Text).TrimEnd('\r');
+        return Drafts.Build(new Sample(meetingSource,text),DateTime.Now,null)
+          .SingleOrDefault(d=>d.Kind==TaskKind.Calendar);
+      }
+      var calendar=FromParagraph(1)??throw new Exception("Meeting not found");
+      Check(calendar.Meeting is {Minutes:120} slot && slot.Start==appointmentDay.AddHours(9) &&
+        slot.End==appointmentDay.AddHours(11),"Word-Notiz mit gemeinsamem Uhr-Zusatz als Zeitspanne");
+      var second=FromParagraph(2)??throw new Exception("Duration not found");
+      Check(second.Meeting is {Minutes:90} other && other.Start==appointmentDay.AddHours(14).AddMinutes(15) &&
+        other.End==appointmentDay.AddHours(15).AddMinutes(45),"Anderthalb Stunden aus dem zweiten Word-Absatz");
+      Check(FromParagraph(3)==null,"Widersprüchliche Dauer im dritten Word-Absatz unterdrückt den Termin");
+      bool Unchanged()=>(string)doc.FullName==FileAt("Abstimmung.docx") && (string)doc.Content.Text==calendarNotes+"\r";
+      DraftExport.Save(FileAt("Abstimmung.ics"),calendar,true,Unchanged);
+      DraftExport.Save(FileAt("Auswertung.ics"),second,true,Unchanged);
+      string ics=File.ReadAllText(FileAt("Abstimmung.ics"));
+      Check(ics.Contains("STATUS:TENTATIVE\r\n") && !ics.Contains("ATTENDEE") && !ics.Contains("Rückfrage") &&
+        !ics.Contains("Testpark"),"Kalenderdatei ohne Teilnehmer oder Text des Quelldokuments");
+      doc.Close(0);doc=null;
+      doc=word.Documents.Add();
       doc.Content.Text="Testpark\r\rMeine Notizen";
       doc.SaveAs2(FileAt("Bericht.docx"),16);
       word.Visible=true;

@@ -16,10 +16,34 @@ internal record Slot(DateTime Start, int Minutes, bool? Busy = null, DateTime? A
   internal static Slot? Parse(string text, DateTime now)
   {
     const RegexOptions opts = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
-    var dates = Regex.Matches(text, @"(?<!\d)(?:\d{1,2}\.\d{1,2}\.\d{4}|\d{4}-\d{2}-\d{2}|heute|morgen|übermorgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b", opts);
-    var times = Regex.Matches(text, @"(?<![\d:])([01]?\d|2[0-3])(?::([0-5]\d)(?:\s*Uhr)?|\s*Uhr)\b", opts);
-    if (dates.Count != 1 || times.Count != 1 ||
-        Regex.IsMatch(text, @"\b(UTC|GMT|CET|CEST|MEZ|MESZ|EST|PST|abgesagt|cancelled|abgelehnt)\b|(?<=\d)[+-]\d\d:?\d\d", opts)) return null;
+    if (text.Length > 4000) return null;
+    var dates = Regex.Matches(text, @"\b(?:[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{4}|[0-9]{4}-[0-9]{2}-[0-9]{2}|heute|morgen|übermorgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b", opts);
+    if (dates.Count != 1 ||
+        Regex.IsMatch(text, @"\b(UTC|GMT|CET|CEST|MEZ|MESZ|EST|PST|abgesagt|cancelled|abgelehnt)\b|(?<=\d)(?:\+\d\d:?\d\d|-\d{4}|-\d\d:\d\d(?!\s*Uhr\b))", opts)) return null;
+    // Remove the date before parsing times. A range is a single expression,
+    // including the first hour even when only the end carries the word Uhr.
+    var datePrefix=Regex.Replace(text[..dates[0].Index],@"\bam\s+$","",opts);
+    var rest=datePrefix+" "+text[(dates[0].Index+dates[0].Length)..];
+    const string from = @"(?:(?<first>[0-9]{1,2})(?:[:.](?<firstMinute>[0-9]{2}))?(?:\s*Uhr)?\s*(?:bis|[-–—])\s*)?";
+    const string last = @"(?<last>[0-9]{1,2})(?::(?<lastMinute>[0-9]{2})(?:\s*Uhr)?|(?:\.(?<lastMinute>[0-9]{2}))?\s*Uhr)";
+    var times = Regex.Matches(rest,@"(?<![\w:.,])"+from+last+@"\b(?![:.]\d)",opts);
+    if(times.Count!=1)return null;
+    var time=times[0];
+    var before=rest[..time.Index];
+    var after=rest[(time.Index+time.Length)..];
+    if(Regex.IsMatch(before,@"[-–—/]\s*$",opts) ||
+       Regex.IsMatch(after,@"^\s*(?:\(?[ap]\.?\s?m\b|[-–—/]\s*\d|[+-]\d\d:?\d\d)",opts))return null;
+    static int Clock(GroupCollection groups,string key)
+    {
+      int h=int.Parse(groups[key].Value,CultureInfo.InvariantCulture);
+      int m=groups[key+"Minute"].Success?int.Parse(groups[key+"Minute"].Value,CultureInfo.InvariantCulture):0;
+      return h>23 || m>59 ? -1 : 60*h+m;
+    }
+    int end=Clock(time.Groups,"last");
+    bool window=time.Groups["first"].Success;
+    int begin=window ? Clock(time.Groups,"first") : end;
+    if(begin<0 || end<0 || window && end<=begin)return null;
+    if (Duration(before + " # " + after, window ? end - begin : null) is not int minutes) return null;
     string day = dates[0].Value.ToLowerInvariant();
     var days = new[] { "sonntag", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag" };
     DateTime date;
@@ -28,15 +52,47 @@ internal record Slot(DateTime Start, int Minutes, bool? Busy = null, DateTime? A
     else if (day is "heute" or "morgen" or "übermorgen")
       date = now.Date.AddDays(day == "heute" ? 0 : day == "morgen" ? 1 : 2);
     else if (!DateTime.TryParseExact(day, ["d.M.yyyy", "yyyy-MM-dd"], CultureInfo.InvariantCulture, DateTimeStyles.None, out date)) return null;
-    var t = times[0].Groups;
-    var start = DateTime.SpecifyKind(date.AddHours(int.Parse(t[1].Value)).AddMinutes(t[2].Success ? int.Parse(t[2].Value) : 0), DateTimeKind.Unspecified);
-    var length = Regex.Match(text, @"\b(\d{1,4})\s*(min(?:uten)?|std|stunden?)\b", opts);
-    int minutes = length.Success ? int.Parse(length.Groups[1].Value) * (length.Groups[2].Value.StartsWith("m", StringComparison.OrdinalIgnoreCase) ? 1 : 60) : 30;
-    if (start <= now || start > now.AddYears(2) || minutes is < 5 or > 480) return null;
+    var start=DateTime.SpecifyKind(date.AddMinutes(begin),DateTimeKind.Unspecified);
+    if(start<=now || start>now.AddYears(2) || minutes is < 5 or > 480 || begin+minutes>=1440)return null;
     var zone = TimeZoneInfo.Local;
     for (int i = 0; i <= minutes; i++)
       if (zone.IsInvalidTime(start.AddMinutes(i)) || zone.IsAmbiguousTime(start.AddMinutes(i))) return null;
     return new(start, minutes);
+  }
+
+  // Only an absent duration can default to 30 minutes. An unknown quantity
+  // or a second unit needs clarification, even with an explicit end time.
+  private static int? Duration(string context, int? range)
+  {
+    const RegexOptions opts = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+    if (Regex.IsMatch(context, @"\b(?:oder|alternativ|wahlweise|zwischen|bis|Uhr)\b|\d\s*h\b|\d\s*[-–—/]\s*\d", opts))
+      return null;
+    var units = Regex.Matches(context, @"(?<![\p{L}_])(?:min(?:uten?)?|std|stunden?)\b", opts);
+    if (units.Count == 0) return range ?? 30;
+    if (units.Count != 1) return null;
+    var unit = units[0];
+    var count = Regex.Match(context[..unit.Index], @"\b([0-9]{1,4}|\p{L}+)\s*$", opts);
+    if (!count.Success || count.Index > 0 && "+-−.,".Contains(context[count.Index - 1])) return null;
+    bool hours = !unit.Value.StartsWith("m", StringComparison.OrdinalIgnoreCase);
+    string word = count.Groups[1].Value.ToLowerInvariant();
+    int minutes = word switch
+    {
+      "halbe" when hours => 30,
+      "anderthalb" or "eineinhalb" when hours => 90,
+      "zehn" when !hours => 10,
+      "fünfzehn" when !hours => 15,
+      "zwanzig" when !hours => 20,
+      "dreißig" when !hours => 30,
+      "fünfundvierzig" when !hours => 45,
+      "sechzig" when !hours => 60,
+      _ => (hours ? 60 : 1) * (word switch
+      {
+        "eine" => 1, "zwei" => 2, "drei" => 3, "vier" => 4,
+        "fünf" => 5, "sechs" => 6, "sieben" => 7, "acht" => 8,
+        _ => int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : 0
+      })
+    };
+    return range.HasValue && range != minutes ? null : minutes;
   }
 
   internal Slot Compare(IReadOnlyList<(DateTime Start, DateTime End)> busy)
@@ -126,23 +182,44 @@ internal static class Outlook
   internal static void PreviewItem(dynamic app, Draft draft, Func<bool> valid)
   {
     if (!valid()) throw new InvalidOperationException();
-    dynamic item;
-    if (draft.Kind == TaskKind.Calendar && draft.Meeting is { } time && time.Start > DateTime.Now)
+    bool calendar=draft.Kind==TaskKind.Calendar && draft.Meeting is { } time && time.Start>DateTime.Now;
+    if(!calendar && (draft.Kind is not (TaskKind.Reply or TaskKind.Combine) ||
+       !Drafts.Allowed(draft.Body) || string.IsNullOrWhiteSpace(draft.Body)))
+      throw new InvalidOperationException();
+    dynamic item=app.CreateItem(calendar?1:0);
+    // CreateItem and subsequent COM getters may run add-ins. Recheck
+    // consent after each trip and never populate an already addressed item.
+    void Check(bool empty)
     {
-      item = app.CreateItem(1);
-      item.Subject = "Terminvorschlag";
-      item.Start = time.Start;
-      item.Duration = time.Minutes;
-      item.BusyStatus = 1;
+      if(!valid() ||
+         empty && (!string.IsNullOrEmpty((string?)item.Body) || !string.IsNullOrEmpty((string?)item.Subject)) ||
+         (int)item.Attachments.Count!=0 || (int)item.Recipients.Count!=0 || !valid())
+        throw new InvalidOperationException();
     }
-    else if (draft.Kind is TaskKind.Reply or TaskKind.Combine && Drafts.Allowed(draft.Body))
+    Check(true);
+    if(calendar)
     {
-      item = app.CreateItem(0);
-      item.BodyFormat = 1;
-      item.Body = draft.Body;
+      var meeting=draft.Meeting!;
+      item.Subject="Terminvorschlag";
+      Check(false);
+      item.Start=meeting.Start;
+      Check(false);
+      item.Duration=meeting.Minutes;
+      Check(false);
+      item.BusyStatus=1;
+      if((DateTime)item.Start!=meeting.Start || (int)item.Duration!=meeting.Minutes ||
+        (int)item.BusyStatus!=1 || (string)item.Subject!="Terminvorschlag")throw new InvalidOperationException();
     }
-    else throw new InvalidOperationException();
-    if (!valid() || (int)item.Recipients.Count != 0) throw new InvalidOperationException();
+    else
+    {
+      item.BodyFormat=1;
+      Check(true);
+      item.Body=draft.Body;
+      if((int)item.BodyFormat!=1 || !string.IsNullOrEmpty((string?)item.Subject) ||
+        ((string)item.Body).ReplaceLineEndings("\n")!=draft.Body.ReplaceLineEndings("\n"))
+        throw new InvalidOperationException();
+    }
+    Check(false);
     item.Display(false);
   }
 

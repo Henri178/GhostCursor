@@ -3,11 +3,12 @@
 (() => {
   globalThis.ghostCursorField?.cancel();
   const field = document.activeElement;
-  const plain = field instanceof HTMLDivElement;
+  const editor = field instanceof HTMLDivElement;
+  const rich = editor && field.contentEditable === "true";
   if (
     window !== top ||
     !isSecureContext ||
-    (!plain && !(field instanceof HTMLTextAreaElement)) ||
+    (!editor && !(field instanceof HTMLTextAreaElement)) ||
     document.hidden
   )
     return null;
@@ -19,9 +20,82 @@
     Node.prototype,
     "parentNode",
   ).get;
-  const owner = () => (plain ? field.closest("form") : field.form);
+  const owner = () => (editor ? field.closest("form") : field.form);
   const form = owner();
-  const original = field.firstChild;
+  // A rich host must consist solely of simple paragraphs. Bind the
+  // actual empty paragraph at the caret, never a later node at its index.
+  const paragraph = rich ? document.getSelection()?.anchorNode : null;
+  if (
+    rich &&
+    (!(paragraph instanceof HTMLParagraphElement) ||
+      paragraph.parentNode !== field ||
+      field.childNodes.length > 100)
+  )
+    return null;
+  const position = rich ? [...field.childNodes].indexOf(paragraph) + 1 : null;
+  const destination = paragraph ?? field;
+  const original = destination.firstChild;
+  const preservesText = (node) =>
+    ["pre", "pre-wrap", "break-spaces"].includes(
+      getComputedStyle(node).whiteSpace,
+    );
+  function simpleParagraphs() {
+    if (
+      field.childNodes.length > 100 ||
+      field.childNodes[position - 1] !== paragraph
+    )
+      return false;
+    let length = 0,
+      nodes = 0;
+    for (const p of field.childNodes) {
+      if (
+        !(p instanceof HTMLParagraphElement) ||
+        p.attributes.length ||
+        p.childNodes.length > 100
+      )
+        return false;
+      for (const child of p.childNodes) {
+        if (++nodes > 500) return false;
+        if (child instanceof Text) length += child.length;
+        else if (
+          child instanceof HTMLElement &&
+          !child.attributes.length &&
+          ["B", "I", "EM", "STRONG"].includes(child.tagName) &&
+          child.childNodes.length === 1 &&
+          child.firstChild instanceof Text
+        )
+          length += child.firstChild.length;
+        else if (
+          !(child instanceof HTMLBRElement) ||
+          child.attributes.length ||
+          child.hasChildNodes()
+        )
+          return false;
+        if (length > 16000) return false;
+      }
+    }
+    return true;
+  }
+  function caretInside() {
+    const selection = document.getSelection();
+    return (
+      selection?.rangeCount === 1 &&
+      selection.isCollapsed &&
+      selection.anchorNode === paragraph &&
+      selection.anchorOffset === 0
+    );
+  }
+  function readableParagraph() {
+    return (
+      preservesText(paragraph) &&
+      getComputedStyle(paragraph).webkitTextSecurity === "none" &&
+      ["::before", "::after"].every((pseudo) =>
+        ["none", "normal"].includes(
+          getComputedStyle(paragraph, pseudo).content,
+        ),
+      )
+    );
+  }
   const names = field.getAttribute("aria-labelledby")?.trim().split(/\s+/);
   const labels = names?.map((id) => document.getElementById(id));
   const associated = field.labels?.[0];
@@ -69,7 +143,7 @@
   // Only an interior blank line with the caret on it qualifies. Keep the
   // exact text in this document's isolated world for comparison only.
   let reserved = null;
-  if (!plain && field.value !== "") {
+  if (!editor && field.value !== "") {
     const offset = field.selectionStart;
     const value = field.value;
     if (
@@ -97,19 +171,19 @@
         field.selectionStart === reserved.offset &&
         field.selectionEnd === reserved.offset
       );
-    if (!plain) return field.value === "" && field.defaultValue === "";
+    if (!editor) return field.value === "" && field.defaultValue === "";
     return (
-      field.contentEditable === "plaintext-only" &&
+      field.contentEditable === (rich ? "true" : "plaintext-only") &&
       field.isContentEditable &&
       field.getAttribute("role") === "textbox" &&
       field.getAttribute("aria-multiline") === "true" &&
       !field.matches("[form],[is]") &&
       !field.shadowRoot &&
       !field.editContext &&
-      ["pre", "pre-wrap", "break-spaces"].includes(
-        getComputedStyle(field).whiteSpace,
-      ) &&
-      field.firstChild === original &&
+      (rich
+        ? caretInside() && simpleParagraphs() && readableParagraph()
+        : preservesText(field)) &&
+      destination.firstChild === original &&
       (!original ||
         (original instanceof HTMLBRElement &&
           !original.attributes.length &&
@@ -190,16 +264,16 @@
       describe() !== signature
     )
       return false;
-    const rect = field.getBoundingClientRect();
+    const rect = destination.getBoundingClientRect();
     const x = rect.left + rect.width / 2,
       y = rect.top + rect.height / 2;
     if (
       rect.width < 24 ||
       rect.height < 16 ||
-      document.elementFromPoint(x, y) !== field
+      document.elementFromPoint(x, y) !== destination
     )
       return false;
-    for (let n = field; n instanceof Element; n = parentOf.call(n)) {
+    for (let n = destination; n instanceof Element; n = parentOf.call(n)) {
       const style = getComputedStyle(n);
       if (
         style.visibility !== "visible" ||
@@ -304,7 +378,7 @@
     field.addEventListener(event, cancel, opts);
   for (const event of ["pagehide", "hashchange", "popstate"])
     window.addEventListener(event, cancel, opts);
-  if (reserved) {
+  if (reserved || rich) {
     const moved = () => {
       if (!vacant()) cancel();
     };
@@ -322,7 +396,7 @@
   if (form)
     for (const event of ["reset", "submit"])
       EventTarget.prototype.addEventListener.call(form, event, cancel, opts);
-  function blocked(text, line, until) {
+  function blocked(text, line, until, block) {
     if (controller.signal.aborted) return "revoked";
     if (
       !Number.isFinite(until) ||
@@ -335,7 +409,8 @@
       changed(observer.takeRecords()) ||
       captions.takeRecords().length > 0 ||
       !eligible() ||
-      (reserved?.line ?? null) !== (line ?? null)
+      (reserved?.line ?? null) !== (line ?? null) ||
+      position !== (block ?? null)
     )
       return "field";
     const existing = reserved?.value.length ?? 0;
@@ -348,7 +423,7 @@
     )
       return "length";
   }
-  async function commit(text, line, until) {
+  async function commit(text, line, until, block) {
     if (announcing || controller.signal.aborted) return "revoked";
     const input = {
       bubbles: true,
@@ -357,7 +432,7 @@
       data: text,
     };
     try {
-      const reason = blocked(text, line, until);
+      const reason = blocked(text, line, until, block);
       if (reason) return reason;
       // The page can veto the approved text or perform its own edit. Keep
       // every guard active except for this exact event, including while
@@ -368,7 +443,7 @@
       });
       if (!field.dispatchEvent(announcing)) return "veto";
       await Promise.resolve();
-      const conflict = blocked(text, line, until);
+      const conflict = blocked(text, line, until, block);
       if (conflict) return conflict;
     } finally {
       cancel();
@@ -381,21 +456,41 @@
         text +
         reserved.value.slice(reserved.offset)
       : text;
-    const node = plain ? document.createTextNode(text) : null;
-    if (plain) field.replaceChildren(node);
+    const node = editor ? document.createTextNode(text) : null;
+    if (editor) destination.replaceChildren(node);
     else if (reserved)
       field.setRangeText(text, reserved.offset, reserved.offset, "preserve");
     else field.value = text;
-    field.dispatchEvent(new InputEvent("input", input));
-    // Controlled forms can reset their value on the next render. Observe
-    // once after input handlers and queued work, never write a second time.
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    // The site can also re-render a neighbouring paragraph in response to
+    // input. Start after our one edit, without copying the rest of the text.
+    let rewritten = false;
+    const updates = rich
+      ? new MutationObserver(() => (rewritten = true))
+      : null;
+    updates?.observe(field, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+    });
+    try {
+      field.dispatchEvent(new InputEvent("input", input));
+      // Controlled forms can reset their value on the next render. Observe
+      // once after input handlers and queued work, never write a second time.
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      if (rewritten || updates?.takeRecords().length) return "inspect";
+    } finally {
+      updates?.disconnect();
+    }
     return field.isConnected &&
-      (plain
-        ? field.firstChild === node &&
+      (editor
+        ? destination.firstChild === node &&
           !node.nextSibling &&
           node.data === text &&
-          field.contentEditable === "plaintext-only" &&
+          field.contentEditable === (rich ? "true" : "plaintext-only") &&
+          (!rich ||
+            (field.childNodes[position - 1] === paragraph &&
+              readableParagraph())) &&
           field.isContentEditable
         : field.value === expected) &&
       location.href === url &&
@@ -410,7 +505,12 @@
     origin,
     label: label(),
     ...(reserved ? { line: reserved.line } : {}),
-    kind: plain ? "Nur-Text-Editor" : "Mehrzeiliges Textfeld",
+    ...(rich ? { paragraph: position } : {}),
+    kind: rich
+      ? "Formatierter Text"
+      : editor
+        ? "Nur-Text-Editor"
+        : "Mehrzeiliges Textfeld",
     expires,
   };
 })();
