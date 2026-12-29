@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.15 für Windows
+# GhostCursor 0.6.0-preview.16 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -108,7 +108,20 @@ Ein bereits festgehaltener Auftrag bleibt eine Kopie. Weitere Änderungen in Exc
 
 ### Im anderen Programm weiterschreiben
 
-Wenn du die Einfügestelle in Word oder Excel geprüft hast, wähle im selben Dokument einen anderen Absatz oder eine andere Zelle. Du kannst in einer anderen Office-App, einem Browser oder einem Texteditor weiterarbeiten. Ist etwa Chrome vorn, schreibt **Nebenbei in Excel** den Text in eine einzelne Zelle oder die Tabelle in einen geprüften Bereich. **Nebenbei in Word** ergänzt einen vorgemerkten Absatz. Bei **Nebenbei in PowerPoint** darfst du in Excel, Word, im Browser oder im Texteditor weiterarbeiten. Das andere Fenster muss während des Vorgangs vorn bleiben. Für diese Richtung brauchst du keine Browser-Erweiterung.
+Wenn du die Einfügestelle in Word oder Excel geprüft hast, wähle im selben Dokument einen anderen Absatz oder eine andere Zelle. Du kannst in einem zweiten Dokument derselben Office-App, in einem anderen Programm oder im Browser weiterarbeiten. Ist etwa Chrome vorn, schreibt **Nebenbei in Excel** den Text in eine einzelne Zelle oder die Tabelle in einen geprüften Bereich. **Nebenbei in Word** ergänzt einen vorgemerkten Absatz. Bei **Nebenbei in PowerPoint** darfst du in Excel, Word, im Browser oder im Texteditor weiterarbeiten. Das andere Fenster muss während des Vorgangs vorn bleiben. Für diese Richtung brauchst du keine Browser-Erweiterung.
+
+### In zwei Dateien derselben App arbeiten
+
+1. Öffne zwei verschiedene Dokumente in Word, Excel oder PowerPoint. Eine zweite Fensteransicht derselben Datei sperrt die Einfügung.
+2. Prüfe im ersten Fenster dein Ziel und stelle den Cursor in Word oder Excel danach außerhalb der vorgemerkten Stelle ab. Bei Folien reicht die geprüfte Einfügestelle.
+3. Wechsle im selben Programm zum zweiten Dokument. Wähle **Nebenbei in Word**, **Nebenbei in Excel** oder **Nebenbei in PowerPoint**. Die direkte Schaltfläche für das erste Fenster ist jetzt gesperrt.
+4. Bearbeite die zweite Datei weiter. Prüfe das Ergebnis in der ersten Datei, bevor du speicherst. Zum Verwerfen reicht weiterhin ein Klick.
+
+### Im zweiten Arbeitsblatt weiterschreiben
+
+Prüfe in Excel die freie Zelle oder den leeren Zahlenbereich auf dem Zielblatt. Wechsle anschließend im selben Fenster auf ein anderes Blatt. Die Schaltfläche **Vom anderen Blatt aus** wird aktiv. Sie schreibt an die ursprüngliche Stelle. Du kannst im zweiten Blatt sogar an denselben Zelladressen arbeiten.
+
+Wechselst du zum Zielblatt zurück, steht wieder die direkte Einfügung zur Verfügung. Beim Umbenennen, Verstecken oder Schützen des Zielblatts musst du die Stelle neu prüfen. Löse gruppierte Blätter vor der Prüfung. Die Vorschau läuft nach zwei Minuten ab.
 
 GhostCursor erkennt die Hauptfenster von Word, PowerPoint, Excel, Chrome, Edge, Brave, Vivaldi, Firefox, VS Code, VSCodium, Editor und Notepad++ anhand des Prozesses und der Fensterklasse. Mit Chromium und Excel wurde der Ablauf unter Windows praktisch geprüft. Einzelne Fenster oder Dialoge können die Prüfung verhindern. Bei einem Konflikt kontrolliere beide Fenster vor einem neuen Versuch.
 

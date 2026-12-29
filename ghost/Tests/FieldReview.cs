@@ -39,13 +39,17 @@ internal static class FieldReview
         child.Refresh();
         var root=AutomationElement.FromHandle(child.MainWindowHandle);
         if(root.Current.ProcessId!=testPid)throw new Exception("Companion process changed");
-        var element=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,name));
+        Condition named=new PropertyCondition(AutomationElement.NameProperty,name);
+        if(invoke)named=new AndCondition(named,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button));
+        var element=root.FindFirst(TreeScope.Descendants,named);
         if(element!=null && (!invoke || element.Current.IsEnabled))
         {
           if(invoke)
           {
             var button=uia.ElementFromHandle(child.MainWindowHandle).FindFirst(
-              Native.TreeScope.TreeScope_Descendants,uia.CreatePropertyCondition(Native.UIA_PropertyIds.UIA_NamePropertyId,name));
+              Native.TreeScope.TreeScope_Descendants,uia.CreateAndCondition(
+                uia.CreatePropertyCondition(Native.UIA_PropertyIds.UIA_NamePropertyId,name),
+                uia.CreatePropertyCondition(Native.UIA_PropertyIds.UIA_ControlTypePropertyId,ControlType.Button.Id)));
             if(button==null || button.CurrentProcessId!=testPid)throw new Exception("Unexpected button");
             ((Native.IUIAutomationInvokePattern)button.GetCurrentPattern(Native.UIA_PatternIds.UIA_InvokePatternId)).Invoke();
           }
@@ -60,6 +64,15 @@ internal static class FieldReview
         new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button));
       Console.WriteLine("Controls: "+string.Join(" / ",buttons.Cast<AutomationElement>().Select(x=>x.Current.Name)));
       throw new Exception("Missing control: "+name);
+    }
+    bool Disabled(string name)
+    {
+      var root=AutomationElement.FromHandle(child.MainWindowHandle);
+      if(root.Current.ProcessId!=testPid)throw new Exception("Test window changed");
+      var button=root.FindFirst(TreeScope.Descendants,new AndCondition(
+        new PropertyCondition(AutomationElement.NameProperty,name),
+        new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button)));
+      return button!=null && !button.Current.IsEnabled;
     }
     void Direct(string words)
     {
@@ -168,6 +181,56 @@ internal static class FieldReview
         Ui("Einfügen abgebrochen · Entwürfe bleiben");
         test("Tabellenbefehl aus der Mail bleibt bis zur Freigabe schreibfrei",
           ((object[,])sheet.Range["J14:L20"].Value2).Cast<object?>().All(x=>x==null));
+        sheet.Range["J23:L29"].Select();
+        Console.WriteLine("LOCAL Ghost, Excel-Bereich prüfen.");
+        Console.Out.Flush();
+        Ui("21 Zellen füllen");
+        Ui("Vom anderen Blatt aus");
+        Thread.Sleep(520);
+        test("Im Zielblatt bleibt die Blattwechsel-Aktion gesperrt",Disabled("Vom anderen Blatt aus"));
+        dynamic own=sheet.Parent.Worksheets.Add();
+        own.Name="Besprechung";
+        own.Range["J23"].Value2="Meine Besprechung";
+        own.Range["K25"].Select();
+        using(var focus=new FieldSlides.Monitor(source.Handle))
+        {
+          Thread.Sleep(850);
+          test("Im zweiten Blatt ist die direkte Einfügung gesperrt",Disabled("21 Zellen füllen"));
+          Ui("Vom anderen Blatt aus",true);
+          Ui("Übernommen · Excel · Netzeinspeisung.xlsx · Netzeinspeisung · J23:L29");
+          test("Über die Leiste ins inaktive Blatt bei gleicher Zelladresse",
+            ((object[,])sheet.Range["J23:L29"].Value2).Cast<object>().SequenceEqual(
+              ((object[,])sheet.Range["A5:C11"].Value2).Cast<object>()) &&
+            (string)own.Range["J23"].Value2=="Meine Besprechung" && (string)excel.ActiveSheet.Name=="Besprechung" &&
+            (string)excel.Selection.Address=="$K$25" && focus.Switches==0);
+        }
+        sheet.Activate();
+        sheet.Range["J32:L38"].Select();
+        Console.WriteLine("LOCAL Ghost, Excel-Bereich prüfen.");
+        Console.Out.Flush();
+        Ui("21 Zellen füllen");
+        sheet.Range["F9"].Select();
+        dynamic otherBook=excel.Application.Workbooks.Add();
+        try
+        {
+          dynamic pages=otherBook.Worksheets[1];
+          pages.Range["J32"].Value2="Eigene Zahlen";
+          pages.Range["L38"].Select();
+          var other=OfficeWindow.Inspect((nint)(int)excel.Application.Hwnd)!;
+          if(other.Pid!=source.Pid || other.Handle==source.Handle)throw new Exception("Test window missing");
+          FieldEnergy.Front(other);
+          Thread.Sleep(520);
+          using var focus=new FieldSlides.Monitor(other.Handle);
+          test("Im zweiten Excel-Fenster ist die direkte Einfügung gesperrt",Disabled("21 Zellen füllen"));
+          Ui("Nebenbei in Excel",true);
+          Ui("Übernommen · Excel · Netzeinspeisung.xlsx · Netzeinspeisung · J32:L38");
+          test("Über die Leiste in die zweite Mappe ohne Fensterwechsel",
+            ((object[,])sheet.Range["J32:L38"].Value2).Cast<object>().SequenceEqual(
+              ((object[,])sheet.Range["A5:C11"].Value2).Cast<object>()) &&
+            (string)pages.Range["J32"].Value2=="Eigene Zahlen" && (string)otherBook.Windows[1].Selection.Address=="$L$38" &&
+            (string)excel.Selection.Address=="$F$9" && focus.Switches==0 && OfficeWindow.GetForegroundWindow()==other.Handle);
+        }
+        finally { otherBook.Close(false); }
         win.Activate();
         FieldEnergy.Front(target);
         Direct("Ghost, zeig mir Auftrag eins.");
@@ -229,6 +292,7 @@ internal static class FieldReview
       Thread.Sleep(520);
       using(var watch=new FieldSlides.Monitor(source.Handle))
       {
+        test("Bei aktivem Excel ist die direkte Folien-Einfügung gesperrt",Disabled("3 Folien einfügen"));
         Ui("Nebenbei in PowerPoint",true);
         Ui("3 Folien nach Folie 2 eingefügt");
         test("Geparkte Folien nach Auftragswechsel im Hintergrund",(int)slides.Count==9 &&

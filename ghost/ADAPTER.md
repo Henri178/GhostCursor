@@ -14,7 +14,13 @@ Der zweite Dateiadapter `DraftFile` verpackt den Text als UTF-8 und Base64 in ei
 
 Für die Hintergrundbearbeitung verwenden `OfficeText` und `SlidePlacement` dieselbe Fensterprüfung. [ForegroundPartner](ForegroundPartner.cs) bindet das aktive Hauptfenster an Fensterklasse, Prozessnummer, Startzeit und Typ. Im Browser und Editor liest diese Prüfung weder Titel noch Feldwerte, URLs oder Pfade. Das Vordergrundfenster ist kein Schreibziel. Der Ablauf prüft es vor dem Zugriff und bei der Rückmeldung erneut.
 
+Der Adapter bindet das Ziel an ein konkretes Office-Fenster. [FieldWindows](Tests/FieldWindows.cs) öffnet sechs Testdateien und prüft je Programm parallele Fenster im selben Prozess. Eine zweite Ansicht derselben Datei bleibt gesperrt. Mit `--field-windows` und dem Pfad zu einem neuen Testordner lässt sich dieser Lauf wiederholen.
+
+Für das Schreiben zwischen zwei Excel-Blättern verlangt [OfficeText](TextTargets.cs) zusätzlich die Identität des aktiven Arbeitsblatts und die unveränderte Zielmappe. Die Leiste fragt während der Vorschau nur den Zustand für die Schaltflächen ab. Die Prüfung vor dem Schreiben ist unabhängig davon. Die Office-Schnittstelle behält die ursprüngliche Zielreferenz und wählt kein anderes Blatt aus.
+
 [ExcelTable](ExcelTable.cs) hält die Werte der Vorschau unabhängig von der Quelle fest. Die Tabelle verwendet eine rechteckige Zuweisung und prüft bei der Rückgabe auch die Datentypen. Der Adapter lehnt gemischte Formate und unpassende Zielgrößen ab. [FieldText](Tests/FieldText.cs) setzt unmittelbar vor dem letzten Zugriff eine Datenregel, eine Notiz, einen Text oder ein anderes Zahlenformat. [FieldReview](Tests/FieldReview.cs) bedient die echte Leiste und prüft die Übergabe in beide Richtungen zwischen Excel und PowerPoint.
+
+Bei der Prüfung größerer Bereiche kann die Leiste den Auftrag zeilenweise abbrechen. Auch die zweite Prüfung auf Notizen und Kommentare beachtet einen Stopp. Direkt vor der Übergabe prüft die freigegebene Aktion nochmals Fenster, Auftragskennung und Frist. Die Einzelzelle sperrt sowohl klassische Notizen als auch moderne Excel-Kommentare.
 
 Eine geparkte Stelle besitzt keine Schreibberechtigung. [Panel.Jobs.cs](Panel.Jobs.cs) prüft beim Wiederanzeigen den Auftrag, die Frist und den Änderungsstand der Ausgabe einschließlich Beitrag. Auch die Rückkehr zum ursprünglichen Text setzt die Änderungsnummer nicht zurück. Der [Praxistest](PRAXISTEST.md) enthält den Ablauf für beide Richtungen mit einem echten Chromium-Fenster.
 

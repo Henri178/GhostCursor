@@ -1,5 +1,31 @@
 # GhostCursor im Praxistest
 
+## Windows-Vorschau 16 · Zwei Dateien im selben Office-Programm
+
+### Was während der Übergabe passiert
+
+Der Lauf mit [FieldWindows](Tests/FieldWindows.cs) öffnete pro Programm zwei eigene Dateien in derselben Office-Instanz. Das Testprogramm änderte den Inhalt im vorderen Fenster während der Übergabe. Anschließend speicherte es beide Dateien, öffnete sie erneut und prüfte das Ergebnis.
+
+| Vorderes Fenster | Freigegebenes Ziel im Hintergrund | Kontrolle |
+| --- | --- | --- |
+| Aufgaben.xlsx mit dem Eintrag „Lieferung klären“ | Wochenstand.xlsx, Tabelle in B3 bis D6 | Zellenauswahl F4 vorn und A9 im Ziel erhalten |
+| Gespräch.docx mit der Ergänzung „am Dienstag“ | Wochenbericht.docx, Absatz zwischen Überschrift und Rückfragen | „um 10 Uhr“ schließt an derselben Schreibposition an |
+| Agenda.pptx mit der Ergänzung „am Mittwoch“ | Wochenvergleich.pptx, Serie zwischen zwei bestehenden Folien | Markierung „Nächster“ und die ursprünglich angezeigte Zielfolie erhalten |
+
+Alle 24 Prüfungen bestanden. Die Nummer der Windows-Zwischenablage blieb gleich. Die Fensterüberwachung registrierte keinen Fokuswechsel. Zwei Ansichten derselben Zieldatei sperrten die Freigabe in allen drei Programmen.
+
+### Zwei Arbeitsblätter mit denselben Adressen
+
+[FieldText](Tests/FieldText.cs) prüfte die Übergabe in U2 bis V5 und in W4 bei aktivem Wochenplan. Die eigenen Eingaben an den gleichen Adressen im Wochenplan blieben nach dem Wiederöffnen erhalten. Verstecken, Umbenennen oder Schützen des Zielblatts, gruppierte Blätter und die Rückkehr zum Ziel während der Übergabe verhinderten den Eintrag.
+
+Zwei weitere Tests deckten Fehler auf. Ein spät gesetzter moderner Excel-Kommentar sperrte die einzelne Zelle zunächst nicht. Bei einer Tabelle mit 41 Zeilen und sechs Spalten fehlte die Abbruchprüfung im zweiten Durchgang. Nach der Korrektur blieben die kommentierte Zelle und beim Stopp alle 246 Tabellenzellen leer. Der Lauf bestand alle 43 Prüfungen einschließlich des Abbruchs während der Vorschau und unmittelbar vor der Einzelübergabe.
+
+### Leiste und Programmwechsel
+
+In der [Windows-Leiste](Tests/FieldReview.cs) prüfte der Test die aktive Schaltfläche beim Wechsel zwischen Zielblatt, zweitem Blatt, zweiter App und geparkter Präsentation. Alle 40 Prüfungen bestanden. In einem separaten Chromium-Fenster ohne Erweiterungen blieben acht Texteingaben und die Schreibposition erhalten, während Word, Excel und PowerPoint nacheinander ihre Ausgaben erhielten. Beim Lauf mit öffentlichen Quellen gelang der ausgewählte Belegblock genau einmal in Word. Excel blieb im Vordergrund.
+
+Die Testeingaben und Freigaben erfolgten automatisiert. Ein Mensch am selben Desktop, ein echtes Mikrofon, ein Mailkonto, ein frisches Windows-System und eine signierte Ausgabe stehen noch aus. Excel und Word bieten zwischen letzter Prüfung und Änderung keine exklusive Sperre. Ein bereits begonnener Office-Aufruf kann auch nach einem Stopp noch abschließen.
+
 ## Windows-Vorschau 15 · Excel, PowerPoint und Word auf einem Desktop
 
 ### Schreiben bei aktivem Browser ohne Erweiterungen

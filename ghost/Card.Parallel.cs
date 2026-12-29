@@ -258,10 +258,15 @@ internal sealed partial class Card
     root.Children.Add(bottom);
   }
 
-  private Action<nint>? sideWrite;
-  internal void ClearSideWrite()=>sideWrite=null;
-  internal void RefreshSideWrite(nint handle)=>sideWrite?.Invoke(handle);
-  private void SideActions(string app,Action park,Action<ForegroundPartner> beside)
+  private Action<nint,SheetView>? sideWrite;
+  internal TextReview? SheetReview { get; private set; }
+  internal void ClearSideWrite()
+  {
+    SheetReview=null;
+    sideWrite=null;
+  }
+  internal void RefreshSideWrite(nint handle,SheetView view=SheetView.Blocked)=>sideWrite?.Invoke(handle,view);
+  private void SideActions(OfficeWindow target,Button direct,Action park,Action<ForegroundPartner> beside)
   {
     var options=new DockPanel {Margin=new(0,0,0,6)};
     var hold=Btn("Ziel parken",park);
@@ -269,7 +274,7 @@ internal sealed partial class Card
     hold.Margin=new(0,0,6,0);
     options.Children.Add(hold);
     ForegroundPartner? other=null;
-    string label=app switch
+    string label=target.App switch
     {
       "WINWORD"=>"Nebenbei in Word",
       "EXCEL"=>"Nebenbei in Excel",
@@ -279,17 +284,28 @@ internal sealed partial class Card
     var side=Btn(label,()=>
     {
       var selected=other;
-      if(selected?.Current(app)==true)beside(selected);
-    });
+      if(selected!=null && (selected.Current(target) || selected.CurrentExcelWindow(target)))beside(selected);
+    },true);
     side.Focusable=false;
-    side.ToolTip="Das andere Programm muss beim Einfügen im Vordergrund bleiben.";
     options.Children.Add(side);
-    sideWrite=handle=>
+    sideWrite=(handle,view)=>
     {
       other=ForegroundPartner.Capture(handle);
-      side.IsEnabled=other?.Allows(app)==true;
+      bool sheet=other?.SameExcelWindow(target)==true;
+      string caption=sheet?"Vom anderen Blatt aus":label;
+      if(!Equals(side.Content,caption))
+      {
+        side.Content=caption;
+        AutomationProperties.SetName(side,caption);
+      }
+      side.ToolTip=sheet?"Wechsle zuerst auf ein anderes Arbeitsblatt derselben Mappe. Das angezeigte Ziel bleibt fest.":
+        "Arbeite in einem anderen Dokumentfenster weiter. Das Fenster muss beim Einfügen vorn bleiben.";
+      direct.IsEnabled=target.Handle==0 || other?.Office==target && (!sheet || view==SheetView.Target);
+      side.IsEnabled=sheet ? view==SheetView.Other : other?.Allows(target)==true;
+      direct.Opacity=direct.IsEnabled?1:.42;
+      side.Opacity=side.IsEnabled?1:.42;
     };
-    sideWrite(OfficeWindow.GetForegroundWindow());
+    RefreshSideWrite(OfficeWindow.GetForegroundWindow());
     root.Children.Add(options);
   }
   private Grid TablePreview(ExcelTable table)
@@ -314,9 +330,12 @@ internal sealed partial class Card
     return grid;
   }
   internal void ReviewText(TextReview review,Action accept,Action discard,Action? park=null,Action<ForegroundPartner>? beside=null)
-    =>ReviewOutput(review.Label,review.Action,review.Body,review.Table,review.OtherApp,accept,discard,park,beside);
+  {
+    SheetReview=review.Destination?.App=="EXCEL"?review:null;
+    ReviewOutput(review.Label,review.Action,review.Body,review.Table,review.Destination,accept,discard,park,beside);
+  }
 
-  internal void ReviewOutput(string label,string action,string body,ExcelTable? table,string? otherApp,
+  internal void ReviewOutput(string label,string action,string body,ExcelTable? table,OfficeWindow? destination,
     Action accept,Action discard,Action? park,Action<ForegroundPartner>? beside)
   {
     Header(true,studio:true);
@@ -329,18 +348,20 @@ internal sealed partial class Card
     content.Children.Add(title);
     content.Children.Add(new Border {Background=Brushes.White,Padding=new(14),CornerRadius=new(13),
       Child=table!=null?TablePreview(table):Label(body,14)});
-    var hint=Label(table!=null?"Wähle eine Zelle außerhalb des markierten Bereichs. GhostCursor übernimmt die sichtbaren Werte ohne Formeln. Die Vorschau gilt zwei Minuten.":
-      otherApp!=null?"Wähle im Zieldokument eine andere Stelle. Du kannst dann in einer anderen Office-App, im Browser oder im Texteditor weiterarbeiten. Die Vorschau gilt zwei Minuten.":
+    var hint=Label(destination?.App=="EXCEL"?
+      "Wähle eine Zelle außerhalb des Ziels oder arbeite auf einem anderen Blatt weiter. "+
+      (table!=null?"Die Werte werden ohne Formeln eingefügt. ":"")+"Die Vorschau gilt zwei Minuten.":
+      destination!=null?"Wähle im Ziel eine andere Stelle. Arbeite hier, in einer zweiten Datei oder in einer anderen App weiter. Die Vorschau gilt zwei Minuten.":
       "Die Vorschau gilt zwei Minuten.",13,secondary);
     hint.Margin=new(0,9,0,12);
     content.Children.Add(hint);
-    if(park!=null && beside!=null && otherApp is {} app)
-      SideActions(app,park,beside);
+    var confirm=Btn(action,accept,true);
+    if(park!=null && beside!=null && destination!=null)
+      SideActions(destination,confirm,park,beside);
     var row=new DockPanel();
     var cancel=Btn("Verwerfen",discard);
     cancel.Margin=new(0,0,6,0);
     row.Children.Add(cancel);
-    var confirm=Btn(action,accept,true);
     cancel.Focusable=confirm.Focusable=false;
     row.Children.Add(confirm);
     root.Children.Add(row);
@@ -362,16 +383,16 @@ internal sealed partial class Card
     root.Children.Add(title);
     var pages=review.Draft.Pages!;
     root.Children.Add(PageList(pages));
-    var hint=Label("Bleibe in PowerPoint oder wechsle zum Weiterarbeiten in eine andere App. Die Frist von zwei Minuten läuft beim Parken weiter.",12,secondary);
+    var hint=Label("Arbeite in dieser Präsentation, einer zweiten Datei oder einer anderen App weiter. Die zwei Minuten laufen beim Parken weiter.",12,secondary);
     hint.Margin=new(0,8,0,12);
     root.Children.Add(hint);
-    if(park!=null && beside!=null)SideActions("POWERPNT",park,beside);
+    var confirm=Btn(pages.Length==1?"1 Folie einfügen":$"{pages.Length} Folien einfügen",acceptReview,true);
+    if(park!=null && beside!=null)SideActions(dest.Window,confirm,park,beside);
     var actions=new DockPanel();
     var discard=Btn("Verwerfen",discardReview);
     discard.Focusable=false;
     discard.Margin=new(0,0,6,0);
     actions.Children.Add(discard);
-    var confirm=Btn(pages.Length==1?"1 Folie einfügen":$"{pages.Length} Folien einfügen",acceptReview,true);
     confirm.Focusable=false;
     actions.Children.Add(confirm);
     root.Children.Add(actions);

@@ -74,6 +74,14 @@ internal static class FieldText
         ()=>sheet.Range["C9"].Value2==null,"Excel-Regel direkt an der Schreibgrenze",4);
       Late(Prepare("C10"),()=>sheet.Range["C10"].Value2="Meine Fassung",
         ()=>(string)sheet.Range["C10"].Value2=="Meine Fassung","Excel-Text direkt an der Schreibgrenze",4);
+      Late(Prepare("C11"),()=>sheet.Range["C11"].AddCommentThreaded("Noch offen"),
+        ()=>sheet.Range["C11"].Value2==null && sheet.Range["C11"].CommentThreaded!=null,
+        "Neuer Excel-Kommentar sperrt auch eine einzelne Zelle",4);
+      var stopped=new TextReview(Prepare("C12"),report,Environment.TickCount64+120000);
+      int finalChecks=0;
+      Check(stopped.Claim() && Refused(()=>stopped.Commit(()=>++finalChecks<6)) &&
+        finalChecks==6 && sheet.Range["C12"].Value2==null && !stopped.Claim(),
+        "Stopp direkt vor der Übergabe lässt die Einzelzelle leer");
       var free=Prepare("C8");
       free.Insert(report,()=>true);
       Check((string)excel.Selection.Address=="$B$3" && (string)sheet.Range["C8"].Value2==report,
@@ -108,6 +116,27 @@ internal static class FieldText
           sheet.Range["P5"].Value2==null,"Späte Korrektur sperrt die ganze Tabelle");
       LastCheck("R2:S5",()=>sheet.Range["S4"].NumberFormat="@",
         ()=>table.Empty((object)sheet.Range["R2:S5"].Value2),"Später Formatwechsel sperrt die ganze Tabelle");
+      // The note outside the target forces a second pass over every cell.
+      // Cancel after the initial pass and before the single range assignment.
+      var large=new object[41,6];
+      for(int col=0;col<6;col++)large[0,col]=col==0?"Auftrag":"Tag "+col;
+      for(int row=1;row<=40;row++)
+      {
+        large[row,0]="Lieferung "+row;
+        for(int col=1;col<6;col++)large[row,col]=(double)(row+col);
+      }
+      var batch=ExcelTable.Prepare(Selection.Read(large,"A1:F41")!);
+      sheet.Range["A14:F54"].Select();
+      int rowsSeen=0;
+      Check(Refused(()=>OfficeText.Capture(xl,batch,()=>++rowsSeen<3)) && rowsSeen==3,
+        "Abbruch beim Prüfen des großen Zielbereichs");
+      var bulk=OfficeText.Capture(xl,batch);
+      sheet.Range["B3"].Select();
+      int ticks=0;
+      var pending=new TextReview(bulk,batch.Body,Environment.TickCount64+120000);
+      Check(pending.Claim() && Refused(()=>pending.Commit(()=>++ticks<batch.Rows+5)) &&
+        ticks==batch.Rows+5 && batch.Empty((object)sheet.Range["A14:F54"].Value2) && !pending.Claim(),
+        "Stopp in der zweiten Prüfung lässt alle 246 Zellen leer");
       book.Save();
       book.Close(false);book=null;
       book=excel.Workbooks.Open(FileAt("Prüfliste.xlsx"));
@@ -116,6 +145,70 @@ internal static class FieldText
         (string)sheet.Range["C4"].Value2=="Selbst eingetragen" && (bool)sheet.Range["C5"].HasFormula &&
         (int)sheet.Range["C2"].Validation.Type==1 && sheet.Range["C2"].Value2==null,
         "Excel nach erneutem Öffnen mit Eingabe, Regel und Formel");
+      xl=OfficeWindow.Inspect((nint)(int)excel.Hwnd)!;
+      var pinned=Area("U2:V5");
+      var otherReview=new TextReview(pinned,table.Body,Environment.TickCount64+120000);
+      dynamic other=book.Worksheets.Add();
+      other.Name="Wochenplan";
+      other.Range["U2"].Value2="Meine Überschrift";
+      other.Range["V4"].Select();
+      FieldEnergy.Front(xl);
+      var front=ForegroundPartner.Capture(xl.Handle)!;
+      Check(Refused(()=>pinned.Insert(table.Body,()=>true)),"Normaler Eintrag nach einem Blattwechsel gesperrt");
+      Check(otherReview.Claim() && otherReview.CommitBeside(front,()=>true) &&
+        table.Matches((object)sheet.Range["U2:V5"].Value2) && (string)other.Range["U2"].Value2=="Meine Überschrift" &&
+        (string)excel.ActiveSheet.Name=="Wochenplan" && (string)excel.Selection.Address=="$V$4",
+        "Nebenbei im anderen Blatt, trotz gleicher Zelladressen");
+      Check(!otherReview.Claim() && Refused(()=>otherReview.CommitBeside(front,()=>true)),
+        "Blattwechsel verbraucht die Freigabe genau einmal");
+      sheet.Activate();
+      var target=Prepare("W4");
+      bool TrySheet(Func<bool>? current=null)
+      {
+        var review=new TextReview(target,report,Environment.TickCount64+120000);
+        if(!review.Claim())throw new Exception("Test review expired");
+        return review.CommitBeside(front,current??(()=>true));
+      }
+      Check(Refused(()=>TrySheet()),"Blattaktion im Zielblatt gesperrt");
+      other.Activate();
+      sheet.Visible=0;
+      Check(Refused(()=>TrySheet()),"Verstecktes Zielblatt gesperrt");
+      sheet.Visible=-1;
+      sheet.Protect();
+      Check(Refused(()=>TrySheet()),"Nachträglich geschütztes Zielblatt gesperrt");
+      sheet.Unprotect();
+      var original=(string)sheet.Name;
+      sheet.Name="Ungeprüft";
+      Check(Refused(()=>TrySheet()),"Umbenanntes Zielblatt gesperrt");
+      sheet.Name=original;
+      sheet.Select(false);
+      Check((int)excel.ActiveWindow.SelectedSheets.Count==2 && Refused(()=>TrySheet()),
+        "Gruppierte Blätter bleiben auch im Nebenbei-Modus gesperrt");
+      other.Select(true);
+      int calls=0;
+      Check(Refused(()=>TrySheet(()=>
+      {
+        if(++calls==4)sheet.Activate();
+        return true;
+      })) && calls==4 && sheet.Range["W4"].Value2==null,"Rückkehr ins Zielblatt während der Freigabe stoppt das Schreiben");
+      other.Select(true);
+      other.Range["W4"].Value2="Meine Fassung";
+      other.Range["W4"].Select();
+      var sequence=OfficeWindow.GetForegroundWindow();
+      using(var focus=new FieldSlides.Monitor(xl.Handle))
+      {
+        Check(TrySheet() && (string)sheet.Range["W4"].Value2==report &&
+          (string)other.Range["W4"].Value2=="Meine Fassung" && (string)excel.Selection.Address=="$W$4" &&
+          (string)excel.ActiveSheet.Name=="Wochenplan" && sequence==xl.Handle && focus.Switches==0,
+          "Text in identischer Adresse auf zwei Blättern voneinander getrennt");
+      }
+      book.Save();
+      book.Close(false);book=null;
+      book=excel.Workbooks.Open(FileAt("Prüfliste.xlsx"),0,true);
+      Check((string)book.Worksheets["Wochenplan"].Range["W4"].Value2=="Meine Fassung" &&
+        (string)book.Worksheets[original].Range["W4"].Value2==report &&
+        table.Matches((object)book.Worksheets[original].Range["U2:V5"].Value2),
+        "Beide Arbeitsblätter nach erneutem Öffnen geprüft");
     }
     finally {if(book!=null)book.Close(false);}
     excel.Visible=false;

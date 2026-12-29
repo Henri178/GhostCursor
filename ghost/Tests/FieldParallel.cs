@@ -228,8 +228,8 @@ internal static class FieldParallel
       Check(OfficeWindow.GetForegroundWindow()==front.Handle && (bool)excel.Ready && (string)excel.ActiveWorkbook.FullName==FileAt("Testpark.xlsx"),
         "Testmappe aktiv und bearbeitbar");
       var companion=ForegroundPartner.Capture(front.Handle) ?? throw new Exception("Test-Excel nicht als Vordergrund erkannt");
-      Check(companion.Office==front && companion.Allows("WINWORD") && !companion.Allows("EXCEL"),
-        "Aktives Excel erlaubt nur das andere Office-Ziel");
+      Check(companion.Office==front && companion.Allows(win) && !companion.Allows(front),
+        "Aktives Excel erlaubt Word und sperrt das eigene Fenster");
       using(var monitor=new FieldSlides.Monitor(front.Handle))
       using(var started=new ManualResetEventSlim())
       using(var entered=new ManualResetEventSlim())
@@ -308,7 +308,7 @@ internal static class FieldParallel
         throw new InvalidOperationException();
       FieldEnergy.Front(excelPartner);
       var beside=ForegroundPartner.Capture(excelPartner.Handle)??throw new InvalidOperationException();
-      Check(beside.Current("POWERPNT"),"Aktives Test-Excel unterstützt das geprüfte PowerPoint-Ziel");
+      Check(beside.Current(power),"Aktives Test-Excel unterstützt das geprüfte PowerPoint-Ziel");
       int preserved=(int)deck.Windows[1].View.Slide.SlideID;
       var selected=(string)excel.Selection.Address;
       string activeSheet=(string)excel.ActiveSheet.Name;
@@ -319,7 +319,7 @@ internal static class FieldParallel
         // exists. All changes must land before the following slide starts.
         bool Continue()
         {
-          if(!beside.Current("POWERPNT") || (string)excel.ActiveWorkbook.FullName!=FileAt("Testpark.xlsx") ||
+          if(!beside.Current(power) || (string)excel.ActiveWorkbook.FullName!=FileAt("Testpark.xlsx") ||
              (string)excel.ActiveSheet.Name!=activeSheet || (string)excel.Selection.Address!=selected)return false;
           if((int)deck.Slides.Count==4+edits && edits<3)
           {
@@ -331,7 +331,7 @@ internal static class FieldParallel
         }
         Check(placement.InsertBeside(id,after,beside,Continue),"Drei Folien bei laufender Arbeit in Excel");
         Thread.Sleep(150);
-        Check(focus.Switches==0 && beside.Current("POWERPNT") && (string)excel.Selection.Address==selected &&
+        Check(focus.Switches==0 && beside.Current(power) && (string)excel.Selection.Address==selected &&
           (int)deck.Windows[1].View.Slide.SlideID==preserved,"Excel-Fokus, Auswahl und ursprüngliche PowerPoint-Folie erhalten");
         Check(edits==3 && Enumerable.Range(1,3).All(i=>(string)excel.ActiveSheet.Range["J"+i].Value2=="Notiz zu Folie "+i),
           "Drei Excel-Notizen zwischen den einzelnen Folien erhalten");

@@ -120,7 +120,7 @@ internal static class BrowserOffice
       Require(beside.Window.Tool==Tool.Browser && beside.Office==null && beside.Window.Pid==browserPid,
         "Expected Chromium identity");
       var stale=beside with { Window=beside.Window with { Born=beside.Window.Born-1 } };
-      Require(!stale.Current("WINWORD") && !stale.Current("EXCEL") && !stale.Current("POWERPNT"),"Reused native window accepted");
+      Require(!stale.Current(win) && !stale.Current(xl) && !stale.Current(window),"Reused native window accepted");
       var clipboard=GetClipboardSequenceNumber();
       using(var monitor=new FieldSlides.Monitor(handle))
       {
@@ -159,7 +159,7 @@ internal static class BrowserOffice
         int interleaved=0;
         bool Working()
         {
-          if(monitor.Switches!=0 || !beside.Current("POWERPNT"))return false;
+          if(monitor.Switches!=0 || !beside.Current(window))return false;
           if(interleaved<3 && (int)deck.Slides.Count==3+interleaved)
           {
             Signal("during-slides-"+interleaved);

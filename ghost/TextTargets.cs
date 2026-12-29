@@ -12,28 +12,35 @@ internal interface ITextTarget
   void Insert(string body,Func<bool> valid);
 }
 
+internal enum SheetView { Blocked, Target, Other }
+
 internal sealed class TextReview(ITextTarget target,string body,long until)
 {
   private int consumed;
   internal string Label { get; }=target.Label;
   internal string Action { get; }=target.Action;
   internal bool MoveAway=>target is OfficeText;
-  internal string? OtherApp=>target is OfficeText office ? office.App : null;
+  internal OfficeWindow? Destination=>(target as OfficeText)?.Window;
+  internal SheetView InspectSheet()=>Remaining>0 && target is OfficeText office ?
+    office.InspectSheet() : SheetView.Blocked;
   internal long Remaining=>Math.Max(0,until-Environment.TickCount64);
   internal string Body=>body;
   internal ExcelTable? Table=>(target as OfficeText)?.Table;
   internal bool Claim()=>Environment.TickCount64<until && Interlocked.CompareExchange(ref consumed,1,0)==0;
-  internal void Commit(Func<bool> current)
+  internal void Commit(Func<bool> current)=>Apply(current,false);
+  private void Apply(Func<bool> current,bool otherSheet)
   {
     bool Valid()=>Environment.TickCount64<until && current() && Environment.TickCount64<until;
     if(Interlocked.CompareExchange(ref consumed,2,1)!=1 || !Valid() || !Drafts.Allowed(body))
       throw new InvalidOperationException();
-    target.Insert(body,Valid);
+    if(target is OfficeText office)office.InsertReviewed(body,Valid,otherSheet);
+    else target.Insert(body,Valid);
   }
   internal bool CommitBeside(ForegroundPartner front,Func<bool> active)
   {
-    bool Current()=>active() && front.Current(OtherApp);
-    Commit(Current);
+    bool sheet=front.SameExcelWindow(Destination);
+    bool Current()=>active() && (sheet?front.CurrentExcelWindow(Destination):front.Current(Destination));
+    Apply(Current,sheet);
     return Current();
   }
 }
@@ -44,7 +51,7 @@ internal sealed class OfficeText : ITextTarget
   private readonly object owner,range;
   private readonly string document,address;
   private readonly string? sheetName;
-  internal string App=>window.App;
+  internal OfficeWindow Window=>window;
   internal ExcelTable? Table { get; }
   private bool Word=>window.App=="WINWORD";
   public string Label { get; }
@@ -62,7 +69,7 @@ internal sealed class OfficeText : ITextTarget
     Label=(Word?"Word":"Excel")+" · "+Path.GetFileName(document)+" · "+place;
   }
 
-  internal static OfficeText Capture(OfficeWindow window,ExcelTable? table=null)
+  internal static OfficeText Capture(OfficeWindow window,ExcelTable? table=null,Func<bool>? current=null)
   {
     if(table!=null && window.App!="EXCEL")throw new InvalidOperationException();
     dynamic view=window.Bind();
@@ -87,7 +94,7 @@ internal sealed class OfficeText : ITextTarget
           address,(string)cell.Worksheet.Name+" · "+address.Replace("$",""),table);
       }
       else throw new InvalidOperationException();
-      target.Check((object)view,false);
+      target.Check((object)view,false,current);
       return target;
     }
     finally { Marshal.ReleaseComObject(view); }
@@ -133,7 +140,43 @@ internal sealed class OfficeText : ITextTarget
     return (int)comments.Count!=count;
   }
 
-  private void Check(object bound,bool writing,Func<bool>? valid=null)
+  // Always validate the original worksheet, even when the working sheet
+  // has a cell at the identical address. Read no working-sheet data.
+  private void CheckSheet(object bound,object? working)
+  {
+    dynamic view=bound,sheet=owner,book=sheet.Parent;
+    if(!ReferenceEquals(owner,(object)((dynamic)range).Worksheet) ||
+       !ReferenceEquals(working??owner,(object)view.ActiveSheet) ||
+       (string)sheet.Name!=sheetName || (string)book.FullName!=document ||
+       (bool)book.ReadOnly || (int)book.Windows.Count!=1 || (int)view.SelectedSheets.Count!=1 ||
+       (int)sheet.Visible!=-1 || (bool)sheet.ProtectContents)
+      throw new InvalidOperationException("Blatt oder Arbeitsmappe geändert");
+    if(working!=null && (ReferenceEquals(working,owner) ||
+       !ReferenceEquals((object)book,(object)((dynamic)working).Parent) ||
+       !ReferenceEquals(working,(object)view.Selection.Worksheet)))
+      throw new InvalidOperationException("Anderes Arbeitsblatt wählen");
+  }
+
+  // Metadata only. Enabling a button never grants permission to insert.
+  internal SheetView InspectSheet()
+  {
+    if(Word || OfficeWindow.GetForegroundWindow()!=window.Handle)return SheetView.Blocked;
+    try
+    {
+      dynamic view=window.Bind();
+      try
+      {
+        object active=view.ActiveSheet;
+        bool same=ReferenceEquals(active,owner);
+        CheckSheet((object)view,same?null:active);
+        return same?SheetView.Target:SheetView.Other;
+      }
+      finally { Marshal.ReleaseComObject(view); }
+    }
+    catch(Exception) { return SheetView.Blocked; }
+  }
+
+  private void Check(object bound,bool writing,Func<bool>? valid=null,object? working=null,bool final=false)
   {
     dynamic view=bound, spot=range;
     if(Word)
@@ -150,12 +193,9 @@ internal sealed class OfficeText : ITextTarget
       RequireVacant(bound,writing);
       return;
     }
-    dynamic sheet=view.ActiveSheet;
-    dynamic book=sheet.Parent;
-    if(!ReferenceEquals(owner,(object)sheet) || (string)sheet.Name!=sheetName || (string)book.FullName!=document ||
-       (bool)book.ReadOnly || (int)book.Windows.Count!=1 || (int)view.SelectedSheets.Count!=1 ||
-       (bool)sheet.ProtectContents ||
-       (string)spot.Address!=address || spot.EntireRow.Hidden is not false || spot.EntireColumn.Hidden is not false ||
+    CheckSheet(bound,working);
+    dynamic sheet=owner;
+    if((string)spot.Address!=address || spot.EntireRow.Hidden is not false || spot.EntireColumn.Hidden is not false ||
        spot.MergeCells is not false || spot.HasArray is not false ||
        spot.ListObject!=null || (int)spot.Hyperlinks.Count!=0 ||
        Table==null && (string)spot.NumberFormat is not ("General" or "Standard" or "@"))
@@ -175,9 +215,8 @@ internal sealed class OfficeText : ITextTarget
          spot.Rows[1].NumberFormat is not ("General" or "Standard" or "@") ||
          spot.Columns[1].NumberFormat is not ("General" or "Standard" or "@"))
         throw new InvalidOperationException();
-      bool last=writing && valid==null;
-      if(last && HasTableRule())throw new InvalidOperationException();
-      if(!last || (int)sheet.Comments.Count!=0 || (int)sheet.CommentsThreaded.Count!=0)
+      if(final && HasTableRule())throw new InvalidOperationException();
+      if(!final || (int)sheet.Comments.Count!=0 || (int)sheet.CommentsThreaded.Count!=0)
       {
         dynamic cells=spot.Cells;
         for(int row=1;row<=table.Rows;row++)
@@ -186,16 +225,16 @@ internal sealed class OfficeText : ITextTarget
           for(int col=1;col<=table.Columns;col++)
           {
             dynamic cell=cells[row,col];
-            if(cell.Comment!=null || cell.CommentThreaded!=null || !last && HasValidation((object)cell))
+            if(cell.Comment!=null || cell.CommentThreaded!=null || !final && HasValidation((object)cell))
               throw new InvalidOperationException();
           }
         }
       }
     }
-    RequireVacant(bound,writing);
+    RequireVacant(bound,writing,working);
   }
 
-  private void RequireVacant(object bound,bool writing)
+  private void RequireVacant(object bound,bool writing,object? working=null)
   {
     dynamic view=bound,spot=range;
     if(Word)
@@ -208,23 +247,23 @@ internal sealed class OfficeText : ITextTarget
            (int)cursor.Start!=(int)spot.Start || (int)cursor.End!=(int)spot.Start) ||
          (int)spot.End!=(int)spot.Start+1 || (string)spot.Text!="\r")
         throw new InvalidOperationException("Absatz belegt oder aktiv");
+      return;
     }
-    else if(Table is {} table)
-    {
-      if(!ReferenceEquals(owner,(object)view.ActiveSheet) || (string)spot.Worksheet.Name!=sheetName ||
-         (string)spot.Worksheet.Parent.FullName!=document || (bool)spot.Worksheet.ProtectContents ||
-         (int)view.SelectedSheets.Count!=1 || (string)spot.Address!=address ||
-         (writing ? view.Application.Intersect(view.Selection,spot)!=null : (string)view.Selection.Address!=address) ||
-         spot.HasFormula is not false || !table.Empty((object?)spot.Value2))
-        throw new InvalidOperationException("Zielbereich belegt oder aktiv");
-    }
-    else if(spot.Comment!=null || HasValidation(range) || (string)spot.Address!=address ||
-            (writing ? view.Application.Intersect(view.Selection,spot)!=null : (string)view.Selection.Address!=address) ||
-            spot.HasFormula is not false || spot.Value2!=null)
-      throw new InvalidOperationException("Zelle belegt oder aktiv");
+    CheckSheet(bound,working);
+    if((string)spot.Address!=address || spot.HasFormula is not false ||
+       working==null && (writing ? view.Application.Intersect(view.Selection,spot)!=null : (string)view.Selection.Address!=address) ||
+       (Table is {} table ? !table.Empty((object?)spot.Value2) :
+         spot.Comment!=null || spot.CommentThreaded!=null || HasValidation(range) || spot.Value2!=null))
+      throw new InvalidOperationException("Zielbereich belegt oder aktiv");
   }
 
-  public void Insert(string body,Func<bool> valid)
+  public void Insert(string body,Func<bool> valid)=>Write(body,valid,false,null);
+  internal void InsertReviewed(string body,Func<bool> current,bool otherSheet)
+  {
+    if(otherSheet && window.App!="EXCEL")throw new InvalidOperationException();
+    Write(body,current,otherSheet,current);
+  }
+  private void Write(string body,Func<bool> valid,bool otherSheet,Func<bool>? live)
   {
     if(!valid() || !Drafts.Allowed(body) || string.IsNullOrWhiteSpace(body))throw new InvalidOperationException();
     string text=body.ReplaceLineEndings(Word?"\r":"\n");
@@ -233,18 +272,22 @@ internal sealed class OfficeText : ITextTarget
     dynamic view=window.Bind(),spot=range;
     try
     {
+      object? working=otherSheet ? (object)view.ActiveSheet : null;
       if(!valid())throw new InvalidOperationException();
-      Check((object)view,true,valid);
+      Check((object)view,true,valid,working);
       // The foreground and cancellation check can itself yield to Office.
       // Sample mutable protection, selection and contents again after it.
       if(!valid())throw new InvalidOperationException();
       if(Table==null)
       {
-        Check((object)view,true,valid);
+        Check((object)view,true,valid,working);
         if(!valid())throw new InvalidOperationException();
-        RequireVacant((object)view,true);
+        RequireVacant((object)view,true,working);
       }
-      else Check((object)view,true);
+      else Check((object)view,true,live,working,final:true);
+      // Reviewed writes have a read-only window, generation and deadline
+      // check. A long COM scan must never outlive a stop or a lost focus.
+      if(live!=null && !live())throw new InvalidOperationException();
       if(Word)spot.InsertBefore(text);
       else if(Table is {} table)
       {
@@ -258,6 +301,7 @@ internal sealed class OfficeText : ITextTarget
         spot.Value2="'"+text;
         if(spot.HasFormula is not false || (string)spot.Value2!=text)throw new InvalidOperationException();
       }
+      if(otherSheet)CheckSheet((object)view,working);
     }
     finally { Marshal.ReleaseComObject(view); }
   }

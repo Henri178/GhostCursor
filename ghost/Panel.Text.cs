@@ -2,7 +2,7 @@ namespace GhostCursor;
 
 internal sealed partial class Panel
 {
-  private ITextTarget CaptureText(nint handle,Tool? expected,WorkItem item,bool hasNote)
+  private ITextTarget CaptureText(nint handle,Tool? expected,WorkItem item,bool hasNote,Func<bool> current)
   {
     var window=OfficeWindow.Inspect(handle);
     if(Foreground.Inspect(handle,window,host) is not {} surface ||
@@ -10,8 +10,8 @@ internal sealed partial class Panel
     return surface.Tool switch
     {
       Tool.Excel when window!=null && item.Data is {} grid=>hasNote
-        ? throw new InvalidOperationException() : OfficeText.Capture(window,ExcelTable.Prepare(grid)),
-      Tool.Word or Tool.Excel when window!=null=>OfficeText.Capture(window),
+        ? throw new InvalidOperationException() : OfficeText.Capture(window,ExcelTable.Prepare(grid),current),
+      Tool.Word or Tool.Excel when window!=null=>OfficeText.Capture(window,current:current),
       Tool.Browser when fields && FieldTarget.Inspect(surface) is {} field=>new BrowserText(field),
       Tool.Mail when item.Kind==TaskKind.Reply && Outlook.IsClassic(surface)=>new MailDraft(surface),
       _=>throw new InvalidOperationException()
@@ -56,8 +56,9 @@ internal sealed partial class Panel
       if(!Drafts.Allowed(body) || string.IsNullOrWhiteSpace(body))throw new InvalidOperationException();
       var review=await worker.InvokeAsync(()=>
       {
-        if(!placement.Active(id) || !InPresentation(handle))throw new InvalidOperationException();
-        var target=CaptureText(handle,expected,item,hasNote);
+        bool Current()=>placement.Active(id) && InPresentation(handle);
+        if(!Current())throw new InvalidOperationException();
+        var target=CaptureText(handle,expected,item,hasNote,Current);
         string preview=target is OfficeText { Table:{} table } ? table.Body : body;
         return new TextReview(target,preview,Environment.TickCount64+120000);
       });

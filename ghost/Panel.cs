@@ -214,15 +214,36 @@ internal sealed partial class Panel
     Status("Verworfen · Warte auf neue Auswahl");
   }
 
+  private bool checkingSheet;
+  private async Task RefreshReview(nint handle)
+  {
+    if(card.SheetReview is not {} review || review.Destination?.Handle!=handle)
+    {
+      card.RefreshSideWrite(handle);
+      return;
+    }
+    if(checkingSheet)return;
+    checkingSheet=true;
+    try
+    {
+      var state=await worker.InvokeAsync(review.InspectSheet);
+      if(enabled && studio && reviewingSlides && !writing && ReferenceEquals(card.SheetReview,review) &&
+         OfficeWindow.GetForegroundWindow()==handle)card.RefreshSideWrite(handle,state);
+    }
+    catch(OperationCanceledException) { }
+    finally { checkingSheet=false; }
+  }
+
   private async Task Tick()
   {
     if (!enabled || writing || reading || !studio && Environment.TickCount64 < notice) return;
     if(studio)
     {
-      // Remember only a handle. No content sampling while Parallel is open.
+      // Check the foreground and, for Excel, the reviewed worksheet identity.
+      // No content sampling while Parallel is open.
       var previous=OfficeWindow.GetForegroundWindow();
       if(previous!=self)lastSlides=previous;
-      if(reviewingSlides)card.RefreshSideWrite(previous);
+      if(reviewingSlides)await RefreshReview(previous);
       if(!reviewingSlides)KeepEditorActive(previous!=self && OfficeWindow.Class(previous) is "PPTFrameClass" or "XLMAIN" or "OpusApp");
       return;
     }
@@ -355,7 +376,7 @@ internal sealed partial class Panel
     demo.Export("../work/ghost-vergleich.png");
     var table=ExcelTable.Prepare(annual);
     demo.ReviewOutput("Excel · Testpark.xlsx · Messreihe · J2:L5","12 Zellen füllen",
-      table.Body,table,"EXCEL",()=>{},()=>{},()=>{},_=>{});
+      table.Body,table,w with {App="EXCEL"},()=>{},()=>{},()=>{},_=>{});
     demo.Export("../work/ghost-tabelle.png");
     demo.Offer(new(fake, dest, new Intent().Rank(x), Preview.Prepare(x, Idea.Line)));
     demo.Export("../work/ghost-line.png");

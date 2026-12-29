@@ -41,6 +41,31 @@ internal sealed record ForegroundPartner(Surface Window,string Class,OfficeWindo
     catch(System.ComponentModel.Win32Exception) { return null; }
     catch(UnauthorizedAccessException) { return null; }
   }
-  internal bool Allows(string? target)=>target is "WINWORD" or "EXCEL" or "POWERPNT" && target!=Office?.App;
-  internal bool Current(string? target)=>Allows(target) && Capture(Window.Handle)==this;
+  // Office applications can host multiple documents in one process. A
+  // different window is necessary, but the Office adapter must also pin
+  // the document and reject multiple views of that same document.
+  internal bool Allows(OfficeWindow? target)=>
+    target is {App:"WINWORD" or "EXCEL" or "POWERPNT"} &&
+    target.Handle!=0 && target.Handle!=Window.Handle &&
+    (target.Pid!=Window.Pid || Office is {} own && own.App==target.App && own.Started==target.Started);
+
+  // Only the explicit Excel worksheet action can use the current window.
+  // The Office STA must independently prove that the worksheets differ.
+  internal bool SameExcelWindow(OfficeWindow? target)=>
+    target is {App:"EXCEL"} && target.Handle!=0 && Office==target && Window.Handle==target.Handle;
+  internal bool CurrentExcelWindow(OfficeWindow? target)=>SameExcelWindow(target) && Capture(Window.Handle)==this;
+
+  internal bool Current(OfficeWindow? target)
+  {
+    if(target==null || !Allows(target))return false;
+    try
+    {
+      return IsWindowEnabled(target.Handle) && GetAncestor(target.Handle,3)==target.Handle &&
+        OfficeWindow.Inspect(target.Handle)==target && Capture(Window.Handle)==this;
+    }
+    catch(ArgumentException) { return false; }
+    catch(InvalidOperationException) { return false; }
+    catch(System.ComponentModel.Win32Exception) { return false; }
+    catch(UnauthorizedAccessException) { return false; }
+  }
 }

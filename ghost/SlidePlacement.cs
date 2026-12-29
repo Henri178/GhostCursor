@@ -99,7 +99,7 @@ internal sealed class SlidePlacement(Func<long>? clock=null)
   internal bool InsertBeside(long id,SlideReview review,ForegroundPartner front,Func<bool> active)
   {
     if(review.Anchor.After.Window.App!="POWERPNT")throw new InvalidOperationException();
-    bool Current()=>active() && front.Current("POWERPNT");
+    bool Current()=>active() && front.Current(review.Anchor.After.Window);
     Insert(id,review,Current);
     return Active(id) && Current();
   }

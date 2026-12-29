@@ -58,11 +58,16 @@ internal static class TargetChecks
         !ForegroundPartner.Supported(Tool.Browser,"#32770") &&
         !ForegroundPartner.Supported(Tool.Word,"XLMAIN"),"Fremde Fenster, falsche Klassen und Dialoge abgewiesen");
       var browser=new ForegroundPartner(new(0,0,0,Tool.Browser),"Chrome_WidgetWin_1",null);
-      check(browser.Allows("WINWORD") && browser.Allows("EXCEL") && browser.Allows("POWERPNT") &&
-        !browser.Allows(null) && !browser.Allows("OUTLOOK") && !browser.Current("WINWORD") &&
-        !browser.Current("POWERPNT"),"Nebenbei nur mit erneut geprüftem Vordergrund und unterstütztem Office-Ziel");
-      var power=new ForegroundPartner(new(0,0,0,Tool.Slides),"PPTFrameClass",new(0,0,0,"POWERPNT",""));
-      check(!power.Allows("POWERPNT") && power.Allows("EXCEL"),"Kein PowerPoint-Hintergrundauftrag bei aktivem PowerPoint");
+      var doc=new OfficeWindow(1,1,1,"WINWORD","");
+      var book=new OfficeWindow(2,2,2,"EXCEL","");
+      var show=new OfficeWindow(3,3,3,"POWERPNT","");
+      check(browser.Allows(doc) && browser.Allows(book) && browser.Allows(show) &&
+        !browser.Allows(null) && !browser.Allows(doc with {App="OUTLOOK"}) && !browser.Current(doc) &&
+        !browser.Current(show),"Nebenbei nur mit erneut geprüftem Vordergrund und unterstütztem Office-Ziel");
+      var power=new ForegroundPartner(new(3,3,3,Tool.Slides),"PPTFrameClass",show);
+      check(!power.Allows(show) && power.Allows(book) && power.Allows(show with { Handle=4 }) &&
+        !power.Allows(show with {Handle=4,Started=9}) && !power.Allows(show with {Handle=0}) &&
+        !power.Allows(show with {Handle=4,App="WINWORD"}),"Nur ein zweites Fenster derselben Instanz erlaubt das gleiche Programm");
       var disk=new TextReview(target,body,Environment.TickCount64+10000);
       check(disk.Claim(),"Einmalige Dateifreigabe für Grenztest");
       Reject(()=>disk.CommitBeside(browser,()=>true),"Hintergrundfunktion erteilt keine Dateifreigabe");
