@@ -36,9 +36,12 @@
               <button id="reset" hidden>Original</button>
               <span id="length"></span>
             </div>
-            <div class="copy">
+            <div class="copy" id="copy">
               <pre id="preview" tabindex="0" aria-label="Vollständiger Entwurf">
 Wähle einen lokalen Text aus GhostCursor.</pre>
+              <button type="button" aria-controls="preview" id="more" hidden>
+                Weiterlesen ↓
+              </button>
               <textarea
                 id="revision"
                 aria-label="Entwurf überarbeiten"

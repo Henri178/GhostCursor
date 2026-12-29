@@ -123,6 +123,23 @@ pre,
 }
 pre.ready {
   color: #192f31;
+  scrollbar-gutter: stable;
+}
+.copy:has(#more:not([hidden])) pre {
+  height: calc(100% - 42px);
+}
+#more {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  padding: 7px 10px;
+  color: #125853;
+  background: #edf5f2;
+  font-size: 14px;
+}
+#more:hover {
+  background: #dcece4;
 }
 #revision {
   border: 1px solid #599086;

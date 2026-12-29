@@ -1,5 +1,13 @@
 # GhostCursor im Praxistest
 
+## Browser 0.4.1 · Einen langen Bericht bis zum Ende prüfen
+
+Bei der Freigabe des Jahresvergleichs lag der letzte Abschnitt unterhalb des sichtbaren Ausschnitts. Der Test reproduzierte den fehlenden Hinweis mit einem langen Bericht. Im entpackten Add-on zeigt **Weiterlesen ↓** die nächste Passage mit einer Zeile Überlappung. Auf der letzten Seite bringt **Zum Anfang ↑** die erste Zeile zurück.
+
+Der Test mit `--reading-only` erreichte bei 320, 360, 960 und 1.280 Pixeln Breite die letzte Zeile und kehrte jeweils an den Anfang zurück. Kein Schritt erteilte eine Freigabe. Bei der Kurzfassung verschwand die Lesehilfe. Beim Zurücksetzen stand das Original wieder am Anfang. Nach dem Abbruch waren Quelldatei und Ziel unverändert.
+
+Der vollständige Lauf mit der entpackten ZIP bestand 117 Prüfungen in sichtbarem Chromium. Der Eintrag im Teambericht erfolgte nach 1.250 ms innerhalb von 2.303 ms im Arbeitstab. Bei aktivem Word erreichte der Text das mehrzeilige Feld nach 371 ms, den Nur-Text-Editor nach 430 ms und den formatierten Absatz nach 414 ms. Umgekehrt blieben im Browser bei Einträgen in Word und Excel vier Eingaben und die Schreibposition erhalten. Zwei getrennte Paketbauten ergaben dieselbe Browser-ZIP.
+
 ## Windows-Vorschau 14 und Browser 0.4.0 · 29. Dezember 2026
 
 ### Teambericht mit formatierten Absätzen
@@ -30,7 +38,15 @@ Die Auswertung von „von 9 bis 11 Uhr“ hatte bisher die Endzeit als Beginn ve
 
 Die [Outlook-Tests](Tests/CalendarChecks.cs) simulierten die COM-Schnittstelle mit lokal erzeugten Objekten. Ein bereits adressierter Entwurf erhielt vor der Korrektur Text, obwohl die Anzeige abgelehnt wurde. Jetzt werden Empfänger, Teilnehmer, Anhänge und bestehende Inhalte vor der ersten Änderung geprüft. Weitere Versuche betrafen einen Empfänger beim Formatwechsel, Abbruch und Rücklesen eines geänderten Inhalts. Ein echtes Outlook-Konto war nicht beteiligt.
 
-Der Windows-Durchlauf bestand 407 Prüfungen. Mit Office waren es 442 und mit der zeitgesteuerten Leiste 421, jeweils einschließlich der gemeinsamen Prüfungen. Die Leiste übernahm die Akzentfarbe des Folienmasters und unterbrach einen laufenden Tabellenauftrag nach **Pause**. Die automatisierten Versuche ersetzen keinen gemeinsamen Test mit einer Person, einem realen Mikrofon oder einem frisch eingerichteten Windows-System.
+Der Windows-Durchlauf bestand 407 Prüfungen. Mit Office waren es 442 und mit der zeitgesteuerten Leiste 421, jeweils einschließlich der gemeinsamen Prüfungen. Die Leiste übernahm die Akzentfarbe des Folienmasters und unterbrach einen laufenden Tabellenauftrag nach **Pause**.
+
+### Prüfung der Paketdateien
+
+- Die 88 Programmdateien im eingebetteten Archiv der portablen EXE stimmten per SHA-256 mit der Ordnerfassung überein. Das Windows-Modul aus dem Paket bestand 67 Prüfungen mit isolierten Testfenstern.
+- Die lokale Spracherkennung ordnete alle 32 mit Microsoft Hedda erzeugten Sätze den erwarteten Aktionen oder dem Ausbleiben einer Aktion zu. Auch bei abweichenden Transkriptionen funktionierten die geprüften Befehle. Es wurde kein Mikrofon verwendet.
+- In VS Code 1.151.1 bestand der aus der VSIX geladene Code alle 21 Prüfungen im separaten Profil. Bei vier offenen Dokumenten ließ sich nur die zweite Vormerkung verwerfen. Nach getrenntem Speichern ließen sich die Änderungen beider Testdateien wieder einlesen.
+
+Die automatisierten Versuche ersetzen keinen gemeinsamen Test mit einer Person, einem realen Mikrofon oder einem frisch eingerichteten Windows-System.
 
 ## Windows-Vorschau 13 · Start aus der EXE und aus dem Ordner
 

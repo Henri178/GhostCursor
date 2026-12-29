@@ -383,6 +383,7 @@ async function run(office) {
             "apply",
             "reset",
             "revision",
+            "more",
           ].includes(button),
         );
         const point = await ui.evaluate(`(()=>{
@@ -673,6 +674,7 @@ async function run(office) {
     }
     if (process.argv.includes("--paragraphs-only"))
       return await paragraphChecks();
+    if (process.argv.includes("--reading-only")) return await readingChecks();
     const first = await review(
       "window.sequence=[];for(const type of ['beforeinput','input'])target.addEventListener(type,e=>sequence.push([e.type,e.inputType,e.data,e.cancelable,target.value]))",
     );
@@ -763,6 +765,97 @@ async function run(office) {
       assert.equal(
         await panel.evaluate("document.getElementById('preview').textContent"),
         text,
+      );
+    }
+    async function readingChecks() {
+      const report =
+        "Projekt Testpark\n" +
+        "Nord, Süd und West prüfen.\n".repeat(34) +
+        "Letzte Rückfrage";
+      fs.writeFileSync(source, report);
+      const panel = await review(reportSetup, true);
+      await panel.choose(false, "line");
+      const shown = () =>
+        panel.evaluate("!!document.querySelector('#more:not([hidden])')");
+      const range = () =>
+        panel.evaluate(
+          "(()=>{const p=document.getElementById('preview');return [p.scrollTop,p.clientHeight,p.scrollHeight]})()",
+        );
+      assert.equal(
+        await shown(),
+        true,
+        "Verdeckte Textzeilen im Bericht müssen erkennbar sein",
+      );
+      for (const width of [320, 360, 960, 1280]) {
+        await panel.call("Emulation.setDeviceMetricsOverride", {
+          width,
+          height: 640,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await until(
+          () => panel.evaluate("innerWidth===" + width),
+          "responsive review",
+        );
+        const [client, scroll] = await panel.evaluate(
+          "[document.documentElement.clientWidth,document.documentElement.scrollWidth]",
+        );
+        assert.equal(scroll, client, "Entwurf ohne seitlichen Überlauf");
+        let [top, height, full] = await range();
+        assert.equal(top, 0);
+        assert(full > height);
+        let steps = 0;
+        while (top + height < full - 1) {
+          const previous = top;
+          await panel.click("more");
+          [top, height, full] = await range();
+          assert(
+            top > previous && top - previous < height,
+            "Weiterlesen lässt einen sichtbaren Übergang",
+          );
+          assert(++steps < 20);
+        }
+        assert.match(
+          await panel.evaluate("document.getElementById('more').textContent"),
+          /Anfang/,
+        );
+        await panel.click("more");
+        assert.equal((await range())[0], 0);
+        assert.equal(
+          await panel.evaluate("document.getElementById('insert').disabled"),
+          true,
+        );
+        assert.equal(
+          await panel.evaluate(
+            "document.getElementById('preview').textContent",
+          ),
+          report,
+        );
+        console.log(
+          "OK Bis zum Ende und zurück bei " + width + " Pixeln, ohne Freigabe",
+        );
+      }
+      await panel.click("keep");
+      await panel.click("more");
+      await revise(panel, "Kurzfassung.");
+      assert.equal(await shown(), false);
+      assert.equal(
+        await panel.evaluate("document.getElementById('insert').disabled"),
+        true,
+      );
+      await panel.click("reset");
+      assert.equal(await shown(), true);
+      assert.equal((await range())[0], 0);
+      await panel.click("cancel");
+      assert.equal(await panel.state(), "cancelled");
+      assert.equal(await shown(), false);
+      assert.equal(await read("counts.input"), 0);
+      assert.equal(await read("slot.textContent"), "");
+      assert.equal(fs.readFileSync(source, "utf8"), report);
+      await panel.close();
+      fs.writeFileSync(source, body);
+      console.log(
+        "OK Kurze Fassung, Original und Abbruch aktualisieren die Lesehilfe",
       );
     }
     async function otherTab() {
@@ -1276,6 +1369,7 @@ async function run(office) {
     await escape.close();
     if (process.argv.includes("--guards-only")) return;
     await paragraphChecks();
+    await readingChecks();
     await conflict(
       "Eigener Vermerk bleibt erhalten",
       "brief.textContent='Meine Eingabe'",

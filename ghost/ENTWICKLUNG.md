@@ -19,7 +19,7 @@ Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Dat
 
 ### Im Browser einen leeren Absatz ergänzen
 
-Die [Browser-Erweiterung 0.4.0](browser/README.md) kann im **Teambericht** der lokalen Übung den zweiten Absatz füllen. Klicke in die Lücke, öffne GhostCursor, wähle den Bericht und bestätige **Absatz 2**. Mit **Für Tabwechsel freigeben** kannst du im nächsten Tab weiterschreiben. Die Hervorhebungen im Bericht bleiben erhalten. Die Erweiterung fügt reinen Text ein. Unterstützt sind einfache, beschriftete Absatzeditoren. Bei Eingriffen der Seite solltest du den Bericht vor einem neuen Versuch prüfen.
+Die [Browser-Erweiterung 0.4.1](browser/README.md) kann im **Teambericht** der lokalen Übung den zweiten Absatz füllen. Klicke in die Lücke, öffne GhostCursor, wähle den Bericht und bestätige **Absatz 2**. Mit **Für Tabwechsel freigeben** kannst du im nächsten Tab weiterschreiben. Die Hervorhebungen im Bericht bleiben erhalten. Bei längeren Entwürfen bringt dich **Weiterlesen ↓** zur nächsten Passage. Am Ende steht **Zum Anfang ↑** bereit. Die Erweiterung fügt reinen Text ein. Unterstützt sind einfache, beschriftete Absatzeditoren. Bei Eingriffen der Seite solltest du den Bericht vor einem neuen Versuch prüfen.
 
 ### Zeitspannen aus einer Notiz übernehmen
 

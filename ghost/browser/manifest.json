@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "minimum_chrome_version": "106",
   "name": "GhostCursor für den Browser",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Lokalen Text prüfen und im Hintergrund in ein leeres Feld, eine bestätigte Leerzeile oder einen leeren Absatz einfügen.",
   "permissions": ["activeTab", "scripting"],
   "background": { "service_worker": "worker.js" },

@@ -15,7 +15,7 @@ Eine Installation über einen Store gibt es für diesen Teststand noch nicht. Di
 1. Wähle in GhostCursor **Parallel → Bericht → Speichern unter … → Editor (\*.txt)**. Prüfe Inhalt und Pfad und bestätige **Textdatei anlegen**. Eine vorhandene UTF-8-Textdatei geht ebenfalls. Wähle nur Inhalte, die die Zielseite erhalten darf.
 2. Klicke auf einer vertrauten HTTPS-Seite in ein leeres, beschriftetes mehrzeiliges Textfeld. Klicke dann auf das Symbol von GhostCursor. Das Formular bleibt im vorherigen Tab geöffnet.
 3. Prüfe **Website, Feldtyp und Feldbezeichnung** im neuen Tab. Wähle die Datei. Vergleiche den vollständigen Entwurf mit dem gewünschten Text. Du hast ab der Feldwahl zwei Minuten.
-4. Bei Bedarf wähle **Bearbeiten**, ändere den Entwurf und klicke **Änderung prüfen**. **Verwerfen** verwirft die laufende Bearbeitung. **Original** stellt die geladene Fassung wieder her. Die Quelldatei bleibt unverändert. Eine andere Datei ersetzt die bisherige Fassung.
+4. Bei längeren Entwürfen bringt dich **Weiterlesen ↓** mit einer Zeile Überlappung bis zum Ende. Mit **Zum Anfang ↑** kehrst du nach oben zurück. Du kannst im Text auch scrollen. Wähle bei Bedarf **Bearbeiten**, ändere den Entwurf und klicke **Änderung prüfen**. **Verwerfen** verwirft die laufende Bearbeitung. **Original** stellt die geladene Fassung wieder her. Die Quelldatei bleibt unverändert. Eine andere Datei ersetzt die bisherige Fassung.
 5. Wähle die passende Arbeitsweise und bestätige mit der grünen Schaltfläche. Die Wahl gilt nur für diese Einfügung.
 6. Kehre nach der Bestätigung zum Formular zurück. Kontrolliere den Text direkt auf der Seite. Bei einer unklaren Rückmeldung prüfe zuerst das Feld. GhostCursor wiederholt die Eingabe nicht.
 

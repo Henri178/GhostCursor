@@ -94,6 +94,10 @@ async function fixture({ ack = "inserted", line, paragraph } = {}) {
     },
   };
   const context = {
+    ResizeObserver: class {
+      observe() {}
+      disconnect() {}
+    },
     window: element("window"),
     document: doc,
     chrome,

@@ -3,6 +3,8 @@ const el = (id) => document.getElementById(id);
 const file = el("source"),
   submit = el("insert"),
   keep = el("keep"),
+  previewText = el("preview"),
+  more = el("more"),
   revision = el("revision"),
   timing = el("timing");
 let binding,
@@ -26,6 +28,33 @@ function selectedMode() {
 function needsConfirmation() {
   return binding.line != null || binding.paragraph != null;
 }
+function atEnd() {
+  return (
+    previewText.scrollTop + previewText.clientHeight >=
+    previewText.scrollHeight - 1
+  );
+}
+function reading() {
+  // Measure against the full pane. A button taking up space must not
+  // cause its own overflow when the text fits after resizing.
+  more.hidden =
+    !snapshot ||
+    previewText.hidden ||
+    previewText.scrollHeight <= el("copy").clientHeight + 1;
+  if (!more.hidden)
+    more.textContent = atEnd() ? "Zum Anfang ↑" : "Weiterlesen ↓";
+}
+function advance() {
+  if (more.hidden || !snapshot || previewText.hidden) return;
+  const overlap = Math.ceil(
+    parseFloat(getComputedStyle(previewText).lineHeight),
+  );
+  previewText.scrollTop = atEnd()
+    ? 0
+    : previewText.scrollTop + Math.max(1, previewText.clientHeight - overlap);
+  reading();
+}
+const layout = new ResizeObserver(reading);
 function button() {
   if (phase !== "review") return;
   submit.disabled =
@@ -61,6 +90,8 @@ function finish(state, title, message) {
   window.removeEventListener("blur", onBlur);
   window.removeEventListener("focus", onReturn);
   window.removeEventListener("keydown", onEscape);
+  layout.disconnect();
+  more.hidden = true;
   chrome.tabs.onActivated.removeListener(onTab);
   chrome.tabs.onDetached.removeListener(onLost);
   chrome.tabs.onRemoved.removeListener(onLost);
@@ -196,6 +227,7 @@ function preview(body) {
     body === snapshot.original ? "Dein Text" : "Deine Fassung";
   el("length").textContent = body.length + " Zeichen";
   button();
+  reading();
 }
 function count() {
   if (phase !== "editing") return;
@@ -222,7 +254,7 @@ function edit(event) {
   phase = "editing";
   clearPosition();
   submit.disabled = file.disabled = timing.disabled = true;
-  el("edit").hidden = el("preview").hidden = true;
+  more.hidden = el("edit").hidden = el("preview").hidden = true;
   el("reset").textContent = "Verwerfen";
   el("apply").hidden = el("reset").hidden = revision.hidden = false;
   revision.value = snapshot.body;
@@ -242,6 +274,7 @@ async function choose() {
   if (phase !== "review") return;
   const n = ++version;
   snapshot = null;
+  more.hidden = true;
   clearPosition();
   el("edit").hidden = el("reset").hidden = true;
   el("draft-title").textContent = "Dein Text";
@@ -542,6 +575,9 @@ async function init() {
     });
   }
   file.addEventListener("change", choose);
+  more.addEventListener("click", advance);
+  previewText.addEventListener("scroll", reading);
+  layout.observe(el("copy"));
   el("edit").addEventListener("click", edit);
   el("reset").addEventListener("click", reset);
   el("apply").addEventListener("click", apply);
