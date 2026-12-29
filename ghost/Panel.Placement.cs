@@ -77,6 +77,7 @@ internal sealed partial class Panel
     if(handle==self)handle=lastSlides;
     parkReview=null;
     card.ClearSideWrite();
+    ActiveJob.Parked=null;
     var id=placement.Reset();
     reviewingSlides=true;
     KeepEditorActive(true);
@@ -86,6 +87,8 @@ internal sealed partial class Panel
     displayed=null;pendingSheet=null;caption=null;
     try
     {
+      var item=SlideReview.Source(plan);
+      long edition=plan.Edition(item);
       var draft=SlideReview.Prepare(plan);
       var anchor=await worker.InvokeAsync(()=>
       {
@@ -94,14 +97,11 @@ internal sealed partial class Panel
         return SlideAnchor.Capture(ppt,position);
       });
       if(!placement.Active(id) || plan!=work || !enabled)return;
-      if(!InPresentation(handle))throw new InvalidOperationException();
+      if(!InPresentation(handle) || plan.Edition(item)!=edition)throw new InvalidOperationException();
       lastSlides=handle;
       var review=placement.Show(id,anchor,draft,plan.Input.Style);
       if(review==null)return;
-      card.ReviewPlacement(review,()=>ApproveSlides(id,review),()=>ReviewSlides(-1));
-      await Task.Delay(TimeSpan.FromMinutes(2),preparation!.Token);
-      if(placement.Active(id) && !writing && reviewingSlides)
-        ReviewNotice("Vorschau abgelaufen · Ziel erneut wählen");
+      await PresentTarget(id,ActiveJob,new ParkedSlides(item,review,plan,edition));
     }
     catch(OperationCanceledException) { }
     catch
@@ -114,21 +114,29 @@ internal sealed partial class Panel
     var current=OfficeWindow.GetForegroundWindow();
     return current==handle || current==self && lastSlides==handle;
   }
-  private async void ApproveSlides(long id,SlideReview review)
+  private async void ApproveSlides(long id,ParkedSlides pending,ForegroundPartner? beside=null)
   {
-    if(!enabled || writing || !reviewingSlides || !placement.Claim(id,review))return;
+    if(!enabled || writing || !reviewingSlides || !placement.Active(id) || work!=pending.Owner)return;
+    var review=pending.Review;
+    if(!pending.Current(pending.Owner) || !placement.Claim(id,review))
+    {
+      ReviewNotice("Entwurf oder Frist geändert · Erneut prüfen");
+      return;
+    }
     writing=placingSlides=true;
     string outcome;
     try
     {
-      var plan=work!;
-      var chosen=plan.Current.Pages!=null?plan.Current:plan.Items.FirstOrDefault(x=>x.Pages!=null);
-      await worker.InvokeAsync(()=>
+      bool confirmed=await worker.InvokeAsync(()=>
       {
-        placement.Insert(id,review,()=>InPresentation(review.Anchor.After.Window.Handle));
-        if(chosen!=null)RememberOutput(plan,chosen);
+        if(beside==null)placement.Insert(id,review,()=>InPresentation(review.Anchor.After.Window.Handle));
+        else if(!placement.InsertBeside(id,review,beside,()=>placement.Active(id)))return false;
+        RememberOutput(pending.Owner,pending.Item);
+        return true;
       });
-      outcome=$"{review.Draft.Pages!.Length} Folien nach Folie {review.Anchor.After.Index} eingefügt";
+      int count=review.Draft.Pages!.Length;
+      outcome=confirmed?$"{count} {(count==1?"Folie":"Folien")} nach Folie {review.Anchor.After.Index} eingefügt":
+        "Fenster gewechselt · Präsentation prüfen";
     }
     catch { outcome="Einfügen gestoppt · Präsentation prüfen"; }
     if(FinishWrite())ReviewNotice(outcome);

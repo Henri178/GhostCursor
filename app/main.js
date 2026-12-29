@@ -3256,9 +3256,11 @@ function directSlides(index, restricted = false) {
     ghost?.slides(-1);
     return "Beispiel · Ghost Folien nach Folie 2";
   }
-  if (index === "word" || index === "excel")
+  if (index === "word" || index === "excel" || index === "excel-table")
     return ghost?.textReview(index)
-      ? "Textziel in GhostCursor prüfen"
+      ? index === "excel-table"
+        ? "Excel-Bereich in GhostCursor prüfen"
+        : "Textziel in GhostCursor prüfen"
       : "GhostCursor · Vorschläge aktivieren";
   if (typeof index === "string")
     return ghost?.job(index)

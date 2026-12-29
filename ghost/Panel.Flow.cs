@@ -84,6 +84,7 @@ internal sealed partial class Panel
         {
           if(target.GetString()=="word")ReviewText(Tool.Word);
           else if(target.GetString()=="excel")ReviewText(Tool.Excel);
+          else if(target.GetString()=="excel-table")ReviewText(Tool.Excel,tableOnly:true);
         }
         return;
       }

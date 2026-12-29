@@ -80,8 +80,9 @@ internal static class FieldEnergy
         sheet.Cells[r,5].Value2=row.Change/100;
         if(i%2==0)sheet.Range[$"A{r}:E{r}"].Interior.Color=0xF5F4EB;
       }
-      sheet.Range["B6:D11"].NumberFormat="0.0";
-      sheet.Range["E6:E11"].NumberFormat="0.0%";
+      string amountFormat="0"+(string)excel.DecimalSeparator+"0";
+      sheet.Range["B6:D11"].NumberFormatLocal=amountFormat;
+      sheet.Range["E6:E11"].NumberFormatLocal=amountFormat+"%";
       sheet.Range["A13"].Value2="Differenzen aus gerundeten Mengen. Die prozentuale Veränderung stammt aus der amtlichen Tabelle.";
       sheet.Range["A14"].Value2="Quelle: Statistisches Bundesamt, Pressemitteilung 073 vom 06.03.2026";
       sheet.Range["A15"].Value2=Url;
@@ -94,7 +95,9 @@ internal static class FieldEnergy
         sheet.Cells[i+19,1].Formula=$"=A{i+6}";
         sheet.Cells[i+19,2].Formula=$"=E{i+6}";
       }
-      sheet.Range["B19:B24"].NumberFormat="0.0%";
+      sheet.Range["B19:B24"].NumberFormatLocal=amountFormat+"%";
+      Test("Prozentzahl wird mit der lokalen Dezimalstelle angezeigt",
+        ((string)sheet.Range["E10"].Text).Contains("17"+(string)excel.DecimalSeparator+"4"));
       sheet.Calculate();
       book.SaveAs(FileAt("Netzeinspeisung.xlsx"),51);
       excel.Visible=true;
@@ -114,10 +117,10 @@ internal static class FieldEnergy
       var change=ParallelPlan.Prepare(rate,default).Items.Single(i=>i.Kind==TaskKind.Deck);
       Test("Formeln und Prozentwerte bleiben als solche erkennbar",rate.Data!.Percent &&
         change.Body.Contains("Wasserkraft   -22,5 %") && change.Body.Contains("Photovoltaik   17,4 %"));
-      sheet.Range["B22"].NumberFormat="0.0";
+      sheet.Range["B22"].NumberFormatLocal=amountFormat;
       Hold("A18:B24");
       Test("Abweichende Formatierung innerhalb einer Spalte blockiert die Übernahme",!live.Prepared);
-      sheet.Range["B22"].NumberFormat="0.0%";
+      sheet.Range["B22"].NumberFormatLocal=amountFormat+"%";
       sheet.Range["A8"].EntireRow.Hidden=true;
       Hold("A5:C11");
       Test("Ausgeblendete Zeilen werden nicht unbemerkt mitgenommen",(bool)sheet.Range["A8"].EntireRow.Hidden && !live.Prepared);
@@ -212,9 +215,9 @@ internal static class FieldEnergy
       if(testPid>0)
       {
         Test("Freigegebene Inhalte und redaktionelle Folie nach Neustart",
-          (int)deck.Slides.Count==6 && (string)deck.Slides[6].Shapes[1].TextFrame.TextRange.Text=="Was die Zahlen aussagen" &&
-          Enumerable.Range(0,3).All(i=>(string)deck.Slides[i+3].Shapes[3].TextFrame.TextRange.Text==insights.Pages![i].Heading));
-        for(int i=3;i<=6;i++)deck.Slides[i].Export(FileAt($"Folie-{i}.png"),"PNG",1200,675);
+          (int)deck.Slides.Count==9 && (string)deck.Slides[9].Shapes[1].TextFrame.TextRange.Text=="Was die Zahlen aussagen" &&
+          Enumerable.Range(0,6).All(i=>(string)deck.Slides[i+3].Shapes[3].TextFrame.TextRange.Text==insights.Pages![i%3].Heading));
+        for(int i=3;i<=9;i++)deck.Slides[i].Export(FileAt($"Folie-{i}.png"),"PNG",1200,675);
       }
       Test("Excel-Formeln und veröffentlichte Rate unverändert", Math.Abs((double)sheet.Range["D10"].Value2-10.4)<1e-8 &&
         Math.Abs((double)sheet.Range["E10"].Value2-0.174)<1e-8 && (bool)sheet.Range["D10"].HasFormula);

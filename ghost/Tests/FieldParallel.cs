@@ -70,6 +70,53 @@ internal static class FieldParallel
       textFile.Commit(()=>true);
       Check(File.ReadAllText(FileAt("GhostCursor - Vergleich.txt"))==report,"Editor-Export der sichtbaren Überarbeitung");
       Check(report.Contains("Nord") && report.Contains("+14,0"),"Jahresvergleich im Bericht");
+      var table=ExcelTable.Prepare(input.Data!);
+      sheet.Range["L2:M7"].Select();
+      Reject(()=>OfficeText.Capture(xl,table),"Gleiche Zellanzahl, falsches Rechteck");
+      sheet.Range["L2:N5"].Select();
+      Reject(()=>OfficeText.Capture(xl),"Mehrere Zellen sind kein Textziel");
+      var rectangle=OfficeText.Capture(xl,table);
+      sheet.Range["N5:O6"].Select();
+      Reject(()=>rectangle.Insert(table.Body,()=>true),"Teilüberschneidung mit aktiver Auswahl");
+      sheet.Range["F3"].Select();
+      sheet.Range["M4"].Value2="Meine Korrektur";
+      Reject(()=>rectangle.Insert(table.Body,()=>true),"Eigene Änderung stoppt die ganze Tabelle");
+      Check((string)sheet.Range["M4"].Value2=="Meine Korrektur" && sheet.Range["L2"].Value2==null &&
+         sheet.Range["N5"].Value2==null,"Keine Teilkopie neben der Korrektur");
+      dynamic middle=sheet.Range["M4"];
+      middle.Formula="=\"\"";
+      Reject(()=>rectangle.Insert(table.Body,()=>true),"Unsichtbare Formel inmitten der Tabelle");
+      middle.ClearContents();
+      middle.EntireRow.Hidden=true;
+      Check((bool)middle.EntireRow.Hidden,"Testzeile ist ausgeblendet");
+      Reject(()=>rectangle.Insert(table.Body,()=>true),"Einzelne ausgeblendete Zeile im Ziel");
+      middle.EntireRow.Hidden=false;
+      middle.EntireColumn.Hidden=true;
+      Reject(()=>rectangle.Insert(table.Body,()=>true),"Einzelne ausgeblendete Spalte im Ziel");
+      middle.EntireColumn.Hidden=false;
+      middle.AddComment("Bitte freihalten");
+      Reject(()=>rectangle.Insert(table.Body,()=>true),"Notiz im Inneren des Zielbereichs");
+      middle.Comment.Delete();
+      middle.Validation.Add(0);
+      Reject(()=>rectangle.Insert(table.Body,()=>true),"Datenregel im Inneren des Zielbereichs");
+      middle.Validation.Delete();
+      middle.NumberFormat="@";
+      Reject(()=>rectangle.Insert(table.Body,()=>true),"Abweichendes Zellformat vor dem Schreiben");
+      middle.ClearFormats();
+      Reject(()=>rectangle.Insert(table.Body+"!",()=>true),"Vorschau der Tabelle muss exakt stimmen");
+      Check(sheet.Range["L2"].Value2==null && sheet.Range["N5"].Value2==null && middle.Value2==null,
+        "Abgewiesene Schreibversuche hinterlassen keine Teilkopie");
+      rectangle.Insert(table.Body,()=>true);
+      Check(table.Matches((object)sheet.Range["L2:N5"].Value2) && (string)excel.Selection.Address=="$F$3",
+        "Rechteck in einem Schritt mit erhaltener Excel-Auswahl");
+      var rate=ExcelTable.Prepare(new(["001","Süd"],["2025"],new double[,]{{.174},{-.21}},false,true,"A1:B3"));
+      sheet.Range["L8:M10"].Select();
+      Reject(()=>OfficeText.Capture(xl,rate),"Prozentdaten brauchen ein passendes Zahlenformat");
+      string rateFormat="0"+(string)excel.DecimalSeparator+"0%";
+      sheet.Range["M9:M10"].NumberFormatLocal=rateFormat;
+      var percent=OfficeText.Capture(xl,rate);
+      sheet.Range["F3"].Select();
+      percent.Insert(rate.Body,()=>true);
       sheet.Range["E2"].Select();
       var cell=OfficeText.Capture(xl);
       sheet.Range["F3"].Select();
@@ -103,6 +150,11 @@ internal static class FieldParallel
       book.Close(false);book=null;
       book=excel.Workbooks.Open(FileAt("Testpark.xlsx"));
       sheet=book.Worksheets[2];
+      Check(table.Matches((object)sheet.Range["L2:N5"].Value2) && sheet.Range["L2:N5"].HasFormula is false,
+        "Alle zwölf Zellen als Text und Zahlen nach erneutem Öffnen");
+      Check(rate.Matches((object)sheet.Range["L8:M10"].Value2) && (string)sheet.Range["M9:M10"].NumberFormatLocal==rateFormat &&
+        ((string)sheet.Range["M9"].Text).Contains("17"+(string)excel.DecimalSeparator+"4"),
+        "Führende Nullen, Jahresüberschrift und negative Prozente nach erneutem Öffnen");
       Check((string)sheet.Range["E2"].Value2=="Meine Eingabe" && (bool)sheet.Range["E3"].HasFormula &&
         (string)sheet.Range["E4"].Value2==report,"Excel nach erneutem Öffnen");
       // Reopen the test workbook only once the Word review is ready.
@@ -251,7 +303,41 @@ internal static class FieldParallel
       var id=placement.Reset();
       var after=placement.Show(id,SlideAnchor.Capture(power,2),draft,Design.Default)!;
       Check(!placement.Claim(first,before) && placement.Claim(id,after),"Neues Folienziel verdrängt altes");
-      placement.Insert(id,after,()=>OfficeWindow.Inspect(power.Handle)==power);
+      var excelPartner=OfficeWindow.Inspect((nint)(int)excel.Hwnd)!;
+      if(excelPartner.Pid!=pid || (string)excel.ActiveWorkbook.FullName!=FileAt("Testpark.xlsx"))
+        throw new InvalidOperationException();
+      FieldEnergy.Front(excelPartner);
+      var beside=ForegroundPartner.Capture(excelPartner.Handle)??throw new InvalidOperationException();
+      Check(beside.Current("POWERPNT"),"Aktives Test-Excel unterstützt das geprüfte PowerPoint-Ziel");
+      int preserved=(int)deck.Windows[1].View.Slide.SlideID;
+      var selected=(string)excel.Selection.Address;
+      string activeSheet=(string)excel.ActiveSheet.Name;
+      using(var focus=new FieldSlides.Monitor(excelPartner.Handle))
+      {
+        int edits=0;
+        // Interleave distinct edits in the active workbook once each slide
+        // exists. All changes must land before the following slide starts.
+        bool Continue()
+        {
+          if(!beside.Current("POWERPNT") || (string)excel.ActiveWorkbook.FullName!=FileAt("Testpark.xlsx") ||
+             (string)excel.ActiveSheet.Name!=activeSheet || (string)excel.Selection.Address!=selected)return false;
+          if((int)deck.Slides.Count==4+edits && edits<3)
+          {
+            dynamic cell=excel.ActiveSheet.Range["J"+(edits+1)];
+            if(cell.Value2!=null || cell.HasFormula is not false)return false;
+            cell.Value2="Notiz zu Folie "+(++edits);
+          }
+          return true;
+        }
+        Check(placement.InsertBeside(id,after,beside,Continue),"Drei Folien bei laufender Arbeit in Excel");
+        Thread.Sleep(150);
+        Check(focus.Switches==0 && beside.Current("POWERPNT") && (string)excel.Selection.Address==selected &&
+          (int)deck.Windows[1].View.Slide.SlideID==preserved,"Excel-Fokus, Auswahl und ursprüngliche PowerPoint-Folie erhalten");
+        Check(edits==3 && Enumerable.Range(1,3).All(i=>(string)excel.ActiveSheet.Range["J"+i].Value2=="Notiz zu Folie "+i),
+          "Drei Excel-Notizen zwischen den einzelnen Folien erhalten");
+      }
+      Reject(()=>placement.InsertBeside(id,after,beside,()=>true),"Hintergrundfreigabe der Präsentation nur einmal nutzbar");
+      book.Save();
       deck.SaveAs(FileAt("Testpark.pptx"));
       deck.Close();deck=null;
       deck=ppt.Presentations.Open(FileAt("Testpark.pptx"),-1,0,0);

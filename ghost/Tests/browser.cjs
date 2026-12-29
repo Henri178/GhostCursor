@@ -95,15 +95,28 @@ async function officeTest(folder) {
       await signal("during-excel");
       await add(" für Januar");
       helper.stdin.write("continue-excel\n");
+      await signal("during-table");
+      await add(", Tabelle");
+      helper.stdin.write("continue-table\n");
+      for (const [index, part] of [" und", " die", " Präsentation"].entries()) {
+        await signal("during-slides-" + index);
+        await add(part);
+        helper.stdin.write("continue-slides-" + index + "\n");
+      }
       await signal("written");
-      await add(" steht noch aus.");
+      await add(" stehen noch aus.");
       assert.equal(await read("blurs"), 0);
       helper.stdin.end("verify\n");
       await signal("verified");
       assert.equal((await result)[0], 0);
-      console.log("OK Browser retained foreground, caret and four edits");
       console.log(
-        "OK Word report and Excel status saved and reopened, occupied cell preserved",
+        "OK Browser retained foreground, caret and eight edits without an extension",
+      );
+      console.log(
+        "OK PowerPoint inserted and reopened three slides during three browser edits",
+      );
+      console.log(
+        "OK Word report, Excel status and twelve typed cells reopened, occupied cell preserved",
       );
     });
   } finally {
@@ -117,7 +130,7 @@ async function run(office) {
   const extension = process.env.GHOST_BROWSER_DIR
     ? path.resolve(process.env.GHOST_BROWSER_DIR)
     : src;
-  if (extension !== src) {
+  if (!office && extension !== src) {
     const names = [
       "manifest.json",
       "field.js",
@@ -159,9 +172,13 @@ async function run(office) {
       "--no-default-browser-check",
       "--disable-sync",
       "--disable-background-networking",
-      "--disable-extensions-except=" + extension,
-      "--load-extension=" + extension,
-      "--enable-unsafe-extension-debugging",
+      ...(office
+        ? ["--disable-extensions"]
+        : [
+            "--disable-extensions-except=" + extension,
+            "--load-extension=" + extension,
+            "--enable-unsafe-extension-debugging",
+          ]),
       "--remote-debugging-pipe",
       ...(process.argv.includes("--visible") ? [] : ["--headless=new"]),
       "--window-size=1140,850",
@@ -231,6 +248,21 @@ async function run(office) {
     return { call, evaluate };
   }
   try {
+    if (office) {
+      const page = await until(
+        () => find("page", (s) => s === url),
+        "local form",
+      );
+      assert.equal(
+        await find("service_worker", (s) =>
+          s.startsWith("chrome-extension://"),
+        ),
+        undefined,
+      );
+      await office(await connect(page), child.pid, url);
+      assert.equal(submissions(), 0);
+      return;
+    }
     execFileSync(
       path.join(
         __dirname,
@@ -263,11 +295,6 @@ async function run(office) {
       "local form",
     );
     const fixture = await connect(page);
-    if (office) {
-      await office(fixture, child.pid, url);
-      assert.equal(submissions(), 0);
-      return;
-    }
     const read = fixture.evaluate;
     const tabs = (
       await send("Target.getTargets", { filter: [{ type: "tab" }] })

@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace GhostCursor;
 
 // Capture and commit run on the same Office STA. The UI only receives the
-// description. Each adapter accepts one plain-text operation at a fixed target.
+// preview. Each adapter accepts one reviewed operation at a fixed target.
 internal interface ITextTarget
 {
   string Label { get; }
@@ -21,6 +21,7 @@ internal sealed class TextReview(ITextTarget target,string body,long until)
   internal string? OtherApp=>target is OfficeText office ? office.App : null;
   internal long Remaining=>Math.Max(0,until-Environment.TickCount64);
   internal string Body=>body;
+  internal ExcelTable? Table=>(target as OfficeText)?.Table;
   internal bool Claim()=>Environment.TickCount64<until && Interlocked.CompareExchange(ref consumed,1,0)==0;
   internal void Commit(Func<bool> current)
   {
@@ -44,12 +45,14 @@ internal sealed class OfficeText : ITextTarget
   private readonly string document,address;
   private readonly string? sheetName;
   internal string App=>window.App;
+  internal ExcelTable? Table { get; }
   private bool Word=>window.App=="WINWORD";
   public string Label { get; }
-  public string Action=>Word?"Absatz ergänzen":"Zelle füllen";
+  public string Action=>Word?"Absatz ergänzen":Table is {} table?$"{table.Rows*table.Columns} Zellen füllen":"Zelle füllen";
 
-  private OfficeText(OfficeWindow window,object owner,object range,string document,string address,string place)
+  private OfficeText(OfficeWindow window,object owner,object range,string document,string address,string place,ExcelTable? table=null)
   {
+    Table=table;
     this.window=window;
     this.owner=owner;
     this.range=range;
@@ -59,8 +62,9 @@ internal sealed class OfficeText : ITextTarget
     Label=(Word?"Word":"Excel")+" · "+Path.GetFileName(document)+" · "+place;
   }
 
-  internal static OfficeText Capture(OfficeWindow window)
+  internal static OfficeText Capture(OfficeWindow window,ExcelTable? table=null)
   {
+    if(table!=null && window.App!="EXCEL")throw new InvalidOperationException();
     dynamic view=window.Bind();
     try
     {
@@ -76,10 +80,11 @@ internal sealed class OfficeText : ITextTarget
       else if(window.App=="EXCEL")
       {
         dynamic cell=view.Selection;
-        if((double)cell.CountLarge!=1)throw new InvalidOperationException();
+        if((int)cell.Areas.Count!=1 || (int)cell.Rows.Count!=(table?.Rows??1) ||
+           (int)cell.Columns.Count!=(table?.Columns??1))throw new InvalidOperationException();
         string address=cell.Address;
         target=new(window,(object)cell.Worksheet,(object)cell,(string)cell.Worksheet.Parent.FullName,
-          address,(string)cell.Worksheet.Name+" · "+address.Replace("$",""));
+          address,(string)cell.Worksheet.Name+" · "+address.Replace("$",""),table);
       }
       else throw new InvalidOperationException();
       target.Check((object)view,false);
@@ -95,6 +100,19 @@ internal sealed class OfficeText : ITextTarget
     dynamic rule=((dynamic)cell).Validation;
     try { _=(int)rule.Type;return true; }
     catch(COMException error) when(error.ErrorCode==unchecked((int)0x800A03EC)) {return false;}
+  }
+
+  // A rectangular Range.Validation.Type can be ambiguous. Excel returns
+  // error 1004 from SpecialCells when no cell in the range has a rule.
+  // The earlier, detailed check still inspects every rule individually.
+  private bool HasTableRule()
+  {
+    const int AllValidation=-4174;
+    dynamic spot=range;
+    object found;
+    try { found=spot.SpecialCells(AllValidation); }
+    catch(COMException error) when(error.ErrorCode==unchecked((int)0x800A03EC)) {return false;}
+    return spot.Application.Intersect(spot,found)!=null;
   }
 
   // A comment can start in a previous paragraph and end in the next.
@@ -137,11 +155,43 @@ internal sealed class OfficeText : ITextTarget
     if(!ReferenceEquals(owner,(object)sheet) || (string)sheet.Name!=sheetName || (string)book.FullName!=document ||
        (bool)book.ReadOnly || (int)book.Windows.Count!=1 || (int)view.SelectedSheets.Count!=1 ||
        (bool)sheet.ProtectContents ||
-       (string)spot.Address!=address || (bool)spot.EntireRow.Hidden || (bool)spot.EntireColumn.Hidden ||
+       (string)spot.Address!=address || spot.EntireRow.Hidden is not false || spot.EntireColumn.Hidden is not false ||
        spot.MergeCells is not false || spot.HasArray is not false ||
        spot.ListObject!=null || (int)spot.Hyperlinks.Count!=0 ||
-       (string)spot.NumberFormat is not ("General" or "Standard" or "@"))
+       Table==null && (string)spot.NumberFormat is not ("General" or "Standard" or "@"))
       throw new InvalidOperationException("Zelle belegt oder aktiv");
+    if(Table is {} table)
+    {
+      // ListObjects may expand into a neighbouring blank range. Never edit
+      // structured or refreshed sheets through the rectangular adapter.
+      if((int)sheet.ListObjects.Count!=0 || (int)sheet.PivotTables().Count!=0 || (int)sheet.QueryTables.Count!=0 ||
+         (int)spot.Areas.Count!=1 || (int)spot.Rows.Count!=table.Rows || (int)spot.Columns.Count!=table.Columns)
+        throw new InvalidOperationException();
+      dynamic numbers=spot.Cells[2,2].Resize[table.Rows-1,table.Columns-1];
+      if(numbers.NumberFormatLocal is not string format ||
+         !table.NumberFormat(format,(string)view.Application.DecimalSeparator))throw new InvalidOperationException();
+      const int visible=12;
+      if((int)spot.SpecialCells(visible).Count!=table.Rows*table.Columns ||
+         spot.Rows[1].NumberFormat is not ("General" or "Standard" or "@") ||
+         spot.Columns[1].NumberFormat is not ("General" or "Standard" or "@"))
+        throw new InvalidOperationException();
+      bool last=writing && valid==null;
+      if(last && HasTableRule())throw new InvalidOperationException();
+      if(!last || (int)sheet.Comments.Count!=0 || (int)sheet.CommentsThreaded.Count!=0)
+      {
+        dynamic cells=spot.Cells;
+        for(int row=1;row<=table.Rows;row++)
+        {
+          if(valid!=null && !valid())throw new InvalidOperationException();
+          for(int col=1;col<=table.Columns;col++)
+          {
+            dynamic cell=cells[row,col];
+            if(cell.Comment!=null || cell.CommentThreaded!=null || !last && HasValidation((object)cell))
+              throw new InvalidOperationException();
+          }
+        }
+      }
+    }
     RequireVacant(bound,writing);
   }
 
@@ -159,6 +209,15 @@ internal sealed class OfficeText : ITextTarget
          (int)spot.End!=(int)spot.Start+1 || (string)spot.Text!="\r")
         throw new InvalidOperationException("Absatz belegt oder aktiv");
     }
+    else if(Table is {} table)
+    {
+      if(!ReferenceEquals(owner,(object)view.ActiveSheet) || (string)spot.Worksheet.Name!=sheetName ||
+         (string)spot.Worksheet.Parent.FullName!=document || (bool)spot.Worksheet.ProtectContents ||
+         (int)view.SelectedSheets.Count!=1 || (string)spot.Address!=address ||
+         (writing ? view.Application.Intersect(view.Selection,spot)!=null : (string)view.Selection.Address!=address) ||
+         spot.HasFormula is not false || !table.Empty((object?)spot.Value2))
+        throw new InvalidOperationException("Zielbereich belegt oder aktiv");
+    }
     else if(spot.Comment!=null || HasValidation(range) || (string)spot.Address!=address ||
             (writing ? view.Application.Intersect(view.Selection,spot)!=null : (string)view.Selection.Address!=address) ||
             spot.HasFormula is not false || spot.Value2!=null)
@@ -169,7 +228,8 @@ internal sealed class OfficeText : ITextTarget
   {
     if(!valid() || !Drafts.Allowed(body) || string.IsNullOrWhiteSpace(body))throw new InvalidOperationException();
     string text=body.ReplaceLineEndings(Word?"\r":"\n");
-    if(!Word && "=+-@'".Contains(text.TrimStart()[0]))throw new InvalidOperationException();
+    if(Table!=null ? Table.Body!=body : !Word && "=+-@'".Contains(text.TrimStart()[0]))throw new InvalidOperationException();
+    var cells=Table?.Cells();
     dynamic view=window.Bind(),spot=range;
     try
     {
@@ -178,10 +238,21 @@ internal sealed class OfficeText : ITextTarget
       // The foreground and cancellation check can itself yield to Office.
       // Sample mutable protection, selection and contents again after it.
       if(!valid())throw new InvalidOperationException();
-      Check((object)view,true,valid);
-      if(!valid())throw new InvalidOperationException();
-      RequireVacant((object)view,true);
+      if(Table==null)
+      {
+        Check((object)view,true,valid);
+        if(!valid())throw new InvalidOperationException();
+        RequireVacant((object)view,true);
+      }
+      else Check((object)view,true);
       if(Word)spot.InsertBefore(text);
+      else if(Table is {} table)
+      {
+        // A single COM assignment, no cut/paste, autofill or repair writes.
+        spot.Value2=cells;
+        if(spot.HasFormula is not false || !table.Matches((object?)spot.Value2))
+          throw new InvalidOperationException();
+      }
       else
       {
         spot.Value2="'"+text;

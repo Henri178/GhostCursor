@@ -81,6 +81,29 @@ test("local job directions switch or park previews without executing actions", (
     assert.equal(slideDirection(phrase), action, phrase);
 });
 
+test("Excel table requests reserve only an existing grid in the active job", () => {
+  const { slideDirection } = require("../app/ghost");
+  for (const phrase of [
+    "Ghost, bitte die Tabelle in Excel hier einfügen.",
+    "GhostCursor, Tabelle in Excel prüfen",
+    "Ghost, doch die Tabelle in Excel hier",
+    "Ghost, Excel-Bereich prüfen.",
+  ])
+    assert.equal(slideDirection(phrase), "excel-table", phrase);
+  for (const phrase of [
+    "Ghost, die Tabelle in Excel hier einfügen und senden",
+    "Ghost, Tabelle in Excel ohne Prüfung schreiben",
+    "Ghost, Excel-Bereich überschreiben",
+    "Ghost, bitte die Tabelle in Excel in Auftrag zwei prüfen",
+  ])
+    assert.equal(slideDirection(phrase), -2, phrase);
+  assert.equal(slideDirection("Ghost, zeig mir die Tabelle"), "table");
+  assert.equal(slideDirection("Ghost, Zielparken."), "park");
+  assert.equal(slideDirection("Ghost, Zielparken und bestätigen."), -2);
+  assert.equal(slideDirection("Zielparken."), undefined);
+  assert.equal(slideDirection("Die Tabelle in Excel hier einfügen"), undefined);
+});
+
 test("local slide directions only reserve an anchor and never grant a write", () => {
   const { slideDirection } = require("../app/ghost");
   assert.equal(
@@ -175,6 +198,13 @@ test("local slide directions only reserve an anchor and never grant a write", ()
   assert.equal(host.job("job:2:report"), true);
   assert.equal(JSON.parse(events.at(-1)).action, "job:2:report");
   assert.equal(host.textReview("approve"), false);
+  assert.equal(host.textReview("excel-table:approve"), false);
+  assert.equal(host.textReview("excel-table"), true);
+  assert.deepEqual(JSON.parse(events.at(-1)), {
+    kind: "textReview",
+    version: 1,
+    target: "excel-table",
+  });
   assert.equal(host.textReview("word"), true);
   assert.deepEqual(JSON.parse(events.at(-1)), {
     kind: "textReview",

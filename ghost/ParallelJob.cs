@@ -1,9 +1,25 @@
 namespace GhostCursor;
 
-internal sealed record ParkedTarget(nint Handle,WorkItem Item,TextReview Review,ParallelPlan Owner,long Edition)
+internal abstract record PendingTarget(WorkItem Item,ParallelPlan Owner,long Edition)
 {
-  internal bool Current(ParallelPlan plan)=>ReferenceEquals(plan,Owner) &&
-    Review.Remaining>0 && plan.Edition(Item)==Edition;
+  internal abstract string Label { get; }
+  internal abstract long Remaining { get; }
+  internal bool Current(ParallelPlan plan)=>ReferenceEquals(plan,Owner) && Remaining>0 && plan.Edition(Item)==Edition;
+}
+
+internal sealed record ParkedTarget(nint Handle,WorkItem Item,TextReview Review,ParallelPlan Owner,long Edition)
+  : PendingTarget(Item,Owner,Edition)
+{
+  internal override string Label=>Review.Label;
+  internal override long Remaining=>Review.Remaining;
+}
+
+internal sealed record ParkedSlides(WorkItem Item,SlideReview Review,ParallelPlan Owner,long Edition)
+  : PendingTarget(Item,Owner,Edition)
+{
+  internal override string Label=>"PowerPoint · "+System.IO.Path.GetFileName(Review.Anchor.After.Document)+
+    " · nach Folie "+Review.Anchor.After.Index;
+  internal override long Remaining=>Review.Pending ? Math.Max(0,Review.Until-Environment.TickCount64) : 0;
 }
 
 internal sealed class ParallelJob(int number,ParallelPlan plan,Dictionary<WorkItem,byte[]> files)
@@ -13,7 +29,7 @@ internal sealed class ParallelJob(int number,ParallelPlan plan,Dictionary<WorkIt
   internal Dictionary<WorkItem,byte[]> Files=>files;
   private readonly CancellationTokenSource lifetime=new();
   internal CancellationToken Lifetime=>lifetime.Token;
-  internal ParkedTarget? Parked;
+  internal PendingTarget? Parked;
   internal void Discard()
   {
     Cancel();

@@ -92,19 +92,24 @@ internal sealed partial class Panel
     job.Parked=null;
     if(target==null || !target.Current(job.Plan))
     {
-      job.Status="Text oder Frist geändert · Ziel erneut wählen";
+      job.Status="Entwurf oder Frist geändert · Ziel erneut wählen";
+      ShowJob(job);
+      return;
+    }
+    var id=placement.Reset();
+    if(target is ParkedSlides slides && !placement.Restore(id,slides.Review))
+    {
+      job.Status="Ziel abgelaufen · Neu wählen";
       ShowJob(job);
       return;
     }
     reviewingSlides=true;
     KeepEditorActive(true);
-    _=PresentText(placement.Reset(),job,target);
+    _=PresentTarget(id,job,target);
   }
 
-  private async Task PresentText(long id,ParallelJob job,ParkedTarget pending)
+  private async Task PresentTarget(long id,ParallelJob job,PendingTarget pending)
   {
-    var (handle,item,review,_,edition)=pending;
-    void Accept(ForegroundPartner? beside)=>ApproveText(id,handle,job.Plan,item,review,edition,beside);
     var token=job.Lifetime;
     async void Park()
     {
@@ -113,16 +118,27 @@ internal sealed partial class Panel
       job.Parked=pending;
       job.Status="Ziel geparkt · Frist läuft weiter";
       ShowJob(job);
-      try { await Task.Delay(TimeSpan.FromMilliseconds(review.Remaining),token); }
+      try { await Task.Delay(TimeSpan.FromMilliseconds(pending.Remaining),token); }
       catch(OperationCanceledException) { return; }
       if(!ReferenceEquals(job.Parked,pending))return;
       job.Parked=null;
       job.Status="Ziel abgelaufen · Neu wählen";
       if(job.Plan==work && studio && !reviewingSlides)WorkStatus(job.Status);
     }
-    parkReview=review.MoveAway ? Park : null;
-    card.ReviewText(review,()=>Accept(null),()=>ReviewSlides(-1),parkReview,Accept);
-    try { await Task.Delay(TimeSpan.FromMilliseconds(review.Remaining),token); }
+    if(pending is ParkedTarget text)
+    {
+      void Accept(ForegroundPartner? beside)=>ApproveText(id,text.Handle,job.Plan,text.Item,text.Review,text.Edition,beside);
+      parkReview=text.Review.MoveAway ? Park : null;
+      card.ReviewText(text.Review,()=>Accept(null),()=>ReviewSlides(-1),parkReview,Accept);
+    }
+    else if(pending is ParkedSlides slides)
+    {
+      parkReview=Park;
+      card.ReviewPlacement(slides.Review,()=>ApproveSlides(id,slides),()=>ReviewSlides(-1),Park,
+        front=>ApproveSlides(id,slides,front));
+    }
+    else throw new InvalidOperationException();
+    try { await Task.Delay(TimeSpan.FromMilliseconds(pending.Remaining),token); }
     catch(OperationCanceledException) { return; }
     if(placement.Active(id) && !writing)ReviewNotice("Vorschau abgelaufen · Ziel erneut wählen");
   }

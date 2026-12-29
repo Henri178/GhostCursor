@@ -40,7 +40,7 @@ internal static class FieldReview
         var root=AutomationElement.FromHandle(child.MainWindowHandle);
         if(root.Current.ProcessId!=testPid)throw new Exception("Companion process changed");
         var element=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,name));
-        if(element!=null)
+        if(element!=null && (!invoke || element.Current.IsEnabled))
         {
           if(invoke)
           {
@@ -89,7 +89,7 @@ internal static class FieldReview
         sheet.Range["G6"].Select();
         sheet.Range["G5"].Value2="Redaktion";
         Ui("Zelle füllen",true);
-        Ui("Gestoppt · Ziel und Eingabeposition prüfen");
+        Ui("Nicht bestätigt · Ziel vor erneutem Versuch prüfen");
         test("Excel-Eingabe im Prüfzeitraum bewahrt",(string)sheet.Range["G5"].Value2=="Redaktion");
         test("Excel-Fenster nach Konflikt aktiv",OfficeWindow.GetForegroundWindow()==source.Handle);
         FieldEnergy.Front(source);
@@ -132,6 +132,46 @@ internal static class FieldReview
         }
         Direct("Ghost, lieber als Mail.");
         Ui("Textziel prüfen");
+        Ui("Tabelle",true);
+        Ui("Ziel prüfen · Excel 7 × 3");
+        FieldEnergy.Front(source);
+        sheet.Range["J5:L11"].Select();
+        Thread.Sleep(520);
+        Ui("Ziel prüfen · Excel 7 × 3",true);
+        Ui("21 Zellen füllen");
+        sheet.Range["F8"].Select();
+        win.Activate();
+        FieldEnergy.Front(target);
+        Thread.Sleep(520);
+        using(var focus=new FieldSlides.Monitor(target.Handle))
+        {
+          Ui("Nebenbei in Excel",true);
+          Ui("Übernommen · Excel · Netzeinspeisung.xlsx · Netzeinspeisung · J5:L11");
+          var original=(object[,])sheet.Range["A5:C11"].Value2;
+          var result=(object[,])sheet.Range["J5:L11"].Value2;
+          test("21 Excel-Zellen wie in der Vorschau, PowerPoint durchgehend aktiv",
+            original.Cast<object>().SequenceEqual(result.Cast<object>()) && sheet.Range["J5:L11"].HasFormula is false &&
+            (string)excel.Selection.Address=="$F$8" && focus.Switches==0 && OfficeWindow.GetForegroundWindow()==target.Handle);
+        }
+        Direct("Ghost, zeig mir Auftrag eins.");
+        Ui("Tabelle");
+        Ui("Mail",true);
+        Ui("Textziel prüfen");
+        FieldEnergy.Front(source);
+        sheet.Range["J14:L20"].Select();
+        Thread.Sleep(520);
+        if(OfficeWindow.GetForegroundWindow()!=source.Handle)throw new Exception("Test Excel lost focus");
+        Console.WriteLine("LOCAL Ghost, bitte die Tabelle in Excel hier einfügen.");
+        Console.Out.Flush();
+        Ui("21 Zellen füllen");
+        Ui("Verwerfen",true);
+        Ui("Einfügen abgebrochen · Entwürfe bleiben");
+        test("Tabellenbefehl aus der Mail bleibt bis zur Freigabe schreibfrei",
+          ((object[,])sheet.Range["J14:L20"].Value2).Cast<object?>().All(x=>x==null));
+        win.Activate();
+        FieldEnergy.Front(target);
+        Direct("Ghost, zeig mir Auftrag eins.");
+        Ui("Tabelle");
       }
       finally { Marshal.ReleaseComObject(excel); }
       Ui("Folien",true);
@@ -177,7 +217,34 @@ internal static class FieldReview
       Ui("Einfügen gestoppt · Präsentation prüfen");
       test("Verschobenes Ziel löscht die Freigabe",(int)slides.Count==6);
       slides[3].MoveTo(2);
+      Direct("Ghost Folien nach Folie zwei");
+      Ui("Nach Folie 2 einfügen");
+      Direct("Ghost, Ziel parken.");
+      Ui("Ziel wieder anzeigen");
+      Ui("2 · Excel",true);
+      Ui("1 · Excel",true);
+      Ui("Ziel wieder anzeigen",true);
+      Ui("Nach Folie 2 einfügen");
+      FieldEnergy.Front(source);
+      Thread.Sleep(520);
+      using(var watch=new FieldSlides.Monitor(source.Handle))
+      {
+        Ui("Nebenbei in PowerPoint",true);
+        Ui("3 Folien nach Folie 2 eingefügt");
+        test("Geparkte Folien nach Auftragswechsel im Hintergrund",(int)slides.Count==9 &&
+          (int)slides[9].SlideID==lastId && watch.Switches==0 && OfficeWindow.GetForegroundWindow()==source.Handle);
+      }
     }
-    finally { Ui("Beobachtung pausieren",true); }
+    finally
+    {
+      try { Ui("Beobachtung pausieren",true); }
+      finally
+      {
+        // Release the companion's Office references before the fixture waits for Excel to quit.
+        Console.WriteLine("CLOSE COMPANION");
+        Console.Out.Flush();
+        if(!child.WaitForExit(10000))throw new Exception("Test companion did not exit");
+      }
+    }
   }
 }

@@ -41,6 +41,6 @@ internal sealed record ForegroundPartner(Surface Window,string Class,OfficeWindo
     catch(System.ComponentModel.Win32Exception) { return null; }
     catch(UnauthorizedAccessException) { return null; }
   }
-  internal bool Allows(string? target)=>target is "WINWORD" or "EXCEL" && target!=Office?.App;
+  internal bool Allows(string? target)=>target is "WINWORD" or "EXCEL" or "POWERPNT" && target!=Office?.App;
   internal bool Current(string? target)=>Allows(target) && Capture(Window.Handle)==this;
 }

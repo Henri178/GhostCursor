@@ -1,5 +1,32 @@
 # GhostCursor im Praxistest
 
+## Windows-Vorschau 15 · Excel, PowerPoint und Word auf einem Desktop
+
+### Schreiben bei aktivem Browser ohne Erweiterungen
+
+In einer eigenen Chromium-Instanz mit deaktivierten Erweiterungen ergänzte der Test acht Textstücke im selben Feld. Währenddessen schrieb die Windows-Komponente einen überarbeiteten Word-Bericht, einen Status und zwölf Zellen in Excel und drei Folien in eine geöffnete Präsentation. Die Aufträge liefen nacheinander. Drei Eingaben im Browser erfolgten während des Folienaufbaus. Das Feld behielt den Fokus und die Schreibposition. Die Windows-Zwischenablage blieb unverändert. Nach dem Wiederöffnen stimmten alle drei Dateien einschließlich der eigenen Notiz und der inzwischen belegten Zelle.
+
+### Einen Auftrag parken und weiterarbeiten
+
+Der Lauf über die Windows-Oberfläche mit Excel und PowerPoint bestand 34 Prüfungen. Bei aktivem PowerPoint übernahm Excel den Bericht und die 21 Tabellenzellen der sechs Energieträger. Eine zweite, aus der Mailansicht angeforderte Bereichsvorschau blieb nach dem Verwerfen leer. Ein verschobenes Folienziel stoppte die Einfügung. Nach Wechsel und Rückkehr zum ersten Auftrag fügte PowerPoint die geparkte Serie bei aktivem Excel ein. Nach dem Wiederöffnen waren neun Folien, alle zwölf Diagrammwerte und der eigene redaktionelle Text vorhanden.
+
+### Konflikte direkt vor der Übergabe
+
+Eine einzelne ausgeblendete Zeile und ein gemischtes Zahlenformat führten zunächst zu Fehlern. Der neue Test prüft die Zahl der sichtbaren Zellen und das lokale Format. Nach dem Wiederöffnen blieben die Kennung 001, das Jahr als Text und Prozentzahlen einschließlich eines negativen Werts erhalten. Im separaten Konflikttest kamen direkt vor dem Schreiben eine Datenregel, eine Notiz, eine eigene Korrektur oder ein Formatwechsel hinzu. Jeder dieser Eingriffe stoppte den gesamten Bereich. Office bietet zwischen Prüfung und Schreiben weiterhin keine exklusive Sperre.
+
+| Automatisierter Lauf | Bestandene Prüfungen |
+| --- | ---: |
+| Lokale Tests mit Vorschauen | 427 |
+| Konflikte in Word und Excel | 28 |
+| Arbeitsablauf mit Bericht, Kalenderdatei, Mailentwurf, Folien und vorgegebenen Fundstellen | 85 |
+| PowerPoint im selben Fenster | 44 |
+| Gestaltung, Kontrast, Werte und Abstände | 69 |
+| Office mit Basistests | 462 |
+| Beobachtung mit Basistests | 441 |
+| Lokale Sprachbeispiele mit synthetischer Stimme | 36 |
+
+Einige Läufe enthalten dieselben Basistests. Die Sprachprüfung umfasst den Tabellenbefehl, das als ein Wort erkannte „Zielparken“, das Wiederanzeigen und Kontrollsätze. Sie verwendet kein Mikrofon. Die Eingaben und Bestätigungen im Praxistest stammen von einem Testprogramm. Die persönliche Erprobung mit gleichzeitiger Handarbeit, ein frisches Windows-System, der Test mit einem echten Mailkonto und die Signatur stehen aus.
+
 ## Browser 0.4.1 · Einen langen Bericht bis zum Ende prüfen
 
 Bei der Freigabe des Jahresvergleichs lag der letzte Abschnitt unterhalb des sichtbaren Ausschnitts. Der Test reproduzierte den fehlenden Hinweis mit einem langen Bericht. Im entpackten Add-on zeigt **Weiterlesen ↓** die nächste Passage mit einer Zeile Überlappung. Auf der letzten Seite bringt **Zum Anfang ↑** die erste Zeile zurück.

@@ -13,7 +13,9 @@ internal sealed record SlideAnchor(Destination After,int Length,int NextId)
     try
     {
       dynamic document=view.Presentation;
-      if((int)document.ReadOnly!=0 || (int)view.ViewType is not (1 or 9))throw new InvalidOperationException();
+      if((int)document.ReadOnly!=0 || (int)view.ViewType is not (1 or 9) ||
+         (int)document.Windows.Count!=1 || (int)view.Application.SlideShowWindows.Count!=0)
+        throw new InvalidOperationException();
       dynamic slides=document.Slides;
       int count=slides.Count;
       int index=position==0?(int)view.View.Slide.SlideIndex:position;
@@ -30,10 +32,19 @@ internal sealed record SlideAnchor(Destination After,int Length,int NextId)
 
 internal sealed record SlideReview(SlideAnchor Anchor,Draft Draft,Design Style,long Until)
 {
+  // The right to insert stays with the original review across parking,
+  // restoring and replacing the card. Redisplay cannot renew an approval.
+  private int approval;
+  internal bool Pending=>Volatile.Read(ref approval)==0;
+  internal bool Claim()=>Interlocked.CompareExchange(ref approval,1,0)==0;
+  internal bool Consume()=>Interlocked.CompareExchange(ref approval,2,1)==1;
+  internal static WorkItem Source(ParallelPlan plan) => plan.Current.Pages!=null ? plan.Current :
+    plan.Items.FirstOrDefault(x=>x.Pages!=null)??throw new InvalidOperationException("Keine Folien");
+
   internal static Draft Prepare(ParallelPlan plan)
   {
-    var item=plan.Current.Pages!=null?plan.Current:plan.Items.FirstOrDefault(x=>x.Pages!=null);
-    if(item?.Pages is not {Length:>0 and <=6} pages)throw new InvalidOperationException("Keine Folien");
+    var item=Source(plan);
+    if(item.Pages is not {Length:>0 and <=6} pages)throw new InvalidOperationException("Keine Folien");
     // Make the preview independent of subsequent tab changes or late model answers.
     var copy=pages.Select(p=>p with { Points=[..p.Points] }).ToList();
     if(!string.IsNullOrWhiteSpace(plan.Note))
@@ -55,30 +66,41 @@ internal sealed class SlidePlacement(Func<long>? clock=null)
   private readonly Func<long> time=clock??(()=>Environment.TickCount64);
   private long generation;
   private SlideReview? current;
-  private int approval;
   internal long Reset()
   {
     current=null;
-    Interlocked.Exchange(ref approval,0);
     return Interlocked.Increment(ref generation);
   }
   internal bool Active(long id)=>id==Interlocked.Read(ref generation);
   internal SlideReview? Show(long id,SlideAnchor anchor,Draft draft,Design style)
   {
-    if(!Active(id) || current!=null)return null;
-    return current=new(anchor,draft,style,time()+120000);
+    var review=new SlideReview(anchor,draft,style,time()+120000);
+    return Restore(id,review)?review:null;
+  }
+  internal bool Restore(long id,SlideReview review)
+  {
+    if(!Active(id) || current!=null || !review.Pending || time()>=review.Until)return false;
+    current=review;
+    return true;
   }
   internal bool Claim(long id,SlideReview review)
   {
-    return Active(id) && ReferenceEquals(current,review) && time()<review.Until &&
-      Interlocked.CompareExchange(ref approval,1,0)==0;
+    return Active(id) && ReferenceEquals(current,review) && time()<review.Until && review.Claim();
   }
   internal void Insert(long id,SlideReview review,Func<bool> focused)
   {
-    bool Valid()=>Active(id) && focused();
-    if(!Valid() || !ReferenceEquals(review,current) || time()>=review.Until ||
-       Interlocked.CompareExchange(ref approval,2,1)!=1)
+    bool Live()=>Active(id) && ReferenceEquals(review,current) && time()<review.Until;
+    bool Valid()=>Live() && focused() && Live();
+    if(!Live() || !review.Consume() || !Valid())
       throw new InvalidOperationException("Freigabe fehlt");
     Storyboard.InsertAnchored(review,Valid);
+  }
+
+  internal bool InsertBeside(long id,SlideReview review,ForegroundPartner front,Func<bool> active)
+  {
+    if(review.Anchor.After.Window.App!="POWERPNT")throw new InvalidOperationException();
+    bool Current()=>active() && front.Current("POWERPNT");
+    Insert(id,review,Current);
+    return Active(id) && Current();
   }
 }

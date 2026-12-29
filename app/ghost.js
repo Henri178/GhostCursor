@@ -146,6 +146,15 @@ function slideDirection(text) {
     .replace(/[.!?]+$/, "");
   const local = phrase.match(/^ghost(?:cursor)?[ ,]+(?:bitte )?(.+)$/u)?.[1];
   if (local) {
+    const grid = local.match(
+      /^(?:doch )?(?:(?:die )?tabelle in excel|excel[- ]bereich)\b(.*)$/u,
+    );
+    if (grid)
+      return /^ (?:hier(?: einfügen)?|prüfen|vormerken|einfügen)$/u.test(
+        grid[1],
+      )
+        ? "excel-table"
+        : -2;
     if (/^auftrag (?:stoppen|abbrechen|verwerfen)$/.test(local)) return -1;
     const job = local.match(
       /^(?:(?:zeig(?:e)? mir|wechsle zu) )?auftrag (\S+)$/u,
@@ -184,7 +193,7 @@ function slideDirection(text) {
       )
     )
       return "stop-search";
-    if (local === "ziel parken") return "park";
+    if (local === "ziel parken" || local === "zielparken") return "park";
     if (local === "ziel wieder anzeigen") return "resume";
     if (
       /^(?:zeig(?:e)? mir (?:auftrag|den bericht|die (?:mail|folien))|wechsle zu auftrag|(?:doch )?lieber als|stopp(?:e)? die recherche|recherche|ziel|auftrag \d|auftrag (?:eins|zwei|drei|vier))/.test(
@@ -557,7 +566,7 @@ function ghostHost(
       if (
         !active ||
         !child?.stdin.writable ||
-        !["word", "excel"].includes(target)
+        !["word", "excel", "excel-table"].includes(target)
       )
         return false;
       publish({ kind: "textReview", version, target });

@@ -26,13 +26,15 @@ internal static class BrowserOffice
   {
     var path=Path.GetFullPath(directory);
     Require(!path.StartsWith(@"\\") && !File.Exists(path) && !Directory.Exists(path) &&
-      !Process.GetProcessesByName("WINWORD").Any(),"A new local test directory and unused Word are required");
+      !Process.GetProcessesByName("WINWORD").Any() && !Process.GetProcessesByName("POWERPNT").Any(),
+      "A new local directory and unused Word and PowerPoint are required");
     Directory.CreateDirectory(path);
     var previous=Process.GetProcessesByName("EXCEL").Select(p=>p.Id).ToHashSet();
     dynamic excel=suite.Open("Excel");
     GetWindowThreadProcessId((nint)(int)excel.Hwnd,out int pid);
     Require(pid>0 && !previous.Contains(pid) && (int)excel.Workbooks.Count==0,"Test Excel not isolated");
-    dynamic? book=null,word=null,doc=null;
+    dynamic? book=null,word=null,doc=null,deck=null;
+    string slides=Path.Combine(path,"Jahresrunde.pptx");
     const string heading="Jahresvergleich Testpark", note="Eigene Notiz bleibt erhalten.";
     string expected=heading+"\r\r"+note+"\r";
     string workbook=Path.Combine(path,"Testpark.xlsx"), report=Path.Combine(path,"Ergebnis.docx");
@@ -64,6 +66,9 @@ internal static class BrowserOffice
       var status=new TextReview(OfficeText.Capture(xl),"Jahresbericht vorbereitet",until);
       sheet.Range["F4"].Select();
       var collision=new TextReview(OfficeText.Capture(xl),"Vorschlag für das Team",until);
+      sheet.Range["J2:L5"].Select();
+      var table=ExcelTable.Prepare(input.Data!);
+      var rows=new TextReview(OfficeText.Capture(xl,table),table.Body,until);
       sheet.Range["F2"].Select();
       sheet.Range["F4"].Value2="Bereits selbst ausgefüllt";
       book.Save();
@@ -85,6 +90,21 @@ internal static class BrowserOffice
       app.Selection.Collapse(1);
       int caret=(int)app.Selection.Start;
       Require((string)doc.Content.Text==expected && (string)doc.FullName==report,"Unexpected Word draft");
+      Require(!Process.GetProcessesByName("POWERPNT").Any(),"PowerPoint became busy");
+      dynamic power=suite.Open("PowerPoint");
+      Require((int)power.Presentations.Count==0,"Test PowerPoint not isolated");
+      deck=power.Presentations.Add(-1);
+      deck.Slides.Add(1,12);
+      int finalSlide=(int)deck.Slides.Add(2,12).SlideID;
+      deck.Windows[1].View.GotoSlide(2);
+      deck.SaveAs(slides);
+      var window=OfficeWindow.Inspect(Process.GetProcessesByName("POWERPNT").Single().MainWindowHandle)!;
+      var placement=new SlidePlacement();
+      var draft=SlideReview.Prepare(plan);
+      var token=placement.Reset();
+      var held=placement.Show(token,SlideAnchor.Capture(window,1),draft,Design.Default)!;
+      token=placement.Reset();
+      Require(draft.Pages?.Length==3 && held.Anchor.After.Document==slides,"Unexpected PowerPoint draft");
       Signal("ready");
       if(!int.TryParse(Console.ReadLine(),out int browserPid) || browserPid<=0)return 2;
       var handle=OfficeWindow.GetForegroundWindow();
@@ -100,7 +120,7 @@ internal static class BrowserOffice
       Require(beside.Window.Tool==Tool.Browser && beside.Office==null && beside.Window.Pid==browserPid,
         "Expected Chromium identity");
       var stale=beside with { Window=beside.Window with { Born=beside.Window.Born-1 } };
-      Require(!stale.Current("WINWORD") && !stale.Current("EXCEL"),"Reused native window accepted");
+      Require(!stale.Current("WINWORD") && !stale.Current("EXCEL") && !stale.Current("POWERPNT"),"Reused native window accepted");
       var clipboard=GetClipboardSequenceNumber();
       using(var monitor=new FieldSlides.Monitor(handle))
       {
@@ -132,6 +152,24 @@ internal static class BrowserOffice
         try { collision.CommitBeside(beside,()=>monitor.Switches==0); }
         catch(InvalidOperationException){blocked=true;}
         Require(blocked && (string)sheet.Range["F4"].Value2=="Bereits selbst ausgefüllt","Overwrote concurrent edit");
+        Apply(rows,"table");
+        Require((string)excel.Selection.Address=="$F$2" && table.Matches((object)sheet.Range["J2:L5"].Value2),
+          "Excel table or selection differs");
+        Require(placement.Restore(token,held) && placement.Claim(token,held),"Cannot resume slide preview");
+        int interleaved=0;
+        bool Working()
+        {
+          if(monitor.Switches!=0 || !beside.Current("POWERPNT"))return false;
+          if(interleaved<3 && (int)deck.Slides.Count==3+interleaved)
+          {
+            Signal("during-slides-"+interleaved);
+            if(Console.ReadLine()!="continue-slides-"+interleaved)return false;
+            interleaved++;
+          }
+          return monitor.Switches==0;
+        }
+        Require(placement.InsertBeside(token,held,beside,Working) && interleaved==3 &&
+          (int)deck.Windows[1].View.Slide.SlideID==finalSlide,"PowerPoint changed the working position");
         Require(monitor.Switches==0 && OfficeWindow.GetForegroundWindow()==handle &&
           GetClipboardSequenceNumber()==clipboard,"Focus or clipboard changed");
         Signal("written");
@@ -140,12 +178,21 @@ internal static class BrowserOffice
       }
       doc.Save();
       book.Save();
+      deck.Save();
+      deck.Close();deck=null;
       doc.Close(0);doc=null;
       book.Close(false);book=null;
       doc=app.Documents.Open(report);
       book=excel.Workbooks.Open(workbook);
       dynamic saved=book.Worksheets[1];
+      deck=power.Presentations.Open(slides,-1,0,0);
+      Require((int)deck.Slides.Count==5 && (int)deck.Slides[5].SlideID==finalSlide &&
+        (string)deck.Slides[2].Shapes["GC Wert 1"].TextFrame.TextRange.Text=="+19,0 MWh" &&
+        (string)deck.Slides[3].Shapes["GC Wert 1"].TextFrame.TextRange.Text=="30" &&
+        (string)deck.Slides[4].Shapes["GC Wert 1"].TextFrame.TextRange.Text=="49",
+        "Reopened presentation differs from reviewed comparison");
       Require((string)doc.Content.Text==expected && (string)saved.Range["F2"].Value2==note &&
+        table.Matches((object)saved.Range["J2:L5"].Value2) && saved.Range["J2:L5"].HasFormula is false &&
         (string)saved.Range["F3"].Value2=="Jahresbericht vorbereitet" &&
         (string)saved.Range["F4"].Value2=="Bereits selbst ausgefüllt","Reopened results differ");
       Signal("verified");
@@ -153,6 +200,11 @@ internal static class BrowserOffice
     }
     finally
     {
+      if(deck is {} ownDeck && (string)ownDeck.FullName==slides)
+      {
+        ownDeck.Saved=-1;
+        ownDeck.Close();
+      }
       try
       {
         if(doc is {} own && (string)own.FullName==report && (string)own.Content.Text==expected && (bool)own.Saved)

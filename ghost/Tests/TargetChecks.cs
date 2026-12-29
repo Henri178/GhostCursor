@@ -18,6 +18,27 @@ internal static class TargetChecks
     }
     try
     {
+      var source=new Selection(["001","Süd"],["2025"],new double[,]{{-12.5},{34}},false,false,"A1:B3");
+      var table=ExcelTable.Prepare(source);
+      var cells=table.Cells();
+      source.Values[1,0]=99;
+      cells[0,0]="Änderung";
+      check(table.Body=="Kategorie\t2025\n001\t-12,5\nSüd\t34" &&
+        (string)table.Cells()[0,0]=="'Kategorie" && (string)table.Cells()[1,0]=="'001" &&
+        (double)table.Cells()[2,1]==34 && table.Matches(new object[,]{{"Kategorie","2025"},{"001",-12.5},{"Süd",34d}}),
+        "Unabhängige Tabellenvorschau mit wörtlichen Beschriftungen und echten Zahlen");
+      check(!table.Matches(new object[,]{{"Kategorie","2025"},{"001","-12,5"},{"Süd",34d}}) &&
+        !table.Matches(new object[,]{{"Kategorie","2025"},{"001",-12.5},{"Süd",99d}}),
+        "Tabellenprüfung erkennt Text statt Zahl und geänderte Innenwerte");
+      foreach(string bad in new[]{" =A1","@SUM(A1)","+1","-2","'Text","Neu\nZeile","\u200b=1","B\tC"})
+        Reject(()=>ExcelTable.Prepare(source with { Labels=["Nord",bad] }),"Unsichere Tabellenbeschriftung verworfen");
+      Reject(()=>ExcelTable.Prepare(source with { Keys=["A","B"] }),"Fehlende Tabellenspalte");
+      Reject(()=>ExcelTable.Prepare(source with { Values=new double[,]{{1},{double.NaN}} }),"Ungültige Zahl in der Tabelle");
+      var rate=ExcelTable.Prepare(source with { Percent=true,Values=new double[,]{{.174},{.21}} });
+      check(rate.Body.Contains("17,4 %") && rate.NumberFormat("0.0%") && !rate.NumberFormat("0%") &&
+        rate.NumberFormat("0,0%",",") && !rate.NumberFormat("0.0%",",") && !rate.NumberFormat("#.#00%",",") &&
+        !rate.NumberFormat("General") && !table.NumberFormat("0.0%") && !table.NumberFormat("@") &&
+        (double)rate.Cells()[1,1]==.174,"Prozentanzeige und gespeicherter Bruch stimmen überein");
       var target=new EditorFile(file);
       var expired=new TextReview(target,body,Environment.TickCount64);
       check(!expired.Claim(),"Abgelaufene Textfreigabe");
@@ -37,8 +58,11 @@ internal static class TargetChecks
         !ForegroundPartner.Supported(Tool.Browser,"#32770") &&
         !ForegroundPartner.Supported(Tool.Word,"XLMAIN"),"Fremde Fenster, falsche Klassen und Dialoge abgewiesen");
       var browser=new ForegroundPartner(new(0,0,0,Tool.Browser),"Chrome_WidgetWin_1",null);
-      check(browser.Allows("WINWORD") && browser.Allows("EXCEL") && !browser.Allows(null) &&
-        !browser.Allows("POWERPNT") && !browser.Current("WINWORD"),"Nur Word oder Excel mit erneut geprüftem Vordergrund");
+      check(browser.Allows("WINWORD") && browser.Allows("EXCEL") && browser.Allows("POWERPNT") &&
+        !browser.Allows(null) && !browser.Allows("OUTLOOK") && !browser.Current("WINWORD") &&
+        !browser.Current("POWERPNT"),"Nebenbei nur mit erneut geprüftem Vordergrund und unterstütztem Office-Ziel");
+      var power=new ForegroundPartner(new(0,0,0,Tool.Slides),"PPTFrameClass",new(0,0,0,"POWERPNT",""));
+      check(!power.Allows("POWERPNT") && power.Allows("EXCEL"),"Kein PowerPoint-Hintergrundauftrag bei aktivem PowerPoint");
       var disk=new TextReview(target,body,Environment.TickCount64+10000);
       check(disk.Claim(),"Einmalige Dateifreigabe für Grenztest");
       Reject(()=>disk.CommitBeside(browser,()=>true),"Hintergrundfunktion erteilt keine Dateifreigabe");

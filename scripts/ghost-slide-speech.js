@@ -42,6 +42,10 @@ const samples = [
   ["Zeig mir bitte die Mail aus Auftrag drei.", undefined],
   ["Die letzte Recherche bleibt unverändert.", undefined],
   ["Der nächste Auftrag kommt morgen.", undefined],
+  ["Ghost, bitte die Tabelle in Excel hier einfügen.", "excel-table"],
+  ["Ghost, Ziel parken.", "park"],
+  ["Ghost, Ziel wieder anzeigen.", "resume"],
+  ["Die Tabelle in Excel hier einfügen.", undefined],
 ];
 
 async function main() {
@@ -95,10 +99,10 @@ async function main() {
       else if (actual !== undefined) throw Error("Unexpected direction");
     }
     console.log(
-      "Ghost / Ghost Cursor / controls / text / jobs / drafts / navigation / controls (each of 4)",
+      "Ghost / Ghost Cursor / controls / text / jobs / drafts / navigation / controls / Office reviews (each of 4)",
       scores,
     );
-    assert.deepEqual(scores, Array(8).fill(4));
+    assert.deepEqual(scores, Array(9).fill(4));
   } finally {
     usePackagedWhisper(null);
     server.close();

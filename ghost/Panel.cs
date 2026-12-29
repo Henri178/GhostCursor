@@ -344,15 +344,19 @@ internal sealed partial class Panel
     demo.Studio(session,"KI arbeitet im Hintergrund …");
     demo.Export("../work/ghost-parallel.png");
     var review=new SlideReview(new(dest with {Document="Energiebericht.pptx"},20,9),SlideReview.Prepare(session),session.Input.Style,120000);
-    demo.ReviewPlacement(review,()=>{},()=>{});
+    demo.ReviewPlacement(review,()=>{},()=>{},()=>{},_=>{});
     demo.Export("../work/ghost-einfuegen.png");
     var annual=Selection.Read(new object[,]{{"Testpark","2024 · MWh","2025 · MWh"},
-      {"Nord",30d,44d},{"Süd",52d,48d},{"West",17d,20d}},"A1:C4")!;
+      {"Nord",30d,49d},{"Süd",52d,48d},{"West",17d,20d}},"A1:C4")!;
     var compared=ParallelPlan.Prepare(WorkInput.FromOffice(annual,Design.Default)!,default);
     compared.Follow(Tool.Slides);
     demo.ReviewPlacement(new(new(dest with {Document="Testpark.pptx"},4,9),SlideReview.Prepare(compared),
-      Design.Default,Environment.TickCount64+120000),()=>{},()=>{});
+      Design.Default,Environment.TickCount64+120000),()=>{},()=>{},()=>{},_=>{});
     demo.Export("../work/ghost-vergleich.png");
+    var table=ExcelTable.Prepare(annual);
+    demo.ReviewOutput("Excel · Testpark.xlsx · Messreihe · J2:L5","12 Zellen füllen",
+      table.Body,table,"EXCEL",()=>{},()=>{},()=>{},_=>{});
+    demo.Export("../work/ghost-tabelle.png");
     demo.Offer(new(fake, dest, new Intent().Rank(x), Preview.Prepare(x, Idea.Line)));
     demo.Export("../work/ghost-line.png");
     demo.Offer(new(fake with { Data = y }, dest, new Intent().Rank(y)));

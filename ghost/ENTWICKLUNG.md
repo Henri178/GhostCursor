@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.14 für Windows
+# GhostCursor 0.6.0-preview.15 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -108,20 +108,33 @@ Ein bereits festgehaltener Auftrag bleibt eine Kopie. Weitere Änderungen in Exc
 
 ### Im anderen Programm weiterschreiben
 
-Wenn du die Einfügestelle in Word oder Excel geprüft hast, wähle im selben Dokument einen anderen Absatz oder eine andere Zelle. Du kannst in einer anderen Office-App, einem Browser oder einem Texteditor weiterarbeiten. Ist etwa Chrome vorn, schreibt **Nebenbei in Excel** den geprüften Text in die vorgemerkte Zelle. **Nebenbei in Word** ergänzt einen vorgemerkten Absatz. Das andere Fenster muss während des Vorgangs vorn bleiben. Für diese Richtung brauchst du keine Browser-Erweiterung.
+Wenn du die Einfügestelle in Word oder Excel geprüft hast, wähle im selben Dokument einen anderen Absatz oder eine andere Zelle. Du kannst in einer anderen Office-App, einem Browser oder einem Texteditor weiterarbeiten. Ist etwa Chrome vorn, schreibt **Nebenbei in Excel** den Text in eine einzelne Zelle oder die Tabelle in einen geprüften Bereich. **Nebenbei in Word** ergänzt einen vorgemerkten Absatz. Bei **Nebenbei in PowerPoint** darfst du in Excel, Word, im Browser oder im Texteditor weiterarbeiten. Das andere Fenster muss während des Vorgangs vorn bleiben. Für diese Richtung brauchst du keine Browser-Erweiterung.
 
 GhostCursor erkennt die Hauptfenster von Word, PowerPoint, Excel, Chrome, Edge, Brave, Vivaldi, Firefox, VS Code, VSCodium, Editor und Notepad++ anhand des Prozesses und der Fensterklasse. Mit Chromium und Excel wurde der Ablauf unter Windows praktisch geprüft. Einzelne Fenster oder Dialoge können die Prüfung verhindern. Bei einem Konflikt kontrolliere beide Fenster vor einem neuen Versuch.
 
-Mit **Ziel parken** kannst du pro Auftrag eine Word- oder Excel-Stelle zurückstellen. **Ziel wieder anzeigen** zeigt den vorgemerkten Text erneut. Die zwei Minuten beginnen bei der ursprünglichen Zielwahl. Ändert sich dein Beitrag oder der bearbeitete Text, wähle das Ziel erneut. Eine neue Textzielprüfung für diesen Auftrag ersetzt die bisherige Stelle. **Ziel verwerfen** lässt den Entwurf stehen.
+Mit **Ziel parken** kannst du pro Auftrag eine Stelle in Word, Excel oder PowerPoint zurückstellen. **Ziel wieder anzeigen** zeigt die vorgemerkte Ausgabe erneut. Die zwei Minuten beginnen bei der ursprünglichen Zielwahl. Ändert sich dein Beitrag oder der bearbeitete Text, wähle das Ziel erneut. Eine neue Zielprüfung für diesen Auftrag ersetzt die bisherige Stelle. **Ziel verwerfen** lässt den Entwurf stehen.
 
-Die Befehle funktionieren in der Leiste und bei erkannten lokalen Sprachbefehlen. „Ghost, zeig mir Auftrag zwei“, „Ghost, lieber als E-Mail“, „Ghost, zeig mir den Bericht“ und „Ghost, zeig mir die Folien“ wechseln zu vorhandenen Entwürfen. Mit „Ghost, Ziel parken“ und „Ghost, Ziel wieder anzeigen“ wechselst du zwischen Textvorschau und Auftrag. „Ghost, stopp die Recherche“ beendet die Suche des aktuellen Auftrags. Zur Freigabe musst du die Vorschau selbst bestätigen.
+Die Befehle funktionieren in der Leiste und bei erkannten lokalen Sprachbefehlen. „Ghost, zeig mir Auftrag zwei“, „Ghost, lieber als E-Mail“, „Ghost, zeig mir den Bericht“ und „Ghost, zeig mir die Folien“ wechseln zu vorhandenen Entwürfen. Mit „Ghost, Ziel parken“ und „Ghost, Ziel wieder anzeigen“ wechselst du zwischen Vorschau und Auftrag. „Ghost, stopp die Recherche“ beendet die Suche des aktuellen Auftrags. Zur Freigabe musst du die Vorschau selbst bestätigen.
+
+### Eine Tabelle nebenbei in Excel eintragen
+
+„Ghost, bitte die Tabelle in Excel hier einfügen“ öffnet die Bereichsvorschau zur Zahlentabelle des aktuellen Auftrags. Das funktioniert auch, wenn der Mailentwurf angezeigt wird. „Ghost, zeig mir die Tabelle“ wechselt nur die Ansicht. Zum Schreiben brauchst du immer die Freigabe in der Vorschau.
+
+1. Halte in **Parallel** eine Zahlentabelle fest und öffne **Tabelle**. Die Schaltfläche nennt die Größe mit Überschriften. Bei drei Standorten und zwei Jahren sind es vier Zeilen und drei Spalten.
+2. Markiere auf dem Zielblatt genau so viele zusammenhängende leere Zellen, etwa **J2 bis L5**. Wähle **Ziel prüfen · Excel 4 × 3** oder nutze **Ghost Excel hier**. Prüfe Dateiname, Blatt, Bereich und Zahlen.
+3. Klicke im Zielblatt außerhalb des Bereichs. Wechsle etwa zu PowerPoint und wähle **Nebenbei in Excel**. Bleibst du in Excel, wähle **12 Zellen füllen**. Du kannst die Vorschau vorher parken.
+4. Eine inzwischen belegte Zelle sperrt den gesamten Eintrag. Kontrolliere bei einer unbestätigten Übergabe das Ergebnis in Excel, bevor du es erneut versuchst.
+
+Die Übernahme schreibt die Beschriftungen als Text und die Werte als Zahlen mit bis zu 15 signifikanten Stellen. Sie übernimmt keine Formeln oder Formatierungen. Nutze das Format **Standard** oder bei Prozentdaten ein einheitliches Prozentformat mit null bis vier passenden Nachkommastellen im Zahlenbereich. Trage freie Beiträge separat ein. Maximal 41 Zeilen einschließlich Kopfzeile, sechs Spalten und 4.000 Zeichen sind möglich.
+
+Verwende ein einfaches Blatt ohne strukturierte Excel-Tabellen, Pivot- oder Abfragetabellen. Ausgeblendete oder verbundene Zellen, Notizen, Kommentare und Eingaberegeln sperren die Übernahme. Die Zielprüfung benötigt eine Excel-Version mit Unterstützung für moderne Kommentare.
 
 ### Excel, Word und mehrere Aufträge
 
 1. Markiere in Excel eine zusammenhängende Tabelle mit Beschriftungen und Zahlen. Öffne **Parallel → Bericht**. Du kannst zwischen Tabelle, Bericht, Folien und Mail wechseln. Die Daten entsprechen dem Zeitpunkt der Auswahl.
 2. Setze den Cursor in einen leeren Absatz im Haupttext von Word. Wähle **Textziel prüfen** oder sage **Ghost Word hier**. Ist bei einem Excel-Auftrag die Tabelle oder die Folienserie sichtbar, schlägt der Sprachbefehl den Bericht vor. Bei einem Textentwurf bleiben die sichtbare Fassung und auch ausdrücklich gewählte Fundstellen erhalten. Prüfe Dokument und Text.
 3. Schreibe im selben Dokument in einem anderen Absatz weiter. Klicke innerhalb von zwei Minuten auf **Absatz ergänzen**. Ein aktiver, belegter, geschützter oder ausgeblendeter Absatz stoppt den Vorgang. Tabellen und die Änderungsverfolgung werden hier nicht unterstützt.
-4. In Excel wählst du eine einzelne leere, sichtbare Standard- oder Textzelle außerhalb einer Tabelle. Nutze **Textziel prüfen** oder **Ghost Excel hier** und wechsle im selben Blatt in eine andere Zelle. Wähle nur ein Arbeitsblatt aus. Erst **Zelle füllen** schreibt den Text. Der gesamte Text landet in einer einzigen Zelle. Du kannst die Spaltenbreite und den Zeilenumbruch danach selbst einstellen.
+4. Für einen Bericht oder anderen Text wählst du in Excel eine einzelne leere, sichtbare Standard- oder Textzelle außerhalb einer Tabelle. Nutze **Textziel prüfen** oder **Ghost Excel hier** und wechsle im selben Blatt in eine andere Zelle. Wähle nur ein Arbeitsblatt aus. Erst **Zelle füllen** schreibt den Text. Der gesamte Text landet in einer einzigen Zelle. Du kannst die Spaltenbreite und den Zeilenumbruch danach selbst einstellen.
 5. Mit **Ghost Vorschau abbrechen** verwirfst du die aktuelle Einfügestelle. Eine neue Vorschau ersetzt die vorherige. Bei einem Konflikt prüfe das Dokument vor einem neuen Versuch. Die Prüfungen und der einzelne Office-Schreibzugriff sind getrennte Schritte. Gleichzeitige Änderungen im letzten Augenblick können unentdeckt bleiben.
 
 Über **Im Hintergrund** und **+** bei einer weiteren erkannten Auswahl hältst du bis zu vier Aufträge offen. Die Schaltflächen oben wechseln den Auftrag. Jeder hat seinen eigenen Beitrag und eigene Fundstellen. **Löschen** zweimal entfernt den gewählten Auftrag, **Pause** verwirft alle. Eine Modellanfrage und eine sichtbare Einfügevorschau sind jeweils zur selben Zeit möglich. Bei aktiviertem Lernen merkt sich das aktuelle Projekt die verwendeten Ausgabearten als lokale Zähler. Bei Excel unterscheidet es Zeitreihen und Kategorien mit einer oder mehreren Datenreihen. Nach zwei gleichartigen Ausgaben kann die häufigste Variante vorausgewählt werden.

@@ -35,5 +35,27 @@ internal static class PlacementChecks
     var late=state.Show(id,anchor,draft,Design.Default)!;
     time+=120000;
     check(!state.Claim(id,late),"Abgelaufene Einfügestelle erfordert erneute Prüfung");
+    check(!state.Restore(state.Reset(),late),"Parken verlängert keine abgelaufene Folienfreigabe");
+    id=state.Reset();
+    var parked=state.Show(id,anchor,draft,Design.Default)!;
+    var restored=state.Reset();
+    time+=119999;
+    check(state.Restore(restored,parked) && !state.Claim(id,parked) && state.Claim(restored,parked),
+      "Geparkte Folien nur über die aktuelle Vorschau freigeben");
+    bool expired=false;
+    try { state.Insert(restored,parked,()=>{time++;return true;}); }
+    catch(InvalidOperationException){ expired=true; }
+    check(expired && !state.Restore(state.Reset(),parked),"Frist während der letzten Vordergrundprüfung abgelaufen");
+    id=state.Reset();
+    var used=state.Show(id,anchor,draft,Design.Default)!;
+    check(state.Claim(id,used) && !state.Restore(state.Reset(),used),
+      "Einmal bestätigte Folien lassen sich nicht erneut parken");
+    var reservation=new ParkedSlides(source,new(anchor,draft,Design.Default,Environment.TickCount64+60000),
+      plan,plan.Edition(source));
+    check(reservation.Current(plan) && reservation.Label.Contains("nach Folie 2") &&
+      !reservation.Current(ParallelChecks.Demo()),"Folienziel an Auftrag und Anker gebunden");
+    plan.Note="Spätere Ergänzung";
+    plan.Note="Nicht bestätigt";
+    check(!reservation.Current(plan),"Zurücksetzen einer Notiz erneuert kein geparktes Folienziel");
   }
 }

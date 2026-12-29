@@ -78,6 +78,36 @@ internal static class FieldText
       free.Insert(report,()=>true);
       Check((string)excel.Selection.Address=="$B$3" && (string)sheet.Range["C8"].Value2==report,
         "Freie Nachbarzelle bei unveränderter Arbeitsposition");
+      var table=ExcelTable.Prepare(Selection.Read((object[,])sheet.Range["A1:B4"].Value2,"A1:B4")!);
+      OfficeText Area(string address)
+      {
+        sheet.Range[address].Select();
+        var target=OfficeText.Capture(xl,table);
+        sheet.Range["B3"].Select();
+        return target;
+      }
+      int steps=0;
+      Area("F2:G5").Insert(table.Body,()=>{steps++;return true;});
+      void LastCheck(string address,Action change,Func<bool> intact,string label)
+      {
+        int checks=0;
+        var target=Area(address);
+        bool refused=Refused(()=>target.Insert(table.Body,()=>
+        {
+          if(++checks==steps)change();
+          return true;
+        }));
+        Check(steps>1 && checks==steps && refused && intact(),label);
+      }
+      LastCheck("I2:J5",()=>sheet.Range["J3"].Validation.Add(0),
+        ()=>table.Empty((object)sheet.Range["I2:J5"].Value2),"Späte Datenregel sperrt die ganze Tabelle");
+      LastCheck("L2:M5",()=>sheet.Range["L2"].AddComment("Eigene Überschrift folgt"),
+        ()=>table.Empty((object)sheet.Range["L2:M5"].Value2),"Späte Kopfnotiz sperrt die ganze Tabelle");
+      LastCheck("O2:P5",()=>sheet.Range["P4"].Value2="Redaktion",
+        ()=>(string)sheet.Range["P4"].Value2=="Redaktion" && sheet.Range["O2"].Value2==null &&
+          sheet.Range["P5"].Value2==null,"Späte Korrektur sperrt die ganze Tabelle");
+      LastCheck("R2:S5",()=>sheet.Range["S4"].NumberFormat="@",
+        ()=>table.Empty((object)sheet.Range["R2:S5"].Value2),"Später Formatwechsel sperrt die ganze Tabelle");
       book.Save();
       book.Close(false);book=null;
       book=excel.Workbooks.Open(FileAt("Prüfliste.xlsx"));

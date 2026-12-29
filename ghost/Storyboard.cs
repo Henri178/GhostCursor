@@ -170,7 +170,8 @@ internal static class Storyboard
             (int)presentation.ReadOnly != 0) throw new InvalidOperationException("Ziel geändert");
         // Validate the active slide until the first write. Thereafter the
         // approved anchor and inserted slide IDs determine the destination.
-        if(anchor!=null && (original!=anchor.Length || anchor.NextId!=0 &&
+        if(anchor!=null && ((int)presentation.Windows.Count!=1 || (int)view.Application.SlideShowWindows.Count!=0 ||
+           original!=anchor.Length || anchor.NextId!=0 &&
            (int)slides[dest.Index+added.Count+1].SlideID!=anchor.NextId))
           throw new InvalidOperationException("Einfügestelle verschoben");
         if(anchor==null && added.Count==0 && (int)view.View.Slide.SlideID!=dest.Id)
@@ -178,6 +179,7 @@ internal static class Storyboard
         for(int i=0;i<added.Count;i++)
           if((int)slides[dest.Index+i+1].SlideID!=(int)((dynamic)added[i]).SlideID || !Untouched(added[i],detailed))
             throw new InvalidOperationException("Folie geändert oder übernommen");
+        if(!valid())throw new InvalidOperationException("Freigabe abgelaufen");
       }
       if (!Matches()) throw new InvalidOperationException();
       foreach (var page in pages)
@@ -226,7 +228,8 @@ internal static class Storyboard
           }
           frame.MarginLeft = frame.MarginTop = frame.MarginRight = frame.MarginBottom = 0f;
           dynamic range = frame.TextRange;
-          if((string)range.Text!="")throw new InvalidOperationException("Textfeld belegt");
+          if(!valid() || (int)view.View.Slide.SlideID==(int)slide.SlideID || (string)range.Text!="")
+            throw new InvalidOperationException("Textfeld belegt");
           range.InsertAfter(value);
           range=frame.TextRange;
           range.Font.Name = bold ? titleFont : bodyFont;

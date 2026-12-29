@@ -82,7 +82,7 @@ internal sealed partial class Card
     if(job?.Parked is {} pending)
     {
       parked=new StackPanel();
-      parked.Children.Add(Label(pending.Review.Label,13,secondary));
+      parked.Children.Add(Label(pending.Label,13,secondary));
       var row=new WrapPanel {Margin=new(0,4,0,9)};
       row.Children.Add(Btn("Ziel wieder anzeigen",()=>ParallelCommand?.Invoke("resume")));
       row.Children.Add(Btn("Ziel verwerfen",()=>ParallelCommand?.Invoke("unpark")));
@@ -94,7 +94,7 @@ internal sealed partial class Card
       if(job?.Parked is not {} held || held.Current(plan))return;
       job.Parked=null;
       if(parked!=null)parked.Visibility=Visibility.Collapsed;
-      job.Status="Text geändert · Ziel erneut prüfen";
+      job.Status="Entwurf geändert · Ziel erneut prüfen";
       if(parallelMessage!=null)parallelMessage.Text=job.Status;
     }
     var tabs=new WrapPanel();
@@ -132,11 +132,15 @@ internal sealed partial class Card
         MaxHeight=182,MinHeight=80};
       AutomationProperties.SetName(preview,"Paralleler Entwurf");
       surface.Children.Add(new Border {Background=Brushes.White,Child=preview,Padding=new(14,11,13,12),CornerRadius=new(13)});
-      var review=slideReview=Btn("Textziel prüfen",()=>ParallelCommand?.Invoke("text"));
+      var caption=itemNow.Data is {} grid ? $"Ziel prüfen · Excel {grid.Count+1} × {grid.Series+1}" : "Textziel prüfen";
+      var review=slideReview=Btn(caption,()=>ParallelCommand?.Invoke("text"));
       review.Focusable=false;
       review.Foreground=ice;
       review.Margin=new(0,6,0,0);
-      review.ToolTip="Leeren Word-Absatz oder Excel-Zelle wählen. Für Mail Outlook öffnen.";
+      review.ToolTip=itemNow.Data is {} data
+        ? $"In Excel {data.Count+1} leere Zeilen mit {data.Series+1} Spalten einschließlich Überschriften markieren. "+
+          (data.Percent?"Zahlenbereich vorher als Prozent mit genügend Nachkommastellen formatieren.":"Zahlenformat Standard verwenden.")
+        : "Leeren Word-Absatz oder Excel-Zelle wählen. Für Mail Outlook öffnen.";
       surface.Children.Add(review);
       if(plan.CanRevise)
       {
@@ -257,58 +261,96 @@ internal sealed partial class Card
   private Action<nint>? sideWrite;
   internal void ClearSideWrite()=>sideWrite=null;
   internal void RefreshSideWrite(nint handle)=>sideWrite?.Invoke(handle);
+  private void SideActions(string app,Action park,Action<ForegroundPartner> beside)
+  {
+    var options=new DockPanel {Margin=new(0,0,0,6)};
+    var hold=Btn("Ziel parken",park);
+    hold.Focusable=false;
+    hold.Margin=new(0,0,6,0);
+    options.Children.Add(hold);
+    ForegroundPartner? other=null;
+    string label=app switch
+    {
+      "WINWORD"=>"Nebenbei in Word",
+      "EXCEL"=>"Nebenbei in Excel",
+      "POWERPNT"=>"Nebenbei in PowerPoint",
+      _=>throw new InvalidOperationException()
+    };
+    var side=Btn(label,()=>
+    {
+      var selected=other;
+      if(selected?.Current(app)==true)beside(selected);
+    });
+    side.Focusable=false;
+    side.ToolTip="Das andere Programm muss beim Einfügen im Vordergrund bleiben.";
+    options.Children.Add(side);
+    sideWrite=handle=>
+    {
+      other=ForegroundPartner.Capture(handle);
+      side.IsEnabled=other?.Allows(app)==true;
+    };
+    sideWrite(OfficeWindow.GetForegroundWindow());
+    root.Children.Add(options);
+  }
+  private Grid TablePreview(ExcelTable table)
+  {
+    var grid=new Grid();
+    for(int col=0;col<table.Columns;col++)
+      grid.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(col==0?1.15:1,GridUnitType.Star)});
+    for(int row=0;row<table.Rows;row++)
+    {
+      grid.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
+      for(int col=0;col<table.Columns;col++)
+      {
+        var value=Label(table.At(row,col),13,null,row==0);
+        value.TextAlignment=col==0?TextAlignment.Left:TextAlignment.Right;
+        var cell=new Border {Padding=new(4,6,4,6),Child=value,
+          Background=row%2==0?new SolidColorBrush(Color.FromRgb(238,244,247)):Brushes.White};
+        Grid.SetRow(cell,row);
+        Grid.SetColumn(cell,col);
+        grid.Children.Add(cell);
+      }
+    }
+    return grid;
+  }
   internal void ReviewText(TextReview review,Action accept,Action discard,Action? park=null,Action<ForegroundPartner>? beside=null)
+    =>ReviewOutput(review.Label,review.Action,review.Body,review.Table,review.OtherApp,accept,discard,park,beside);
+
+  internal void ReviewOutput(string label,string action,string body,ExcelTable? table,string? otherApp,
+    Action accept,Action discard,Action? park,Action<ForegroundPartner>? beside)
   {
     Header(true,studio:true);
     Width=Math.Min(504,SystemParameters.WorkArea.Width-24);
     var content=new StackPanel();
     root.Children.Add(new ScrollViewer {Content=content,MaxHeight=Math.Max(160,SystemParameters.WorkArea.Height-170),
       VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
-    var title=Label(review.Label,16,ice,true);
+    var title=Label(label,16,ice,true);
     title.Margin=new(0,12,0,10);
     content.Children.Add(title);
     content.Children.Add(new Border {Background=Brushes.White,Padding=new(14),CornerRadius=new(13),
-      Child=Label(review.Body,14)});
-    var hint=Label(review.MoveAway?"Wähle im Zieldokument eine andere Stelle. Du kannst dann in einer anderen Office-App, im Browser oder im Texteditor weiterarbeiten. Die Vorschau gilt zwei Minuten.":
+      Child=table!=null?TablePreview(table):Label(body,14)});
+    var hint=Label(table!=null?"Wähle eine Zelle außerhalb des markierten Bereichs. GhostCursor übernimmt die sichtbaren Werte ohne Formeln. Die Vorschau gilt zwei Minuten.":
+      otherApp!=null?"Wähle im Zieldokument eine andere Stelle. Du kannst dann in einer anderen Office-App, im Browser oder im Texteditor weiterarbeiten. Die Vorschau gilt zwei Minuten.":
       "Die Vorschau gilt zwei Minuten.",13,secondary);
     hint.Margin=new(0,9,0,12);
     content.Children.Add(hint);
-    if(park!=null && beside!=null && review.OtherApp is {} app)
-    {
-      var options=new DockPanel {Margin=new(0,0,0,6)};
-      var hold=Btn("Ziel parken",park);
-      hold.Focusable=false;
-      hold.Margin=new(0,0,6,0);
-      options.Children.Add(hold);
-      ForegroundPartner? other=null;
-      var side=Btn(app=="WINWORD"?"Nebenbei in Word":"Nebenbei in Excel",()=>
-      {
-        if(other?.Current(app)==true)beside(other);
-      });
-      side.Focusable=false;
-      side.ToolTip="Das andere Programm muss beim Einfügen im Vordergrund bleiben.";
-      options.Children.Add(side);
-      sideWrite=handle=>
-      {
-        other=ForegroundPartner.Capture(handle);
-        side.IsEnabled=other?.Allows(app)==true;
-      };
-      sideWrite(OfficeWindow.GetForegroundWindow());
-      root.Children.Add(options);
-    }
+    if(park!=null && beside!=null && otherApp is {} app)
+      SideActions(app,park,beside);
     var row=new DockPanel();
     var cancel=Btn("Verwerfen",discard);
     cancel.Margin=new(0,0,6,0);
     row.Children.Add(cancel);
-    var confirm=Btn(review.Action,accept,true);
+    var confirm=Btn(action,accept,true);
     cancel.Focusable=confirm.Focusable=false;
     row.Children.Add(confirm);
     root.Children.Add(row);
   }
 
-  internal void ReviewPlacement(SlideReview review,Action acceptReview,Action discardReview)
+  internal void ReviewPlacement(SlideReview review,Action acceptReview,Action discardReview,
+    Action? park=null,Action<ForegroundPartner>? beside=null)
   {
     Header(true,studio:true);
+    Width=Math.Min(504,SystemParameters.WorkArea.Width-24);
     var dest=review.Anchor.After;
     string file=System.IO.Path.GetFileName(dest.Document);
     if(file.Length>46)file=file[..20]+"…"+file[^23..];
@@ -320,9 +362,10 @@ internal sealed partial class Card
     root.Children.Add(title);
     var pages=review.Draft.Pages!;
     root.Children.Add(PageList(pages));
-    var hint=Label("Du kannst auf einer anderen Folie weiterarbeiten. Diese Stelle bleibt zwei Minuten vorgemerkt.",12,secondary);
+    var hint=Label("Bleibe in PowerPoint oder wechsle zum Weiterarbeiten in eine andere App. Die Frist von zwei Minuten läuft beim Parken weiter.",12,secondary);
     hint.Margin=new(0,8,0,12);
     root.Children.Add(hint);
+    if(park!=null && beside!=null)SideActions("POWERPNT",park,beside);
     var actions=new DockPanel();
     var discard=Btn("Verwerfen",discardReview);
     discard.Focusable=false;
