@@ -1,5 +1,45 @@
 # GhostCursor im Praxistest
 
+## Windows-Vorschau 18 · Das richtige Ziel wieder öffnen
+
+Mit dem [Windows-Stand 835e9d4](https://github.com/Henri178/GhostCursor/commit/835e9d4822b43640683214be9a156ed60f4dc308) lässt sich ein vorgemerktes Ziel im aktuellen Auftrag oder in einem anderen Auftrag aufrufen. Die Leiste öffnet dafür eine Vorschau. Erst die zugehörige Schaltfläche gibt den Schreibvorgang frei. Die ursprüngliche Frist von zwei Minuten läuft weiter.
+
+Vor der Korrektur konnte „Ghost, Auftrag zwei freigeben“ die einzige Vormerkung im ersten Auftrag löschen. Der lokale Befehl wurde abgewiesen, löste dabei aber denselben Abbruch wie eine ausdrückliche Stornierung aus. Der [Praxistest](Tests/FieldReview.cs) prüft nun, dass die Excel-Zelle G7 leer bleibt und die Vorschau weiterhin erreichbar ist. Eine aktive Vorschau oder eine laufende Einfügung kann durch einen abgewiesenen Befehl weiterhin gestoppt werden.
+
+Der vollständige Durchgang mit der Windows-Leiste aus dem Paket bestand 53 Prüfungen. Die Teststeuerung übergab 22 lokale Befehle. Die folgenden Schritte liefen nacheinander mit jeweils eigener Vorschau und Bestätigung.
+
+| Vordergrund | Aufgabe | Ergebnis nach erneutem Öffnen |
+| --- | --- | --- |
+| Word | Excel-Tabelle übertragen | Im zuerst gewählten Bereich J50 bis L56 blieb nur die zwischenzeitliche Notiz in K52. Nach einer neuen Freigabe enthielt J41 bis L47 alle 21 Werte und Beschriftungen aus A5 bis C11. |
+| PowerPoint | Aus Auftrag 2 mit „Ghost, zeig mir das Word-Ziel von Auftrag eins“ zum Bericht wechseln | Der Absatz blieb bis zur Bestätigung leer. Danach standen der Bericht und die Schlussnotiz „Bitte prüfen · Windkraft · Rückfragen“ in der Datei. |
+| Excel | Drei PowerPoint-Folien hinter Folie 2 einfügen | Zwei getrennt freigegebene Einfügungen derselben Serie ergaben insgesamt neun Folien. Die eigene redaktionelle Folie und die Daten des vorhandenen Diagramms blieben erhalten. |
+
+Nachdem das Excel-Ziel verbraucht war, führte „Ghost, zeig mir das Excel-Ziel“ zur Meldung „Kein Excel-Ziel vorgemerkt“. Die verbleibende Folienposition ließ sich separat öffnen. Frühere Durchgänge endeten bei einem Fensterwechsel oder einer ausbleibenden Rückmeldung. Für drei PowerPoint-Folien betrug die Wartezeit im vollständigen Durchgang rund 12,0 Sekunden im aktiven Fenster und rund 10,1 Sekunden im Hintergrund. Damit lag schon die erste Rückmeldung an der alten Grenze von zwölf Sekunden. Die Teststeuerung wartet jetzt bei diesen Folien bis zu 45 Sekunden und bricht bei einer Stoppmeldung ab. Der Klick wird nicht wiederholt.
+
+Mit der Windows-Bibliothek aus dem Paket bestand der [Test mit zwei Fenstern](Tests/FieldWindows.cs) 28 Prüfungen. Während der Einfügung in eine zweite Datei ergänzte die Teststeuerung die erste. In jeder der drei Anwendungen blieben Vordergrund und Zwischenablage erhalten. Eine zweite Ansicht derselben Datei war gesperrt. Ein kurzer Wechsel in die Excel-Zielmappe und zurück stoppte die Freigabe. Die Tabelle blieb leer.
+
+Die [43 Prüfungen in Word und Excel](Tests/FieldText.cs) deckten auch zwei Arbeitsblätter mit derselben Zelladresse, eine neu gesetzte Eingaberegel, eine nachträgliche Formel und einen Stopp während der Kontrolle von 246 Zellen ab. Der Stopp ließ den gesamten Bereich leer. Im Word-Dokument blieben ein beweglicher Absatz, die Arbeitsposition und die zusätzlichen Eingaben erhalten.
+
+Für den [Sprachtest](../scripts/ghost-slide-speech.js) las Microsoft Hedda Desktop 48 kurze Sätze in Dateien. Das lokale Whisper und die Befehlserkennung lieferten bei allen 48 die erwartete Aktion oder blieben bei Kontrollsätzen inaktiv. Einzelne Wörter wurden abweichend transkribiert. Geprüft wurde die Zuordnung des Befehls. Die Tests verwendeten weder ein Mikrofon noch einen externen Dienst.
+
+Der Windows-Testlauf mit der Bibliothek aus dem Paket bestand 442 Prüfungen. Die Testgruppen überschneiden sich. Im JavaScript-Testlauf bestanden 1.373 Tests, drei wurden übersprungen. Ordnerfassung und portable EXE starteten mit jeweils leerem Testprofil und deaktivierten Vorschlägen. Beide beendeten sich über die Leiste. Alle 88 Programmdateien der entpackten EXE entsprachen dem Ordner-Build. Für die lokalen Whisper- und Llama-Dienste wurden geprüfte vorhandene Laufzeiten übernommen. Der vollständige Neubau der Dienste scheiterte auf diesem Rechner an fehlendem CMake.
+
+### Den Test wiederholen
+
+Für die [Vorbereitung](README.md) werden Windows x64, die Office-Desktopprogramme und für den Sprachtest die deutsche Desktopstimme benötigt. Schließe vor dem Office-Lauf offene Office-Dokumente und verwende einen freien Testdesktop. Die [Teststeuerung](../scripts/ghost-slide-review.js) legt eigene Dateien an und bedient nur die dazu gestartete Leiste. Für den letzten Befehl muss der [portable Build](README.md) mit Whisper bereits unter `dist/win-unpacked` vorliegen.
+
+```powershell
+dotnet build ghost/Tests/GhostChecks.csproj -c Release
+npm.cmd run ghost:build
+node scripts/ghost-slide-review.js --office-test
+$testordner = Join-Path $env:TEMP ("GhostCursor-18-" + [guid]::NewGuid().ToString("N"))
+& ./ghost/Tests/bin/Release/net10.0-windows/GhostChecks.exe --field-windows "$testordner-Fenster"
+& ./ghost/Tests/bin/Release/net10.0-windows/GhostChecks.exe --field-text "$testordner-Text"
+node scripts/ghost-slide-speech.js
+```
+
+Die Freigaben im Test kamen vom Testprogramm. Gemeinsames Arbeiten mit einer Person, Mikrofon und Outlook im Alltag, ein frisches Windows und ein mehrstündiger Betrieb stehen aus. Windows kann Fokuswechsel verspätet melden. Office prüft und schreibt in getrennten Schritten. Eine schon begonnene Änderung kann noch abschließen.
+
 ## Windows-Vorschau 17 · Drei Ziele für einen Auftrag
 
 Im [geprüften Windows-Build](https://github.com/Henri178/GhostCursor/commit/f22d0583b8694cafed2297e0e6901a4209e46b55) bereitete GhostCursor aus sechs Excel-Datenzeilen einen Bericht, eine Tabelle und eine Folienserie vor. Die Teststeuerung bediente die Windows-Leiste mit neuen, lokal erzeugten Office-Dokumenten.
