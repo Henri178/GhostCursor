@@ -1,5 +1,30 @@
 # GhostCursor im Praxistest
 
+## Windows-Vorschau 19 · Eingaben während der letzten Prüfung
+
+Beim [vorherigen Build](https://github.com/Henri178/GhostCursor/commit/835e9d4822b43640683214be9a156ed60f4dc308) konnte sich das Ziel während der letzten Fensterprüfung ändern. In drei gezielten Fällen fügte die Teststeuerung zu diesem Zeitpunkt über die Office-Schnittstelle eigenen Text ein. Alle drei Fälle schlugen zunächst fehl. Die übrigen 43 Prüfungen in diesem Ablauf bestanden.
+
+Im [korrigierten Build](https://github.com/Henri178/GhostCursor/commit/5c180b929bfd8327aa0d5b84855ac6a607c91241) prüft GhostCursor die Belegung und die Auswahl nach der Fensterprüfung erneut. Vor dem Schreibaufruf vergleicht es das Vordergrundfenster und prüft auf Stopp, gemeldete Fokuswechsel und Fristablauf. Lesen und Schreiben sind getrennte Office-Aufrufe. Eine Änderung zwischen beiden bleibt möglich.
+
+| Prüfung in neuen lokalen Dateien | Ergebnis |
+| --- | --- |
+| Einzelzelle C13 in Excel | „Meine Zahl“ blieb allein stehen. Eine erneute Freigabe mit derselben Vorschau war gesperrt. |
+| Excel-Tabelle X2 bis Y5 bei aktivem Blatt „Wochenplan“ | Nur Y4 des Zielblatts enthielt „Eigene Zahl“. Die anderen sieben Zellen blieben leer. Der Cursor blieb auf Y4 im Arbeitsblatt „Wochenplan“. |
+| Leerer Word-Absatz | Der Absatz enthielt ausschließlich „Mein Absatz“. |
+| Stopp nach der letzten Freigabeprüfung | D13 blieb leer. Die verbrauchte Vorschau ließ sich nicht erneut bestätigen. |
+
+Ein Durchgang endete vorzeitig, als Excel im Eingabemodus einen Aufruf ablehnte. Die Testmappe wurde separat gesichert. Mit neuen Dateien bestanden alle 47 [Word- und Excel-Prüfungen](Tests/FieldText.cs). Die vier zusätzlichen Prüfungen sind darin enthalten.
+
+Der programmübergreifende [Office-Ablauf](Tests/FieldReview.cs) verwendete die Windows-Leiste aus dem Paket. Insgesamt bestanden 53 Prüfungen mit 22 lokalen Befehlen. In Excel blieb beim Konflikt nur „Meine Notiz“ in K52 stehen. Erst nach einer eigenen Freigabe für J41 bis L47 wurden alle 21 Werte und Beschriftungen übertragen. Der getrennt freigegebene Word-Bericht und die Schlussnotiz blieben beim erneuten Öffnen erhalten. In PowerPoint stimmten die Diagrammdaten und die redaktionelle Schlussfolie. Die neun Folien enthalten die Testserie zweimal, einmal im aktiven Fenster und einmal im Hintergrund eingefügt.
+
+Beim [Test mit zwei Fenstern](Tests/FieldWindows.cs) bestanden 28 Prüfungen mit der Windows-Bibliothek aus dem Paket. In Word, Excel und PowerPoint konnte die Teststeuerung im ersten Dokument weiterschreiben, während das zweite die freigegebene Änderung erhielt. Zwei Ansichten derselben Datei blieben gesperrt. Ein kurzer Wechsel in die Zielmappe und zurück unterbrach die Freigabe und ließ den Bereich frei.
+
+Die Windows-Bibliothek des Pakets bestand außerdem 442 Prüfungen. Die JavaScript-Prüfung ergab 1.373 bestandene und drei übersprungene Tests. Diese Zahlen werden getrennt ausgewiesen. Zwei Tests der Kommandozeile hingen unter Last vom Zeitpunkt eines simulierten Fokuswechsels ab. Die Teststeuerung simuliert die Rückkehr aus dem Terminal nun bei der nächsten Fensterabfrage. Die Fokusprüfung und das Zeitlimit der Anwendung blieben unverändert.
+
+Die Ordnerfassung und die portable Einzeldatei starteten mit jeweils leerem Profil und ausgeschalteten Vorschlägen. Beide beendeten sich über die Windows-Leiste. Alle 88 Programmdateien im Archiv entsprachen dem Ordner-Build. Unter Last war die Startseite im Test nach rund 17 Sekunden aus dem Ordner und nach rund 91 Sekunden aus der Einzeldatei bereit. Die Zeitwerte schließen mehrere Dateiprüfungen ein. Der erste Electron-Test überschritt beim Start der Leiste das Zeitlimit. Ein separater Durchgang mit unverändertem Zeitlimit bestand bis zum regulären Beenden.
+
+Die [Befehle für die Testläufe](#den-test-wiederholen) stehen im Abschnitt zu Vorschau 18. Die Eingaben und Bestätigungen kamen vom Testprogramm. Der Test mit einer Person, ein echtes Mikrofon, ein Outlook-Testkonto, längerer Betrieb und ein frisch eingerichtetes Windows stehen noch aus. Die lokale Vorschau ist unsigniert. Die vorhandenen Laufzeiten für Whisper und Llama wurden anhand ihrer Prüfsummen übernommen. Für einen vollständigen Neubau dieser Dienste fehlte CMake.
+
 ## Windows-Vorschau 18 · Das richtige Ziel wieder öffnen
 
 Mit dem [Windows-Stand 835e9d4](https://github.com/Henri178/GhostCursor/commit/835e9d4822b43640683214be9a156ed60f4dc308) lässt sich ein vorgemerktes Ziel im aktuellen Auftrag oder in einem anderen Auftrag aufrufen. Die Leiste öffnet dafür eine Vorschau. Erst die zugehörige Schaltfläche gibt den Schreibvorgang frei. Die ursprüngliche Frist von zwei Minuten läuft weiter.
