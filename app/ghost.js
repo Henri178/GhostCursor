@@ -44,7 +44,7 @@ function intentHint(question) {
 function localJob(action) {
   return (
     typeof action === "string" &&
-    /^(?:job:[1-9]\d{0,3}|(?:job:[1-9]\d{0,3}:)?(?:mail|report|deck|tasks|table|original|sources|stop-search)|next-job|previous-job|park|resume)$/.test(
+    /^(?:job:[1-9]\d{0,3}|(?:job:[1-9]\d{0,3}:)?(?:mail|report|deck|tasks|table|original|sources|stop-search|target-(?:word|excel|slides))|next-job|previous-job|park|resume)$/.test(
       action,
     )
   );
@@ -89,6 +89,9 @@ const existingOutputs = new Map([
   ["das original", "original"],
   ["die letzte recherche", "sources"],
   ["die fundstellen", "sources"],
+  ["das word-ziel", "target-word"],
+  ["das excel-ziel", "target-excel"],
+  ["das powerpoint-ziel", "target-slides"],
 ]);
 
 function showOutput(local) {
@@ -144,8 +147,18 @@ function slideDirection(text) {
     .replace(/\bhinterfolier?\b/u, "hinter folie")
     .replace(/\b(folien?), /u, "$1 ")
     .replace(/[.!?]+$/, "");
-  const local = phrase.match(/^ghost(?:cursor)?[ ,]+(?:bitte )?(.+)$/u)?.[1];
+  const local = phrase
+    .match(/^ghost(?:cursor)?[ ,]+(?:bitte )?(.+)$/u)?.[1]
+    ?.replace(
+      /\b(word|excel|power ?point)[ -]?ziel\b/u,
+      (_, app) => app.replace(" ", "") + "-ziel",
+    )
+    .replace(/\bdas ziel in (word|excel|powerpoint)\b/u, "das $1-ziel");
   if (local) {
+    const show = local.match(
+      /^(word|excel|powerpoint)-ziel (?:wieder )?anzeigen$/u,
+    );
+    if (show) return existingOutputs.get("das " + show[1] + "-ziel");
     const grid = local.match(
       /^(?:doch )?(?:(?:die )?tabelle in excel|excel[- ]bereich)\b(.*)$/u,
     );
@@ -162,6 +175,12 @@ function slideDirection(text) {
     if (job) return numberedJob(job[1]);
     const selected = showOutput(local);
     if (selected !== undefined) return selected;
+    if (
+      /\b(?:word|excel|powerpoint)-ziel\b|^zeig(?:e)? mir (?:bitte )?das ziel\b/u.test(
+        local,
+      )
+    )
+      return -2;
     if (
       /^(?:nächster? auftrag|(?:weiter|wechsle) zum nächsten auftrag)$/u.test(
         local,
@@ -572,16 +591,23 @@ function ghostHost(
       publish({ kind: "textReview", version, target });
       return true;
     },
-    slides(index) {
+    slides(index, activeOnly = false) {
       if (
         !active ||
         !child?.stdin.writable ||
+        typeof activeOnly !== "boolean" ||
+        (activeOnly && index !== -1) ||
         !Number.isInteger(index) ||
         index < -1 ||
         index > 9999
       )
         return false;
-      publish({ kind: "slideReview", version, index });
+      publish({
+        kind: "slideReview",
+        version,
+        index,
+        ...(activeOnly && { activeOnly }),
+      });
       return true;
     },
     park: () => {

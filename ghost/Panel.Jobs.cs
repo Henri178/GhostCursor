@@ -2,8 +2,11 @@ namespace GhostCursor;
 
 // Decode only local navigation and cancellation. The Electron side never
 // sends a transcript, a path or a write request through this channel.
-internal sealed record JobDirection(ParallelJob Job,string Action,WorkItem? Draft=null)
+internal sealed record JobDirection(ParallelJob Job,string Action,WorkItem? Draft=null,Tool? Target=null)
 {
+  internal PendingTarget? Reservation=>Target==null?null:
+    Job.Parked.SingleOrDefault(x=>x.Destination==Target && x.Current(Job.Plan));
+
   internal static JobDirection? Resolve(IReadOnlyList<ParallelJob> jobs,ParallelJob active,string action)
   {
     if(action.Length is 0 or >24 || !jobs.Contains(active))return null;
@@ -29,6 +32,14 @@ internal sealed record JobDirection(ParallelJob Job,string Action,WorkItem? Draf
       action=parts[2];
     }
     if(action=="stop-search")return new(selected,action);
+    Tool? app=action switch
+    {
+      "target-word"=>Tool.Word,
+      "target-excel"=>Tool.Excel,
+      "target-slides"=>Tool.Slides,
+      _=>null
+    };
+    if(app!=null)return new(selected,action,Target:app);
     var items=selected.Plan.Items;
     var draft=action=="sources"?items.LastOrDefault(x=>x.Name=="Fundstellen"):
       items.FirstOrDefault(x=>action switch
@@ -83,7 +94,16 @@ internal sealed partial class Panel
     displayed=null;pendingSheet=null;caption=null;
     studio=true;
     ShowJob(selected);
-    if(request.Action=="resume")
+    if(request.Target is {} app)
+    {
+      if(request.Reservation is {} pending)OnParkedCommand(selected,pending,true);
+      else
+      {
+        string name=app==Tool.Slides?"PowerPoint":app.ToString();
+        WorkStatus("Kein "+name+"-Ziel vorgemerkt");
+      }
+    }
+    else if(request.Action=="resume")
     {
       if(selected.Parked.Count==1)OnParkedCommand(selected,selected.Parked[0],true);
       else ChooseDestination(selected);

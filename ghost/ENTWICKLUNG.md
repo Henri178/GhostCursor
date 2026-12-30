@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.17 für Windows
+# GhostCursor 0.6.0-preview.18 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -16,6 +16,18 @@ Beim eigenen Build erzeugt `npm run ghost:portable` nach der [Vorbereitung](READ
 Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
 
 ## Neu in dieser Vorschau
+
+### Ein bestimmtes Ziel wieder öffnen
+
+Wenn mehrere Einfügestellen vorgemerkt sind, kannst du eine davon direkt über die Leiste aufrufen. Gib dazu beispielsweise „Ghost, zeig mir das Excel-Ziel von Auftrag zwei“ ein. Die Vorschau zeigt das ursprünglich geprüfte Ziel. Du kannst im vorderen Fenster bleiben und die Einfügung nach deiner Prüfung freigeben.
+
+| Lokaler Befehl | Was die Leiste zeigt |
+| --- | --- |
+| Ghost, Word-Ziel anzeigen | Den vorgemerkten Absatz im aktuellen Auftrag |
+| Ghost, zeig mir für Auftrag eins das Excel-Ziel | Die Zelle oder den Bereich von Auftrag 1 |
+| Ghost, zeig mir das Ziel in PowerPoint | Die geprüfte Einfügestelle für die Folien im aktuellen Auftrag |
+
+Fehlt das genannte Ziel, meldet die Leiste das und lässt die anderen Vormerkungen stehen. Ein abgewiesener lokaler Befehl kann eine offene Vorschau schließen oder eine laufende Einfügung stoppen. Bereits geparkte Ziele bleiben erhalten. Die ursprüngliche Frist läuft weiter. Ein Befehl allein gibt keine Einfügung frei.
 
 ### Aus einer Auswahl drei Office-Ziele vorbereiten
 

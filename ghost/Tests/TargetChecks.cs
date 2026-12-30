@@ -193,6 +193,16 @@ internal static class TargetChecks
     var slides=word with { App=Tool.Slides };
     check(job.Park(word) && job.Park(excel) && job.Park(slides) && job.Parked.Count==3,
       "Drei unabhängige Office-Ziele im selben Auftrag");
+    var other=new ParallelJob(9999,second,[]);
+    JobDirection? Request(string action)=>JobDirection.Resolve([job,other],job,action);
+    check(ReferenceEquals(Request("target-excel")?.Reservation,excel) &&
+      ReferenceEquals(Request("job:1:target-word")?.Reservation,word) &&
+      ReferenceEquals(Request("target-slides")?.Reservation,slides) && job.Parked.Count==3,
+      "Benanntes Ziel nur zur Vorschau auflösen, Fristen und Vormerkungen erhalten");
+    check(Request("job:9999:target-slides") is { Job:var chosen,Target:Tool.Slides,Reservation:null } &&
+      chosen==other && Request("job:2:target-word")==null && Request("target-browser")==null &&
+      Request("job:1:target-excel:write")==null,"Fehlendes Ziel weicht nie auf anderen Auftrag oder andere App aus");
+    other.Discard();
     check(!job.Park(excel with { Left=0 }) && !job.Park(excel with { App=Tool.Browser }) &&
       !job.Park(new Reservation(second.Current,second,second.Edition(second.Current),Tool.Excel)) &&
       job.Parked.Count==3,"Abgelaufenes, fremdes oder ungeeignetes Ziel ersetzt keine Vormerkung");

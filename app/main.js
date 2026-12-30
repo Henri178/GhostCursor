@@ -3249,11 +3249,11 @@ ipcMain.on("next", (event, act, updateRequest) => {
 });
 function directSlides(index, restricted = false) {
   if (restricted || windowOnly.active || reviewing() || lesson) {
-    ghost?.slides(-1);
+    ghost?.slides(-1, true);
     return "Einfügen nur im freien Assistentenmodus.";
   }
   if (index === -2) {
-    ghost?.slides(-1);
+    ghost?.slides(-1, true);
     return "Beispiel · Ghost Folien nach Folie 2";
   }
   if (index === "word" || index === "excel" || index === "excel-table")

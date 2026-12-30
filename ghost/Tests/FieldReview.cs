@@ -35,7 +35,10 @@ internal static class FieldReview
     void Ui(string name,bool invoke=false)
     {
       var deadline=Stopwatch.StartNew();
-      while(deadline.ElapsedMilliseconds<12000)
+      // PowerPoint can still be editing the three slides after the usual
+      // control timeout. Wait only for this one write, never invoke it twice.
+      bool slideResult=!invoke && name=="3 Folien nach Folie 2 eingefügt";
+      while(deadline.ElapsedMilliseconds<(slideResult?45000:12000))
       {
         child.Refresh();
         var root=AutomationElement.FromHandle(child.MainWindowHandle);
@@ -43,6 +46,13 @@ internal static class FieldReview
         Condition named=new PropertyCondition(AutomationElement.NameProperty,name);
         if(invoke)named=new AndCondition(named,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button));
         var element=root.FindFirst(TreeScope.Descendants,named);
+        if(slideResult && element==null)
+        {
+          foreach(var failure in new[]{"Einfügen gestoppt · Präsentation prüfen",
+            "Fenster gewechselt · Präsentation prüfen","Stopp angefordert · Präsentation prüfen · Entwürfe bleiben"})
+            if(root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,failure))!=null)
+              throw new Exception(failure);
+        }
         if(element!=null && (!invoke || element.Current.IsEnabled))
         {
           if(invoke)
@@ -54,6 +64,7 @@ internal static class FieldReview
             if(button==null || button.CurrentProcessId!=testPid)throw new Exception("Unexpected button");
             ((Native.IUIAutomationInvokePattern)button.GetCurrentPattern(Native.UIA_PatternIds.UIA_InvokePatternId)).Invoke();
           }
+          if(slideResult)Console.WriteLine("PowerPoint · Rückmeldung nach "+deadline.ElapsedMilliseconds+" ms");
           Console.WriteLine("UI "+name);
           return;
         }
@@ -134,8 +145,10 @@ internal static class FieldReview
         FieldEnergy.Front(target);
         Direct("Ghost, zeig mir Auftrag eins.");
         Ui("Ziel wieder anzeigen");
+        Direct("Ghost, Auftrag zwei freigeben.");
         Direct("Ghost, Ziel wieder anzeigen.");
         Ui("Nebenbei in Excel");
+        test("Abgewiesener Befehl bewahrt die einzige Vormerkung",sheet.Range["G7"].Value2==null);
         Thread.Sleep(520);
         using(var focus=new FieldSlides.Monitor(target.Handle))
         {
@@ -394,9 +407,12 @@ internal static class FieldReview
           }
           win.Activate();
           FieldEnergy.Front(target);
-          Direct("Ghost, zeig mir Auftrag eins.");
-          Ui("PowerPoint-Ziel anzeigen");
-          Ui("Word-Ziel anzeigen",true);
+          Direct("Ghost, zeig mir Auftrag zwei.");
+          Ui("1 · Excel");
+          Direct("Ghost, zeig mir das Word-Ziel von Auftrag eins.");
+          Ui("Absatz ergänzen");
+          test("Benanntes Word-Ziel aus anderem Auftrag wartet auf Freigabe",
+            (string)doc.Paragraphs[2].Range.Text=="\r" && (int)slides.Count==6);
           using(var focus=new FieldSlides.Monitor(target.Handle))
           {
             Ui("Nebenbei in Word",true);
@@ -418,6 +434,10 @@ internal static class FieldReview
         FieldEnergy.Front(target);
         Direct("Ghost, zeig mir Auftrag eins.");
         Ui("Ziel wieder anzeigen");
+        Direct("Ghost, zeig mir das Excel-Ziel.");
+        Ui("Kein Excel-Ziel vorgemerkt");
+        test("Fehlendes Excel-Ziel öffnet keine andere Vorschau",
+          FindButton("Ziel wieder anzeigen")!=null && FindButton("3 Folien einfügen")==null && (int)slides.Count==6);
       }
       finally { Marshal.ReleaseComObject(numbers); }
       Ui("2 · Excel",true);

@@ -90,7 +90,12 @@ internal sealed partial class Panel
       }
       if(kind=="slideReview")
       {
-        if(m.TryGetProperty("index",out var index) && index.TryGetInt32(out int after))ReviewSlides(after);
+        if(!m.TryGetProperty("index",out var index) || !index.TryGetInt32(out int after))return;
+        // A rejected or restricted instruction cancels only an active
+        // review or write. It must not consume an unrelated parked target.
+        if(m.TryGetProperty("activeOnly",out var limited) &&
+          (after!=-1 || limited.ValueKind!=JsonValueKind.True || !reviewingSlides && !placingSlides))return;
+        ReviewSlides(after);
         return;
       }
       if(m.TryGetProperty("parallel",out var parallel) && parallel.ValueKind==JsonValueKind.True)

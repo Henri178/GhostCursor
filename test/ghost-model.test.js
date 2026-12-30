@@ -81,6 +81,45 @@ test("local job directions switch or park previews without executing actions", (
     assert.equal(slideDirection(phrase), action, phrase);
 });
 
+test("German destination requests stay local and select one parked app", () => {
+  const { slideDirection } = require("../app/ghost");
+  for (const [phrase, action] of [
+    ["Ghost, zeig mir das Excel-Ziel von Auftrag zwei.", "job:2:target-excel"],
+    ["Ghost, zeige mir für Auftrag vier das Word Ziel", "job:4:target-word"],
+    ["Ghost, zeig mir das Ziel in PowerPoint", "target-slides"],
+    ["Ghost, bitte Excel-Ziel anzeigen", "target-excel"],
+    ["Ghost, Wordziel wieder anzeigen", "target-word"],
+    [
+      "Ghost, zeig mir das PowerPoint-Ziel aus Auftrag 17",
+      "job:17:target-slides",
+    ],
+    ["Ghost, zeig mir das Excel-Ziel und sende es", -2],
+    ["Ghost, Excel-Ziel bestätigen", -2],
+    ["Ghost, zeig mir das Word-Ziel von Auftrag 0", -2],
+    ["Ghost, zeig mir das Ziel in Excel und PowerPoint", -2],
+    ["Zeig mir mein Word-Ziel", undefined],
+  ])
+    assert.equal(slideDirection(phrase), action, phrase);
+  const { host, events, send } = hostFixture(() => assert.fail("no inference"));
+  send({ kind: "state", enabled: true });
+  assert.equal(host.job("job:2:target-excel"), true);
+  assert.deepEqual(JSON.parse(events.at(-1)), {
+    kind: "job",
+    version: 1,
+    action: "job:2:target-excel",
+  });
+  for (const bad of ["target-auto", "job:1:target-excel:approve", "target-all"])
+    assert.equal(host.job(bad), false);
+  assert.equal(host.slides(-1, true), true);
+  assert.deepEqual(JSON.parse(events.at(-1)), {
+    kind: "slideReview",
+    version: 1,
+    index: -1,
+    activeOnly: true,
+  });
+  assert.equal(host.slides(2, true), false);
+});
+
 test("Excel table requests reserve only an existing grid in the active job", () => {
   const { slideDirection } = require("../app/ghost");
   for (const phrase of [

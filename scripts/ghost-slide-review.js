@@ -55,7 +55,15 @@ async function main() {
       if (!line.startsWith("LOCAL ")) return;
       const direction = slideDirection(line.slice(6));
       if (
-        ["job:1", "park", "resume", "mail"].includes(direction) &&
+        [
+          "job:1",
+          "job:2",
+          "job:1:target-word",
+          "target-excel",
+          "park",
+          "resume",
+          "mail",
+        ].includes(direction) &&
         host.job(direction)
       )
         commands++;
@@ -65,10 +73,11 @@ async function main() {
       )
         commands++;
       if ([-1, 1, 2].includes(direction) && host.slides(direction)) commands++;
+      if (direction === -2 && host.slides(-1, true)) commands++;
     });
     const [code] = await once(driver, "exit");
     assert.equal(code, 0);
-    assert.equal(commands, 19);
+    assert.equal(commands, 22);
   } finally {
     host.close();
     await closed;

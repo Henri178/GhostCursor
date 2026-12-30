@@ -46,6 +46,18 @@ const samples = [
   ["Ghost, Ziel parken.", "park"],
   ["Ghost, Ziel wieder anzeigen.", "resume"],
   ["Die Tabelle in Excel hier einfügen.", undefined],
+  ["Ghost, zeig mir das Excel-Ziel von Auftrag zwei.", "job:2:target-excel"],
+  ["Ghost, zeig mir das Word-Ziel von Auftrag eins.", "job:1:target-word"],
+  ["Ghost, zeig mir das Ziel in PowerPoint.", "target-slides"],
+  ["Ghost, bitte Excel-Ziel anzeigen.", "target-excel"],
+  ["Ghost, zeig mir das Ziel in Excel.", "target-excel"],
+  ["Ghost, zeig mir das Ziel in Word.", "target-word"],
+  ["Ghost, zeig mir für Auftrag zwei das Ziel in Excel.", "job:2:target-excel"],
+  ["Ghost, zeig mir das PowerPoint-Ziel.", "target-slides"],
+  ["Das Excel-Ziel war schon vorgemerkt.", undefined],
+  ["Word-Ziel anzeigen.", undefined],
+  ["Zeig mir das Ziel in PowerPoint.", undefined],
+  ["Zeig mir bitte das Excel-Ziel von Auftrag zwei.", undefined],
 ];
 
 async function main() {
@@ -99,10 +111,10 @@ async function main() {
       else if (actual !== undefined) throw Error("Unexpected direction");
     }
     console.log(
-      "Ghost / Ghost Cursor / controls / text / jobs / drafts / navigation / controls / Office reviews (each of 4)",
+      "Ghost / Ghost Cursor / controls / text / jobs / drafts / navigation / controls / Office reviews / named targets / alternatives / controls (each of 4)",
       scores,
     );
-    assert.deepEqual(scores, Array(9).fill(4));
+    assert.deepEqual(scores, Array(12).fill(4));
   } finally {
     usePackagedWhisper(null);
     server.close();
