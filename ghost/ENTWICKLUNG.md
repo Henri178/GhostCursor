@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.18 für Windows
+# GhostCursor 0.6.0-preview.19 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -16,6 +16,12 @@ Beim eigenen Build erzeugt `npm run ghost:portable` nach der [Vorbereitung](READ
 Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
 
 ## Neu in dieser Vorschau
+
+### Eigene Eingaben kurz vor dem Einfügen schützen
+
+GhostCursor prüft den Word-Absatz oder Excel-Bereich nach der letzten Fensterprüfung erneut. Wenn du inzwischen einen Absatz ergänzt oder eine Zelle belegt hast, bleibt deine Eingabe stehen. Bei einer Tabelle reicht eine einzige belegte Zelle, damit die ganze Einfügung ausbleibt. Wähle anschließend ein freies Ziel und prüfe die neue Vorschau.
+
+Bis zum Schreibaufruf prüft die Leiste noch einmal, ob du gestoppt hast, das aktive Fenster gewechselt hat oder die Freigabe abgelaufen ist. Office führt Lesen und Schreiben getrennt aus. Eine Änderung unmittelbar zwischen diesen beiden Schritten bleibt möglich. Bei einer unklaren Rückmeldung sieh im Dokument nach, bevor du es erneut versuchst.
 
 ### Ein bestimmtes Ziel wieder öffnen
 

@@ -99,11 +99,12 @@ internal sealed partial class Panel
     try
     {
       using var focus=beside==null?null:new ForegroundWatch(beside);
+      var state=new OfficeWriteState(placement,id,focus);
       if(review.Destination!=null)card.OfficeProgress();
       bool confirmed=await worker.InvokeAsync(()=>
       {
-        if(beside==null)review.Commit(()=>placement.Active(id) && (handle==0 || InPresentation(handle)));
-        else if(!review.CommitBeside(beside,()=>placement.Active(id) && focus!.Steady))return false;
+        if(beside==null)review.Commit(()=>state.Active && (handle==0 || InPresentation(handle)),state);
+        else if(!review.CommitBeside(beside,()=>state.Active,state))return false;
         if(handle==0 || OfficeWindow.Inspect(handle)?.App is "WINWORD" or "EXCEL")
           RememberOutput(plan,item);
         return true;

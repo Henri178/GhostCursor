@@ -1138,14 +1138,25 @@ test("focus moving away mid-batch stops the remaining typing", async () => {
 // is answered, then the user goes back to the window they were in.
 function answering(d, answers = []) {
   const shown = [];
+  // Keep the terminal focused through the prompt check. Simulate returning
+  // to the previous window on the next display poll, independently of how
+  // long the test worker was descheduled. Timeout cases use their own desk.
+  const bounds = d.screen.bounds;
+  let back;
+  d.screen.bounds = async () => {
+    if (back !== undefined) {
+      d.state.focus = back;
+      back = undefined;
+    }
+    return bounds();
+  };
   return {
     shown,
     async approve(steps) {
       shown.push(steps);
       if (answers[shown.length - 1] === false) throw Error("Action cancelled");
-      const back = d.state.focus;
+      back = d.state.focus;
       d.state.focus = "terminal";
-      setTimeout(() => (d.state.focus = back), 15);
     },
   };
 }

@@ -14,6 +14,12 @@ internal interface ITextTarget
 
 internal enum SheetView { Blocked, Target, Other }
 
+// Unlike the full window check, these two reads cannot call back into Office.
+internal sealed record OfficeWriteState(SlidePlacement Slot,long Id,ForegroundWatch? Watch)
+{
+  internal bool Active=>Slot.Active(Id) && Watch?.Steady!=false;
+}
+
 internal sealed class TextReview(ITextTarget target,string body,long until)
 {
   private int consumed;
@@ -28,20 +34,21 @@ internal sealed class TextReview(ITextTarget target,string body,long until)
   internal bool Pending=>Volatile.Read(ref consumed)==0;
   internal ExcelTable? Table=>(target as OfficeText)?.Table;
   internal bool Claim()=>Environment.TickCount64<until && Interlocked.CompareExchange(ref consumed,1,0)==0;
-  internal void Commit(Func<bool> current)=>Apply(current,false);
-  private void Apply(Func<bool> current,bool otherSheet)
+  internal void Commit(Func<bool> current,OfficeWriteState? state=null)=>Apply(current,false,state);
+  private void Apply(Func<bool> current,bool otherSheet,OfficeWriteState? state)
   {
     bool Valid()=>Environment.TickCount64<until && current() && Environment.TickCount64<until;
     if(Interlocked.CompareExchange(ref consumed,2,1)!=1 || !Valid() || !Drafts.Allowed(body))
       throw new InvalidOperationException();
-    if(target is OfficeText office)office.InsertReviewed(body,Valid,otherSheet);
+    if(target is OfficeText office)office.InsertReviewed(body,Valid,otherSheet,until,state);
     else target.Insert(body,Valid);
   }
-  internal bool CommitBeside(ForegroundPartner front,Func<bool> active)
+  internal bool CommitBeside(ForegroundPartner front,Func<bool> active)=>CommitBeside(front,active,null);
+  internal bool CommitBeside(ForegroundPartner front,Func<bool> active,OfficeWriteState? state)
   {
     bool sheet=front.SameExcelWindow(Destination);
     bool Current()=>active() && (sheet?front.CurrentExcelWindow(Destination):front.Current(Destination));
-    Apply(Current,sheet);
+    Apply(Current,sheet,state);
     return Current();
   }
 }
@@ -259,12 +266,13 @@ internal sealed class OfficeText : ITextTarget
   }
 
   public void Insert(string body,Func<bool> valid)=>Write(body,valid,false,null);
-  internal void InsertReviewed(string body,Func<bool> current,bool otherSheet)
+  internal void InsertReviewed(string body,Func<bool> current,bool otherSheet,long until,OfficeWriteState? state)
   {
     if(otherSheet && window.App!="EXCEL")throw new InvalidOperationException();
-    Write(body,current,otherSheet,current);
+    Write(body,current,otherSheet,current,until,state);
   }
-  private void Write(string body,Func<bool> valid,bool otherSheet,Func<bool>? live)
+  private void Write(string body,Func<bool> valid,bool otherSheet,Func<bool>? live,
+    long until=0,OfficeWriteState? state=null)
   {
     if(!valid() || !Drafts.Allowed(body) || string.IsNullOrWhiteSpace(body))throw new InvalidOperationException();
     string text=body.ReplaceLineEndings(Word?"\r":"\n");
@@ -286,9 +294,17 @@ internal sealed class OfficeText : ITextTarget
         RequireVacant((object)view,true,working);
       }
       else Check((object)view,true,live,working,final:true);
-      // Reviewed writes have a read-only window, generation and deadline
-      // check. A long COM scan must never outlive a stop or a lost focus.
-      if(live!=null && !live())throw new InvalidOperationException();
+      if(live!=null)
+      {
+        // A person can edit the destination during the last window check.
+        // Read it back after that check. Only sample focus, stop and time
+        // between the final content read and the single Office write.
+        var front=OfficeWindow.GetForegroundWindow();
+        if(front==0 || !live())throw new InvalidOperationException();
+        RequireVacant((object)view,true,working);
+        if(OfficeWindow.GetForegroundWindow()!=front || state?.Active==false ||
+           Environment.TickCount64>=until)throw new InvalidOperationException();
+      }
       if(Word)spot.InsertBefore(text);
       else if(Table is {} table)
       {

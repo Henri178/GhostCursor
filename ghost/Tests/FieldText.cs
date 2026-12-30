@@ -82,6 +82,25 @@ internal static class FieldText
       Check(stopped.Claim() && Refused(()=>stopped.Commit(()=>++finalChecks<6)) &&
         finalChecks==6 && sheet.Range["C12"].Value2==null && !stopped.Claim(),
         "Stopp direkt vor der Übergabe lässt die Einzelzelle leer");
+      var lateCell=new TextReview(Prepare("C13"),report,Environment.TickCount64+120000);
+      var slot=new SlidePlacement();
+      var write=new OfficeWriteState(slot,slot.Reset(),null);
+      int finalCell=0;
+      Check(lateCell.Claim() && Refused(()=>lateCell.Commit(()=>
+      {
+        if(++finalCell==6)sheet.Range["C13"].Value2="Meine Zahl";
+        return true;
+      },write)) && finalCell>=6 && (string)sheet.Range["C13"].Value2=="Meine Zahl" && !lateCell.Claim(),
+        "Eingabe während der letzten Fensterprüfung bleibt allein in der Zelle");
+      var lastStop=new TextReview(Prepare("D13"),report,Environment.TickCount64+120000);
+      int finalStop=0;
+      Check(lastStop.Claim() && Refused(()=>lastStop.Commit(()=>
+      {
+        bool active=write.Active;
+        if(++finalStop==6)slot.Reset();
+        return active;
+      },write)) && finalStop==6 && sheet.Range["D13"].Value2==null && !lastStop.Claim(),
+        "Stopp während der Fensterprüfung bleibt bis zur Übergabe wirksam");
       var free=Prepare("C8");
       free.Insert(report,()=>true);
       Check((string)excel.Selection.Address=="$B$3" && (string)sheet.Range["C8"].Value2==report,
@@ -161,6 +180,22 @@ internal static class FieldText
         "Nebenbei im anderen Blatt, trotz gleicher Zelladressen");
       Check(!otherReview.Claim() && Refused(()=>otherReview.CommitBeside(front,()=>true)),
         "Blattwechsel verbraucht die Freigabe genau einmal");
+      sheet.Activate();
+      var lateArea=new TextReview(Area("X2:Y5"),table.Body,Environment.TickCount64+120000);
+      other.Activate();
+      other.Range["Y4"].Select();
+      int lastArea=0;
+      var areaWrite=new OfficeWriteState(slot,slot.Reset(),null);
+      // Include the two scans of all four rows. C6 contains a comment.
+      int areaCheck=2*table.Rows+5;
+      Check(lateArea.Claim() && Refused(()=>lateArea.CommitBeside(front,()=>
+      {
+        if(++lastArea==areaCheck)sheet.Range["Y4"].Value2="Eigene Zahl";
+        return true;
+      },areaWrite)) && lastArea>=areaCheck && (string)sheet.Range["Y4"].Value2=="Eigene Zahl" &&
+        ((object[,])sheet.Range["X2:Y5"].Value2).Cast<object?>().Count(x=>x!=null)==1 &&
+        (string)excel.ActiveSheet.Name=="Wochenplan" && (string)excel.Selection.Address=="$Y$4",
+        "Späte Eingabe auf anderem Arbeitsblatt sperrt die ganze Tabelle");
       sheet.Activate();
       var target=Prepare("W4");
       bool TrySheet(Func<bool>? current=null)
@@ -275,6 +310,16 @@ internal static class FieldText
         "Änderungsnachverfolgung direkt an der Schreibgrenze",4);
       Late(Prepare(),()=>doc.Range(pos,pos).InsertBefore("A"),
         ()=>(string)doc.Content.Text==start.Insert(pos,"A")+"\r","Word-Text direkt an der Schreibgrenze",4);
+      var lateParagraph=new TextReview(Prepare(),report,Environment.TickCount64+120000);
+      var wordSlot=new SlidePlacement();
+      var wordWrite=new OfficeWriteState(wordSlot,wordSlot.Reset(),null);
+      int finalWord=0;
+      Check(lateParagraph.Claim() && Refused(()=>lateParagraph.Commit(()=>
+      {
+        if(++finalWord==6)doc.Range(pos,pos).InsertBefore("Mein Absatz");
+        return true;
+      },wordWrite)) && finalWord>=6 && (string)doc.Content.Text==start.Insert(pos,"Mein Absatz")+"\r",
+        "Eingabe während der letzten Fensterprüfung bleibt allein im Absatz");
       var free=Prepare();
       doc.Range(0,0).InsertBefore("Woche 2 · ");
       doc.Paragraphs[3].Range.Select();
