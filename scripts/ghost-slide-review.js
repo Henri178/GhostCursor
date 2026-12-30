@@ -68,7 +68,7 @@ async function main() {
     });
     const [code] = await once(driver, "exit");
     assert.equal(code, 0);
-    assert.equal(commands, 18);
+    assert.equal(commands, 19);
   } finally {
     host.close();
     await closed;

@@ -1,5 +1,39 @@
 # GhostCursor im Praxistest
 
+## Windows-Vorschau 17 · Drei Ziele für einen Auftrag
+
+Im [geprüften Windows-Build](https://github.com/Henri178/GhostCursor/commit/f22d0583b8694cafed2297e0e6901a4209e46b55) bereitete GhostCursor aus sechs Excel-Datenzeilen einen Bericht, eine Tabelle und eine Folienserie vor. Die Teststeuerung bediente die Windows-Leiste mit neuen, lokal erzeugten Office-Dokumenten.
+
+Vor der Änderung verschwand die PowerPoint-Vormerkung beim Prüfen des Excel-Ziels. Im neuen Durchgang ließ sich das Excel-Ziel einzeln verwerfen und neu festlegen. Nach dem Parken des Word-Absatzes waren alle drei Einfügestellen gleichzeitig verfügbar und noch unverändert. „Ghost, Ziel wieder anzeigen“ öffnete die Auswahl. Auch ein Wechsel zum zweiten Auftrag und zurück behielt alle drei Ziele.
+
+| Vordergrund | Einzeln freigegebene Änderung | Ergebnis |
+| --- | --- | --- |
+| Word | Excel-Bereich J41 bis L47 | Alle 21 Werte und Beschriftungen entsprachen A5 bis C11. Die Word-Notiz ließ sich an der bisherigen Stelle ergänzen. |
+| PowerPoint | Freier Absatz in Besprechung.docx | Der Bericht enthielt „Photovoltaik“. Die eigene Schlussnotiz blieb nach dem Speichern und Wiederöffnen erhalten. |
+| Excel | Drei PowerPoint-Folien hinter Folie 2 | Der letzte Prüfschritt ergab insgesamt neun Folien. Die eigene redaktionelle Folie und die Daten des vorhandenen Diagramms blieben erhalten. |
+
+In einem zweiten Durchgang trug die Teststeuerung nach dem Parken aller drei Ziele „Meine Notiz“ in K52 ein. Danach versuchte sie bei aktivem Word, die Tabelle im vorgemerkten Bereich J50 bis L56 freizugeben. GhostCursor hielt die gesamte Tabelle zurück und entfernte nur das Excel-Ziel. Der Word-Absatz und die Position in PowerPoint blieben vorgemerkt. Erst nach einer neuen Vorschau und Freigabe wurde J41 bis L47 befüllt. Beim Wiederöffnen stand die Notiz immer noch in K52. Die übrigen 20 Zellen des ersten Bereichs waren leer.
+
+[FieldReview](Tests/FieldReview.cs) und [FieldEnergy](Tests/FieldEnergy.cs) bestanden mit dieser zusätzlichen Kollisionsprüfung alle 50 Prüfungen. Die drei erfolgreichen Einfügungen liefen nacheinander. Jede brauchte eine separate Freigabe. Die Bedienung war automatisiert.
+
+Ein weiterer [Excel-Test](Tests/FieldWindows.cs) wechselte während der Übergabe kurz ins Zielfenster und sofort zurück. Die Prüfung des aktuellen Fensters allein hätte die Rückkehr akzeptiert. Die zusätzliche Ereignisprüfung stoppte den Auftrag. Der gesamte Bereich blieb leer. Erst eine neue Vorschau mit eigener Freigabe füllte die Tabelle. Windows kann Ereignisse verzögert zustellen und bereits laufende Office-Aufrufe können noch abschließen.
+
+Für die Wiederholung auf einem Windows-Testrechner mit den drei Office-Desktopprogrammen zuerst das [Projekt vorbereiten](README.md) und alle offenen Office-Dokumente schließen. Die folgenden Befehle verwenden eigene Testdateien.
+
+```powershell
+dotnet build ghost/Tests/GhostChecks.csproj -c Release
+npm.cmd run ghost:build
+node scripts/ghost-slide-review.js --office-test
+$testordner = Join-Path $env:TEMP ("GhostCursor-Fenster-" + [guid]::NewGuid().ToString("N"))
+& ./ghost/Tests/bin/Release/net10.0-windows/GhostChecks.exe --field-windows $testordner
+```
+
+Der Fenstertest bestand alle 28 Prüfungen mit je zwei Dateien in Excel, Word und PowerPoint. Der kürzere Aufruf mit `--field-focus` prüft nur die zwölf Excel-Fälle. Für jeden Lauf einen neuen Ordnernamen wählen.
+
+Die Windows-Prüfungen ergaben 440 bestandene Tests und weitere 67 Prüfungen der Leiste. Beim Start mit je einem leeren Testprofil war die Leiste über den entpackten Ordner nach 3,2 Sekunden und über die Einzeldatei nach 31,1 Sekunden bereit. Das sind Einzelmessungen. Die Beobachtung war aus. Alle 88 aus der EXE entpackten Programmdateien stimmten mit dem getesteten Ordner überein. Nach dem Beenden war das temporäre Programm entfernt.
+
+Diese unsignierte Vorschau wurde auf einem Entwicklungsrechner getestet. Die gemeinsame Erprobung mit einer Person, ein Mikrofontest unter Alltagsbedingungen, ein echtes Mailkonto und ein frisches Windows-System stehen aus.
+
 ## Windows-Vorschau 16 · Zwei Dateien im selben Office-Programm
 
 ### Was während der Übergabe passiert

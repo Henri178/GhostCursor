@@ -6,6 +6,11 @@ using System.Text.Json;
 
 internal static class FieldEnergy
 {
+  // K52 is the third row, second column in the reviewed range J50:L56.
+  internal static bool NoteOnly(object[,] cells)=>cells.GetLength(0)==7 && cells.GetLength(1)==3 &&
+    Equals(cells[cells.GetLowerBound(0)+2,cells.GetLowerBound(1)+1],"Meine Notiz") &&
+    cells.Cast<object?>().Count(x=>x!=null)==1;
+
   // Statistisches Bundesamt, news release 073, 6 March 2026.
   // Six selected sources, not a decomposition of all grid feed-in.
   // Percent changes are published values, not computed from rounded volumes.
@@ -232,6 +237,8 @@ internal static class FieldEnergy
           ((object[,])reopened.Range["A5:C11"].Value2).Cast<object>().SequenceEqual(
             ((object[,])reopened.Range["J41:L47"].Value2).Cast<object>()) &&
           (string)reopened.Range["G5"].Value2=="Redaktion" && reopened.Range["J14"].Value2==null);
+        Test("Kollision nach erneutem Öffnen · K52 enthält die einzige Eingabe",
+          NoteOnly((object[,])reopened.Range["J50:L56"].Value2) && reopened.Range["J50:L56"].HasFormula is false);
       }
       return verdict.Values.All(x=>x)?0:2;
     }

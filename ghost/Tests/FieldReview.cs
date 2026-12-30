@@ -66,15 +66,15 @@ internal static class FieldReview
       Console.WriteLine("Controls: "+string.Join(" / ",buttons.Cast<AutomationElement>().Select(x=>x.Current.Name)));
       throw new Exception("Missing control: "+name);
     }
-    bool Disabled(string name)
+    AutomationElement? FindButton(string name)
     {
       var root=AutomationElement.FromHandle(child.MainWindowHandle);
       if(root.Current.ProcessId!=testPid)throw new Exception("Test window changed");
-      var button=root.FindFirst(TreeScope.Descendants,new AndCondition(
+      return root.FindFirst(TreeScope.Descendants,new AndCondition(
         new PropertyCondition(AutomationElement.NameProperty,name),
         new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button)));
-      return button!=null && !button.Current.IsEnabled;
     }
+    bool Disabled(string name)=>FindButton(name) is {} button && !button.Current.IsEnabled;
     void Direct(string words)
     {
       if(OfficeWindow.GetForegroundWindow()!=target.Handle)throw new Exception("Wrong foreground");
@@ -306,7 +306,7 @@ internal static class FieldReview
         Ui("Ziel wieder anzeigen");
         test("Excel-Ziel separat verworfen · Folien bleiben geparkt",
           (int)slides.Count==6 && output.Range["J41"].Value2==null);
-        output.Range["J41:L47"].Select();
+        output.Range["J50:L56"].Select();
         Ui("Ziel prüfen · Excel 7 × 3",true);
         Ui("21 Zellen füllen");
         output.Range["F10"].Select();
@@ -336,7 +336,8 @@ internal static class FieldReview
           Ui("Excel-Ziel anzeigen");
           Ui("PowerPoint-Ziel anzeigen");
           test("Alle drei Zielprogramme ohne Schreibzugriff bereit",
-            (string)doc.Paragraphs[2].Range.Text=="\r" && output.Range["L47"].Value2==null && (int)slides.Count==6);
+            (string)doc.Paragraphs[2].Range.Text=="\r" && (int)slides.Count==6 &&
+            ((object[,])output.Range["J50:L56"].Value2).Cast<object?>().All(x=>x==null));
           win.Activate();
           FieldEnergy.Front(target);
           Direct("Ghost, Ziel wieder anzeigen.");
@@ -345,8 +346,40 @@ internal static class FieldReview
           Ui("1 · Excel",true);
           Ui("PowerPoint-Ziel anzeigen");
           Ui("Word-Ziel anzeigen");
+          // A note added after parking invalidates the whole Excel destination.
+          // The other two approvals are still pending in the same job.
+          FieldEnergy.Front(source);
+          output.Range["K52"].Value2="Meine Notiz";
+          output.Range["F10"].Select();
           FieldEnergy.Front(notes);
           word.Selection.TypeText("Bitte prüfen · ");
+          using(var focus=new FieldSlides.Monitor(notes.Handle))
+          {
+            Ui("Excel-Ziel anzeigen",true);
+            Ui("Nebenbei in Excel",true);
+            Ui("Nicht bestätigt · Ziel vor erneutem Versuch prüfen");
+            test("Kollision im geparkten Excel-Bereich · Notiz bleibt allein, Word bleibt vorn",
+              FieldEnergy.NoteOnly((object[,])output.Range["J50:L56"].Value2) && focus.Switches==0 &&
+              OfficeWindow.GetForegroundWindow()==notes.Handle && (string)doc.Paragraphs[2].Range.Text=="\r" &&
+              (string)doc.Paragraphs[3].Range.Text=="Bitte prüfen · Rückfragen\r" && (int)slides.Count==6);
+          }
+          win.Activate();
+          FieldEnergy.Front(target);
+          Direct("Ghost, zeig mir Auftrag eins.");
+          Ui("PowerPoint-Ziel anzeigen");
+          Ui("Word-Ziel anzeigen");
+          test("Nur das betroffene Ziel wurde entfernt",FindButton("Excel-Ziel anzeigen")==null);
+          Ui("Tabelle",true);
+          FieldEnergy.Front(source);
+          output.Range["J41:L47"].Select();
+          Thread.Sleep(520);
+          Ui("Ziel prüfen · Excel 7 × 3",true);
+          Ui("21 Zellen füllen");
+          output.Range["F10"].Select();
+          Ui("Ziel parken",true);
+          Ui("PowerPoint-Ziel anzeigen");
+          Ui("Word-Ziel anzeigen");
+          FieldEnergy.Front(notes);
           using(var focus=new FieldSlides.Monitor(notes.Handle))
           {
             Ui("Excel-Ziel anzeigen",true);
