@@ -25,6 +25,7 @@ internal sealed class TextReview(ITextTarget target,string body,long until)
     office.InspectSheet() : SheetView.Blocked;
   internal long Remaining=>Math.Max(0,until-Environment.TickCount64);
   internal string Body=>body;
+  internal bool Pending=>Volatile.Read(ref consumed)==0;
   internal ExcelTable? Table=>(target as OfficeText)?.Table;
   internal bool Claim()=>Environment.TickCount64<until && Interlocked.CompareExchange(ref consumed,1,0)==0;
   internal void Commit(Func<bool> current)=>Apply(current,false);

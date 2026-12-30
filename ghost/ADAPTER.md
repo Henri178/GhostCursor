@@ -16,6 +16,10 @@ Für die Hintergrundbearbeitung verwenden `OfficeText` und `SlidePlacement` dies
 
 Der Adapter bindet das Ziel an ein konkretes Office-Fenster. [FieldWindows](Tests/FieldWindows.cs) öffnet sechs Testdateien und prüft je Programm parallele Fenster im selben Prozess. Eine zweite Ansicht derselben Datei bleibt gesperrt. Mit `--field-windows` und dem Pfad zu einem neuen Testordner lässt sich dieser Lauf wiederholen.
 
+[ParallelJob](ParallelJob.cs) hält pro unterstützter Office-App ein geprüftes Ziel ohne Schreibfreigabe im Speicher. Nur das erneute Anzeigen der Vorschau mit anschließendem Klick kann die Ausgabe freigeben. Änderungen, Ablauf und Verwerfen betreffen jeweils die zugehörigen Objekte. Auch bei gleichem Dateinamen darf ein abgelaufener Timer keine neue Vormerkung entfernen.
+
+[ForegroundWatch](ForegroundPartner.cs) läuft vom Freigabeklick bis zum Abschluss der Hintergrundübergabe auf dem Windows-Oberflächenthread. Der Handler merkt nur, ob ein anderes Fenster in den Vordergrund kam. Die Prüfung des aktuellen Fensters auf dem Office-Thread bleibt bestehen. Der automatisierte Lauf mit `--field-focus` und einem neuen Testordner wechselt kurz zwischen zwei eigenen Excel-Fenstern und prüft die Sperre nach der Rückkehr.
+
 Für das Schreiben zwischen zwei Excel-Blättern verlangt [OfficeText](TextTargets.cs) zusätzlich die Identität des aktiven Arbeitsblatts und die unveränderte Zielmappe. Die Leiste fragt während der Vorschau nur den Zustand für die Schaltflächen ab. Die Prüfung vor dem Schreiben ist unabhängig davon. Die Office-Schnittstelle behält die ursprüngliche Zielreferenz und wählt kein anderes Blatt aus.
 
 [ExcelTable](ExcelTable.cs) hält die Werte der Vorschau unabhängig von der Quelle fest. Die Tabelle verwendet eine rechteckige Zuweisung und prüft bei der Rückgabe auch die Datentypen. Der Adapter lehnt gemischte Formate und unpassende Zielgrößen ab. [FieldText](Tests/FieldText.cs) setzt unmittelbar vor dem letzten Zugriff eine Datenregel, eine Notiz, einen Text oder ein anderes Zahlenformat. [FieldReview](Tests/FieldReview.cs) bedient die echte Leiste und prüft die Übergabe in beide Richtungen zwischen Excel und PowerPoint.

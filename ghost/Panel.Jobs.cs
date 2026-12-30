@@ -83,16 +83,27 @@ internal sealed partial class Panel
     displayed=null;pendingSheet=null;caption=null;
     studio=true;
     ShowJob(selected);
-    if(request.Action=="resume")ResumeTarget(selected);
+    if(request.Action=="resume")
+    {
+      if(selected.Parked.Count==1)OnParkedCommand(selected,selected.Parked[0],true);
+      else ChooseDestination(selected);
+    }
   }
 
-  private void ResumeTarget(ParallelJob job)
+  private void ChooseDestination(ParallelJob job)
   {
-    var target=job.Parked;
-    job.Parked=null;
-    if(target==null || !target.Current(job.Plan))
+    job.Status=job.Parked.Count==0?"Kein geparktes Ziel · Ziel erneut wählen":"Mehrere Ziele · Wähle die passende App";
+    studio=true;
+    ShowJob(job);
+  }
+
+  private void OnParkedCommand(ParallelJob job,PendingTarget target,bool resume)
+  {
+    if(!enabled || !studio || writing || saving || connecting || reviewingSlides ||
+       work!=job.Plan || !jobs.Contains(job) || !job.Forget(target))return;
+    if(!resume || !target.Current(job.Plan))
     {
-      job.Status="Entwurf oder Frist geändert · Ziel erneut wählen";
+      job.Status=resume?"Entwurf oder Frist geändert · Ziel erneut wählen":"Ziel verworfen · "+target.Label;
       ShowJob(job);
       return;
     }
@@ -110,19 +121,27 @@ internal sealed partial class Panel
 
   private async Task PresentTarget(long id,ParallelJob job,PendingTarget pending)
   {
+    // Only a successfully captured replacement can supersede a parked
+    // destination. An unrelated review or a failed capture leaves it alone.
+    if(pending.Destination!=null && !job.ReplaceDestination(pending))
+    {
+      ReviewNotice("Entwurf oder Frist geändert · Ziel erneut wählen");
+      return;
+    }
     var token=job.Lifetime;
     async void Park()
     {
-      if(writing || !placement.Active(id) || work!=job.Plan || !pending.Current(job.Plan))return;
+      if(writing || !placement.Active(id) || work!=job.Plan || !job.Park(pending))return;
       ClearReview();
-      job.Parked=pending;
       job.Status="Ziel geparkt · Frist läuft weiter";
       ShowJob(job);
-      try { await Task.Delay(TimeSpan.FromMilliseconds(pending.Remaining),token); }
+      try
+      {
+        while(pending.Remaining>0)await Task.Delay(TimeSpan.FromMilliseconds(pending.Remaining),token);
+      }
       catch(OperationCanceledException) { return; }
-      if(!ReferenceEquals(job.Parked,pending))return;
-      job.Parked=null;
-      job.Status="Ziel abgelaufen · Neu wählen";
+      if(!job.Forget(pending))return;
+      job.Status="Ziel abgelaufen · "+pending.Label;
       if(job.Plan==work && studio && !reviewingSlides)WorkStatus(job.Status);
     }
     if(pending is ParkedTarget text)

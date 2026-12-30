@@ -19,7 +19,7 @@ internal sealed partial class Panel
   }
   private void ShowJob(ParallelJob job)
   {
-    if(job.Parked is {} target && !target.Current(job.Plan))job.Parked=null;
+    job.Prune();
     notice=0;
     var active=OfficeWindow.GetForegroundWindow();
     KeepEditorActive(active!=self && OfficeWindow.Class(active) is "PPTFrameClass" or "XLMAIN" or "OpusApp");
@@ -155,8 +155,6 @@ internal sealed partial class Panel
     if(action!="forget")confirmUntil=0;
     switch(action)
     {
-      case "resume": ResumeTarget(ActiveJob);return;
-      case "unpark": ActiveJob.Parked=null;ActiveJob.Status="Ziel verworfen";ShowJob(ActiveJob);return;
       case "search": Search(ActiveJob);return;
       case "back": BackToLive();return;
       case "text": ReviewText();return;

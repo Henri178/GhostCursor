@@ -4,6 +4,14 @@ using System.Text;
 
 internal static class TargetChecks
 {
+  private sealed record Reservation(WorkItem Draft,ParallelPlan Plan,long Version,Tool App,long Left=60000)
+    : PendingTarget(Draft,Plan,Version)
+  {
+    internal override Tool? Destination=>App;
+    internal override long Remaining=>Left;
+    internal override string Label=>Flow.Name(App);
+  }
+
   internal static void Run(Action<bool,string> check)
   {
     var dir=Directory.CreateTempSubdirectory("GhostCursor-Test-");
@@ -178,12 +186,27 @@ internal static class TargetChecks
     var second=ParallelChecks.Demo();
     var held=new ParkedTarget(1,first.Current,new TextReview(new EditorFile(file),body,Environment.TickCount64+10000),first,first.Edition(first.Current));
     check(held.Current(first),"Vorgemerktes Ziel ist aktuell");
-    var job=new ParallelJob(1,first,[]) { Parked=held };
+    var job=new ParallelJob(1,first,[]);
+    check(!job.Park(held),"Vorgemerkte Textdatei ist kein Office-Ziel");
+    var word=new Reservation(first.Current,first,first.Edition(first.Current),Tool.Word);
+    var excel=word with { App=Tool.Excel };
+    var slides=word with { App=Tool.Slides };
+    check(job.Park(word) && job.Park(excel) && job.Park(slides) && job.Parked.Count==3,
+      "Drei unabhängige Office-Ziele im selben Auftrag");
+    check(!job.Park(excel with { Left=0 }) && !job.Park(excel with { App=Tool.Browser }) &&
+      !job.Park(new Reservation(second.Current,second,second.Edition(second.Current),Tool.Excel)) &&
+      job.Parked.Count==3,"Abgelaufenes, fremdes oder ungeeignetes Ziel ersetzt keine Vormerkung");
+    var next=excel with {};
+    check(job.Park(next) && !job.Forget(excel) && ReferenceEquals(job.Parked[^1],next) &&
+      job.Parked.Count==3,"Früherer Klick oder Timer verwirft kein gleichlautendes Ersatzziel");
+    check(job.Forget(next) && !job.Forget(next) && job.Parked.SequenceEqual([word,slides]),
+      "Nur das gewählte Ziel aus dem Auftrag nehmen");
     var lifetime=job.Lifetime;
     job.Cancel();
-    check(job.Parked==held && !lifetime.IsCancellationRequested,"Rechercheabbruch lässt das Ziel bestehen");
+    check(job.Parked.SequenceEqual([word,slides]) && !lifetime.IsCancellationRequested,"Rechercheabbruch lässt die Ziele bestehen");
     job.Discard();
-    check(job.Parked==null && lifetime.IsCancellationRequested,"Löschen gibt das geparkte Ziel frei");
+    check(job.Parked.Count==0 && lifetime.IsCancellationRequested && !job.Park(word),
+      "Löschen gibt alle geparkten Ziele frei und sperrt verspätetes Parken");
     first.Note="Neue Ergänzung";
     check(!held.Current(first),"Überholter Beitrag entwertet das Ziel");
     first.Note="";
@@ -193,12 +216,22 @@ internal static class TargetChecks
     reviewPlan.Follow(Tool.Mail);
     var message=reviewPlan.Current;
     var saved=new ParkedTarget(1,message,held.Review,reviewPlan,reviewPlan.Edition(message));
+    var concurrent=new ParallelJob(3,reviewPlan,[]);
+    var mailTarget=new Reservation(message,reviewPlan,reviewPlan.Edition(message),Tool.Word);
+    check(concurrent.Park(mailTarget),"Mailtext für Word vorgemerkt");
     reviewPlan.Follow(Tool.Notes);
+    var tasks=reviewPlan.Current;
+    check(concurrent.Park(new Reservation(tasks,reviewPlan,reviewPlan.Edition(tasks),Tool.Excel)),
+      "Aufgaben zusätzlich für Excel vorgemerkt");
     reviewPlan.Revise("Aufgaben bis Mittwoch wieder vorlegen.");
+    check(concurrent.Prune() && ReferenceEquals(concurrent.Parked.Single(),mailTarget),
+      "Entwurfsänderung entwertet nur die betroffene Ausgabe");
     check(saved.Current(reviewPlan),"Bearbeitung anderer Ausgabe lässt das Mailziel bestehen");
     reviewPlan.Follow(Tool.Mail);
     reviewPlan.Revise("Bitte stattdessen am Freitag prüfen.");
     reviewPlan.Revise(message.Body);
+    check(concurrent.Prune() && concurrent.Parked.Count==0,
+      "Wiederhergestellte Fassung benötigt weiterhin neue Zielprüfung");
     check(!saved.Current(reviewPlan) && reviewPlan.ForExport==message && !reviewPlan.HasEdit,
       "Ändern und Zurücksetzen erneuert keine alte Einfügefreigabe");
     first.Begin(1);

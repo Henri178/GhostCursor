@@ -69,3 +69,42 @@ internal sealed record ForegroundPartner(Surface Window,string Class,OfficeWindo
     catch(UnauthorizedAccessException) { return false; }
   }
 }
+
+// Created and disposed on the WPF dispatcher around one approved background
+// operation. A switch away and back can fall entirely between two Office calls.
+// Retain only whether a foreground change occurred, never the other window.
+internal sealed class ForegroundWatch : IDisposable
+{
+  private const uint ForegroundChanged=3;
+  private delegate void WindowEvent(nint hook,uint kind,nint hwnd,int obj,int child,uint thread,uint time);
+  [DllImport("user32.dll")] private static extern nint SetWinEventHook(uint first,uint last,nint mod,
+    WindowEvent callback,uint pid,uint tid,uint flags);
+  [DllImport("user32.dll")] private static extern bool UnhookWinEvent(nint hook);
+  private readonly WindowEvent callback;
+  private nint hook;
+  private int interrupted;
+  internal bool Steady=>Volatile.Read(ref interrupted)==0;
+
+  internal ForegroundWatch(ForegroundPartner partner)
+  {
+    nint expected=partner.Window.Handle;
+    if(expected==0 || OfficeWindow.GetForegroundWindow()!=expected)throw new InvalidOperationException();
+    callback=(_,_,window,_,_,_,_)=>{
+      if(window!=expected)Interlocked.Exchange(ref interrupted,1);
+    };
+    hook=SetWinEventHook(ForegroundChanged,ForegroundChanged,0,callback,0,0,0);
+    if(hook==0)throw new InvalidOperationException("Vordergrund nicht prüfbar");
+    if(OfficeWindow.GetForegroundWindow()!=expected)
+    {
+      Dispose();
+      throw new InvalidOperationException("Fenster gewechselt");
+    }
+  }
+  public void Dispose()
+  {
+    Interlocked.Exchange(ref interrupted,1);
+    if(hook!=0)UnhookWinEvent(hook);
+    hook=0;
+    GC.KeepAlive(callback);
+  }
+}

@@ -74,6 +74,7 @@ internal sealed partial class Panel
       if(enabled && studio && !writing && !saving && !reviewingSlides && jobs.Contains(job))ShowJob(job);
     };
     card.ParallelCommand = WorkCommand;
+    card.ParkedCommand = OnParkedCommand;
     card.SourceInitialized += (_, _) =>
     {
       self = new WindowInteropHelper(card).Handle;
@@ -132,6 +133,7 @@ internal sealed partial class Panel
       // COM call. Complete the pause on the UI thread after it returns.
       pauseRequested=true;
       placement.Reset();
+      card.OfficeProgress(stopping:true);
       poll.Stop();
       return;
     }
@@ -378,6 +380,8 @@ internal sealed partial class Panel
     demo.ReviewOutput("Excel · Testpark.xlsx · Messreihe · J2:L5","12 Zellen füllen",
       table.Body,table,w with {App="EXCEL"},()=>{},()=>{},()=>{},_=>{});
     demo.Export("../work/ghost-tabelle.png");
+    demo.OfficeProgress();
+    demo.Export("../work/ghost-schreiben.png");
     demo.Offer(new(fake, dest, new Intent().Rank(x), Preview.Prepare(x, Idea.Line)));
     demo.Export("../work/ghost-line.png");
     demo.Offer(new(fake with { Data = y }, dest, new Intent().Rank(y)));

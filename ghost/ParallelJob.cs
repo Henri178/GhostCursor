@@ -2,6 +2,7 @@ namespace GhostCursor;
 
 internal abstract record PendingTarget(WorkItem Item,ParallelPlan Owner,long Edition)
 {
+  internal abstract Tool? Destination { get; }
   internal abstract string Label { get; }
   internal abstract long Remaining { get; }
   internal bool Current(ParallelPlan plan)=>ReferenceEquals(plan,Owner) && Remaining>0 && plan.Edition(Item)==Edition;
@@ -10,13 +11,20 @@ internal abstract record PendingTarget(WorkItem Item,ParallelPlan Owner,long Edi
 internal sealed record ParkedTarget(nint Handle,WorkItem Item,TextReview Review,ParallelPlan Owner,long Edition)
   : PendingTarget(Item,Owner,Edition)
 {
+  internal override Tool? Destination=>Review.Destination switch
+  {
+    { App:"WINWORD" } w when w.Handle==Handle=>Tool.Word,
+    { App:"EXCEL" } w when w.Handle==Handle=>Tool.Excel,
+    _=>null
+  };
   internal override string Label=>Review.Label;
-  internal override long Remaining=>Review.Remaining;
+  internal override long Remaining=>Review.Pending ? Review.Remaining : 0;
 }
 
 internal sealed record ParkedSlides(WorkItem Item,SlideReview Review,ParallelPlan Owner,long Edition)
   : PendingTarget(Item,Owner,Edition)
 {
+  internal override Tool? Destination=>Tool.Slides;
   internal override string Label=>"PowerPoint · "+System.IO.Path.GetFileName(Review.Anchor.After.Document)+
     " · nach Folie "+Review.Anchor.After.Index;
   internal override long Remaining=>Review.Pending ? Math.Max(0,Review.Until-Environment.TickCount64) : 0;
@@ -29,11 +37,29 @@ internal sealed class ParallelJob(int number,ParallelPlan plan,Dictionary<WorkIt
   internal Dictionary<WorkItem,byte[]> Files=>files;
   private readonly CancellationTokenSource lifetime=new();
   internal CancellationToken Lifetime=>lifetime.Token;
-  internal PendingTarget? Parked;
+  // One unapproved destination per Office application, owned by this job.
+  // Timers and delayed button callbacks must match the exact reservation.
+  private readonly List<PendingTarget> parked=[];
+  internal IReadOnlyList<PendingTarget> Parked=>parked;
+  internal bool Prune()=>parked.RemoveAll(x=>!x.Current(plan))!=0;
+  internal bool Forget(PendingTarget target)=>parked.RemoveAll(x=>ReferenceEquals(x,target))!=0;
+  internal bool ReplaceDestination(PendingTarget pending)
+  {
+    if(lifetime.IsCancellationRequested || pending.Destination is not (Tool.Word or Tool.Excel or Tool.Slides) ||
+       !pending.Current(plan))return false;
+    parked.RemoveAll(x=>x.Destination==pending.Destination);
+    return true;
+  }
+  internal bool Park(PendingTarget pending)
+  {
+    if(!ReplaceDestination(pending))return false;
+    parked.Add(pending);
+    return true;
+  }
   internal void Discard()
   {
     Cancel();
-    Parked=null;
+    parked.Clear();
     lifetime.Cancel();
     lifetime.Dispose();
   }

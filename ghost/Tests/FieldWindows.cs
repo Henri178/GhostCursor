@@ -1,6 +1,7 @@
 using GhostCursor;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows.Threading;
 
 // Two files in the same instance of each Office program. All input is made
 // through the objects created below, never the system keyboard or clipboard.
@@ -9,15 +10,21 @@ internal sealed class FieldWindows(string folder,OfficeFixture fixture)
   [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();
   [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern nint FindWindowEx(nint root,nint after,string kind,string? title);
   [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window,out int pid);
-  internal static int Run(string directory)=>OfficeFixture.Verify(owner=>
+  internal static int Run(string directory,bool excelOnly=false)
   {
     if(Directory.Exists(directory))throw new IOException("New directory required");
-    var suite=new FieldWindows(Directory.CreateDirectory(directory).FullName,owner);
-    suite.Excel();
-    suite.Word();
-    suite.Slides();
-    return suite.errors;
-  });
+    string root=Directory.CreateDirectory(directory).FullName;
+    // Let each application's process exit before starting the next one.
+    int RunOne(Action<FieldWindows> test)=>OfficeFixture.Verify(owner=>
+    {
+      var suite=new FieldWindows(root,owner);
+      test(suite);
+      return suite.errors;
+    });
+    int failures=RunOne(test=>test.Excel());
+    if(excelOnly)return failures;
+    return failures+RunOne(test=>test.Word())+RunOne(test=>test.Slides());
+  }
 
   private int errors;
   private string FileAt(string name)=>Path.Combine(folder,name);
@@ -99,7 +106,7 @@ internal sealed class FieldWindows(string folder,OfficeFixture fixture)
       finally { second.Close(false); }
       sheet.Range["B3:D6"].Select();
       var target=View("EXCEL",(nint)(int)app.Hwnd);
-      var review=new TextReview(OfficeText.Capture(target,table),table.Body,Environment.TickCount64+120000);
+      var interrupted=new TextReview(OfficeText.Capture(target,table),table.Body,Environment.TickCount64+120000);
       sheet.Range["A9"].Select();
       notes=app.Workbooks.Add();
       dynamic own=notes.Worksheets[1];
@@ -107,6 +114,41 @@ internal sealed class FieldWindows(string folder,OfficeFixture fixture)
       notes.SaveAs(FileAt("Aufgaben.xlsx"),51);
       own.Range["F4"].Select();
       var active=View("EXCEL",(nint)(int)app.Hwnd);
+      var front=ForegroundPartner.Capture(active.Handle)!;
+      using(var watch=new ForegroundWatch(front))
+      {
+        Check(interrupted.Claim() && watch.Steady,"Fensterwechsel · eindeutiger Start");
+        int checks=0;
+        bool Current()
+        {
+          if(++checks==3)
+          {
+            output.Activate();
+            FieldEnergy.Front(target);
+            notes.Activate();
+            FieldEnergy.Front(active);
+            // Same STA in this fixture. In the app WPF continues pumping
+            // foreground notifications during a worker's Office calls.
+            var dispatcher=Dispatcher.CurrentDispatcher;
+            var limit=System.Diagnostics.Stopwatch.StartNew();
+            while(watch.Steady && limit.ElapsedMilliseconds<1800)
+              dispatcher.Invoke(()=>Thread.Sleep(10),DispatcherPriority.Background);
+            Check(front.Current(target) && !watch.Steady,
+              "Kurzer Fensterwechsel erkannt, obwohl wieder dieselbe Mappe aktiv ist");
+          }
+          return watch.Steady;
+        }
+        Blocked(()=>interrupted.CommitBeside(front,Current),"Kurzzeitiger Fensterwechsel sperrt die Freigabe");
+        Check(checks==3 && !interrupted.Claim() && table.Empty((object)sheet.Range["B3:D6"].Value2),
+          "Kein Eintrag und keine automatische Wiederholung nach der Rückkehr");
+      }
+      output.Activate();
+      FieldEnergy.Front(target);
+      sheet.Range["B3:D6"].Select();
+      var review=new TextReview(OfficeText.Capture(target,table),table.Body,Environment.TickCount64+120000);
+      sheet.Range["A9"].Select();
+      notes.Activate();
+      FieldEnergy.Front(active);
       Check(review.Claim(),"Excel · einmalige Freigabe");
       if(!WhileEditing(target,active,()=>own.Range["D5"].Value2="Lieferung klären",review.CommitBeside))return;
       Check((string)app.ActiveWorkbook.FullName==FileAt("Aufgaben.xlsx") && (string)app.Selection.Address=="$F$4" &&

@@ -30,7 +30,6 @@ internal sealed partial class Panel
     if(handle==self)handle=lastSlides;
     parkReview=null;
     card.ClearSideWrite();
-    ActiveJob.Parked=null;
     var id=placement.Reset();
     reviewingSlides=studio=true;
     KeepEditorActive(true);
@@ -99,17 +98,20 @@ internal sealed partial class Panel
     string outcome;
     try
     {
+      using var focus=beside==null?null:new ForegroundWatch(beside);
+      if(review.Destination!=null)card.OfficeProgress();
       bool confirmed=await worker.InvokeAsync(()=>
       {
         if(beside==null)review.Commit(()=>placement.Active(id) && (handle==0 || InPresentation(handle)));
-        else if(!review.CommitBeside(beside,()=>placement.Active(id)))return false;
+        else if(!review.CommitBeside(beside,()=>placement.Active(id) && focus!.Steady))return false;
         if(handle==0 || OfficeWindow.Inspect(handle)?.App is "WINWORD" or "EXCEL")
           RememberOutput(plan,item);
         return true;
       });
-      outcome=confirmed?"Übernommen · "+review.Label:"Fenster gewechselt · Einfügung im Ziel prüfen";
+      outcome=confirmed && focus?.Steady!=false?"Übernommen · "+review.Label:"Fenster gewechselt · Einfügung im Ziel prüfen";
     }
     catch { outcome="Nicht bestätigt · Ziel vor erneutem Versuch prüfen"; }
+    if(!placement.Active(id))outcome="Stopp angefordert · Ziel prüfen · Entwürfe bleiben";
     if(FinishWrite())ReviewNotice(outcome);
   }
 }

@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.16 für Windows
+# GhostCursor 0.6.0-preview.17 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -16,6 +16,15 @@ Beim eigenen Build erzeugt `npm run ghost:portable` nach der [Vorbereitung](READ
 Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
 
 ## Neu in dieser Vorschau
+
+### Aus einer Auswahl drei Office-Ziele vorbereiten
+
+1. Markiere in Excel eine Tabelle samt Überschriften und halte sie mit **Parallel** fest. Wähle **Folien**, prüfe in PowerPoint die Einfügestelle und klicke **Ziel parken**.
+2. Wähle im selben Auftrag **Tabelle**. Markiere in Excel einen gleich großen freien Bereich, prüfe das Ziel und klicke danach außerhalb des Bereichs. Parke auch dieses Ziel.
+3. Öffne **Bericht**, setze in Word den Cursor in einen leeren Absatz und klicke **Textziel prüfen**. Wechsle in einen anderen Absatz. Mit **Ziel parken** stehen jetzt alle drei Ausgaben zur Wahl.
+4. Schreibe in Word weiter. Öffne **Excel-Ziel anzeigen**, prüfe Adresse und Werte und bestätige **Nebenbei in Excel**. Öffne den Auftrag erneut. Die Ziele für Word und PowerPoint bleiben bis zu ihrer jeweiligen Frist verfügbar.
+
+Mit **Einfügen stoppen** unterbrichst du nur die laufende Übergabe. Warte, bis Office zurückmeldet, was übernommen wurde, und prüfe das Dokument. Ein bereits begonnener Schritt kann noch abschließen. Während einer Hintergrundübergabe führt auch ein erkannter kurzer Fensterwechsel zum Stopp bei der nächsten Prüfung. **Pause** verwirft alle offenen Aufträge.
 
 ### Im Browser einen leeren Absatz ergänzen
 
@@ -125,7 +134,7 @@ Wechselst du zum Zielblatt zurück, steht wieder die direkte Einfügung zur Verf
 
 GhostCursor erkennt die Hauptfenster von Word, PowerPoint, Excel, Chrome, Edge, Brave, Vivaldi, Firefox, VS Code, VSCodium, Editor und Notepad++ anhand des Prozesses und der Fensterklasse. Mit Chromium und Excel wurde der Ablauf unter Windows praktisch geprüft. Einzelne Fenster oder Dialoge können die Prüfung verhindern. Bei einem Konflikt kontrolliere beide Fenster vor einem neuen Versuch.
 
-Mit **Ziel parken** kannst du pro Auftrag eine Stelle in Word, Excel oder PowerPoint zurückstellen. **Ziel wieder anzeigen** zeigt die vorgemerkte Ausgabe erneut. Die zwei Minuten beginnen bei der ursprünglichen Zielwahl. Ändert sich dein Beitrag oder der bearbeitete Text, wähle das Ziel erneut. Eine neue Zielprüfung für diesen Auftrag ersetzt die bisherige Stelle. **Ziel verwerfen** lässt den Entwurf stehen.
+Jeder Auftrag merkt sich je ein Ziel für Word, Excel und PowerPoint. Jede Vorschau gilt ab der ersten Prüfung zwei Minuten. Bei mehreren Vormerkungen zeigt „Ghost, Ziel wieder anzeigen“ die Auswahl. Eine neue erfolgreiche Prüfung ersetzt die vorherige Stelle für dieselbe App. **Verwerfen** neben einem Ziel entfernt nur diese Vormerkung. Eine Textänderung entwertet alle Ziele dieses Entwurfs. Änderungen an **Dein Beitrag** betreffen den gesamten Auftrag.
 
 Die Befehle funktionieren in der Leiste und bei erkannten lokalen Sprachbefehlen. „Ghost, zeig mir Auftrag zwei“, „Ghost, lieber als E-Mail“, „Ghost, zeig mir den Bericht“ und „Ghost, zeig mir die Folien“ wechseln zu vorhandenen Entwürfen. Mit „Ghost, Ziel parken“ und „Ghost, Ziel wieder anzeigen“ wechselst du zwischen Vorschau und Auftrag. „Ghost, stopp die Recherche“ beendet die Suche des aktuellen Auftrags. Zur Freigabe musst du die Vorschau selbst bestätigen.
 

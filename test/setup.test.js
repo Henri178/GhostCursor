@@ -313,7 +313,38 @@ function reply(data, status = 200) {
   return response;
 }
 
+// Keep the small fixture's bytes and file operations real. Vary only the
+// free space reported to the downloader, independently of the host drive.
+function downloadSpace(t, available = 200e6 + item.size) {
+  const stat = { bavail: available, bsize: 1 };
+  t.mock.method(fs, "statfsSync", () => stat);
+  return stat;
+}
+
+test("downloads reserve 200 MB beyond the remaining bytes before requesting data", async (t) => {
+  const stat = downloadSpace(t);
+  for (const have of [0, 100]) {
+    const file = path.join(folder(t), "model");
+    const part = file + ".part";
+    if (have) fs.writeFileSync(part, body.subarray(0, have));
+    const request = t.mock.fn(async () =>
+      reply(body.subarray(have), have ? 206 : 200),
+    );
+    stat.bavail = 200e6 + item.size - have - 1;
+    await assert.rejects(download(item, file, { request }), { kind: "space" });
+    assert.equal(request.mock.callCount(), 0);
+    assert.equal(fs.existsSync(file), false);
+    if (have) assert.deepEqual(fs.readFileSync(part), body.subarray(0, have));
+    else assert.equal(fs.existsSync(part), false);
+    stat.bavail++;
+    await download(item, file, { request });
+    assert.equal(request.mock.callCount(), 1);
+    assert.deepEqual(fs.readFileSync(file), body);
+  }
+});
+
 test("a stopped download continues where it was and is checked before use", async (t) => {
+  downloadSpace(t);
   const file = path.join(folder(t), "model");
   await assert.rejects(
     download(item, file, { request: async () => reply(body.subarray(0, 100)) }),
@@ -332,6 +363,7 @@ test("a stopped download continues where it was and is checked before use", asyn
 });
 
 test("a changed download is thrown away, and cancelling keeps what arrived", async (t) => {
+  downloadSpace(t);
   const file = path.join(folder(t), "model");
   const changed = Buffer.from(body);
   changed[5] ^= 1;
@@ -560,6 +592,7 @@ test("cancelling the local model waits for cleanup and resumes the same file", a
 });
 
 test("a cancelled resume keeps its partial file if the server ignores the range", async (t) => {
+  downloadSpace(t);
   const file = path.join(folder(t), "model");
   const controller = new AbortController();
   const first = body.subarray(0, 100);
@@ -578,6 +611,7 @@ test("a cancelled resume keeps its partial file if the server ignores the range"
 });
 
 test("an oversized response discards the partial model before a clean retry", async (t) => {
+  downloadSpace(t);
   for (const resumed of [false, true]) {
     const file = path.join(folder(t), "model");
     const part = file + ".part";
@@ -611,6 +645,7 @@ test("an oversized response discards the partial model before a clean retry", as
 });
 
 test("cancelling verification preserves unverified bytes only as a part file", async (t) => {
+  downloadSpace(t);
   const file = path.join(folder(t), "model");
   const controller = new AbortController();
   fs.writeFileSync(file + ".part", body);

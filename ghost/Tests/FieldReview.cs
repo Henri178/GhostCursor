@@ -9,7 +9,8 @@ using Native=Interop.UIAutomationClient;
 internal static class FieldReview
 {
   [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();
-  internal static void Run(int testPid,OfficeWindow source,OfficeWindow target,object presentation,Action<string,bool> test)
+  internal static void Run(int testPid,OfficeWindow source,OfficeWindow target,object presentation,Action<string,bool> test,
+    OfficeFixture suite,string wordFile)
   {
     using var child=Process.GetProcessById(testPid);
     if(child.ProcessName!="GhostCursor" || child.MainWindowHandle==0 ||
@@ -284,6 +285,108 @@ internal static class FieldReview
       Ui("Nach Folie 2 einfügen");
       Direct("Ghost, Ziel parken.");
       Ui("Ziel wieder anzeigen");
+      Ui("Tabelle",true);
+      Ui("Ziel prüfen · Excel 7 × 3");
+      FieldEnergy.Front(source);
+      dynamic numbers=source.Bind();
+      try
+      {
+        dynamic output=numbers.ActiveSheet;
+        output.Range["J41:L47"].Select();
+        Thread.Sleep(520);
+        Ui("Ziel prüfen · Excel 7 × 3",true);
+        Ui("21 Zellen füllen");
+        output.Range["F10"].Select();
+        Ui("Ziel parken",true);
+        Ui("Excel-Ziel anzeigen");
+        Ui("PowerPoint-Ziel anzeigen");
+        test("Excel und PowerPoint im selben Auftrag ohne Einfügung geparkt",
+          (int)slides.Count==6 && ((object[,])output.Range["J41:L47"].Value2).Cast<object?>().All(x=>x==null));
+        Ui("Excel-Ziel verwerfen",true);
+        Ui("Ziel wieder anzeigen");
+        test("Excel-Ziel separat verworfen · Folien bleiben geparkt",
+          (int)slides.Count==6 && output.Range["J41"].Value2==null);
+        output.Range["J41:L47"].Select();
+        Ui("Ziel prüfen · Excel 7 × 3",true);
+        Ui("21 Zellen füllen");
+        output.Range["F10"].Select();
+        Ui("Ziel parken",true);
+        Ui("PowerPoint-Ziel anzeigen");
+        Ui("Bericht",true);
+        Ui("Textziel prüfen");
+        dynamic word=suite.Open("Word");
+        dynamic? doc=null;
+        try
+        {
+          word.Visible=true;
+          doc=word.Documents.Add();
+          doc.Content.Text="Redaktionskonferenz\r\rRückfragen";
+          doc.SaveAs2(wordFile,16);
+          doc.Paragraphs[2].Range.Select();
+          word.Selection.Collapse(1);
+          var notes=OfficeWindow.Inspect((nint)(int)doc.ActiveWindow.Hwnd)!;
+          FieldEnergy.Front(notes);
+          Thread.Sleep(520);
+          Ui("Textziel prüfen",true);
+          Ui("Absatz ergänzen");
+          doc.Paragraphs[3].Range.Select();
+          word.Selection.Collapse(1);
+          Ui("Ziel parken",true);
+          Ui("Word-Ziel anzeigen");
+          Ui("Excel-Ziel anzeigen");
+          Ui("PowerPoint-Ziel anzeigen");
+          test("Alle drei Zielprogramme ohne Schreibzugriff bereit",
+            (string)doc.Paragraphs[2].Range.Text=="\r" && output.Range["L47"].Value2==null && (int)slides.Count==6);
+          win.Activate();
+          FieldEnergy.Front(target);
+          Direct("Ghost, Ziel wieder anzeigen.");
+          Ui("Mehrere Ziele · Wähle die passende App");
+          Ui("2 · Excel",true);
+          Ui("1 · Excel",true);
+          Ui("PowerPoint-Ziel anzeigen");
+          Ui("Word-Ziel anzeigen");
+          FieldEnergy.Front(notes);
+          word.Selection.TypeText("Bitte prüfen · ");
+          using(var focus=new FieldSlides.Monitor(notes.Handle))
+          {
+            Ui("Excel-Ziel anzeigen",true);
+            Ui("Nebenbei in Excel",true);
+            Ui("Übernommen · Excel · Netzeinspeisung.xlsx · Netzeinspeisung · J41:L47");
+            word.Selection.TypeText("Windkraft · ");
+            test("Excel aus drei Zielen bei laufender Word-Arbeit",
+              ((object[,])output.Range["A5:C11"].Value2).Cast<object>().SequenceEqual(
+                ((object[,])output.Range["J41:L47"].Value2).Cast<object>()) &&
+              (string)doc.Paragraphs[3].Range.Text=="Bitte prüfen · Windkraft · Rückfragen\r" &&
+              (string)doc.Paragraphs[2].Range.Text=="\r" && focus.Switches==0);
+          }
+          win.Activate();
+          FieldEnergy.Front(target);
+          Direct("Ghost, zeig mir Auftrag eins.");
+          Ui("PowerPoint-Ziel anzeigen");
+          Ui("Word-Ziel anzeigen",true);
+          using(var focus=new FieldSlides.Monitor(target.Handle))
+          {
+            Ui("Nebenbei in Word",true);
+            Ui("Übernommen · Word · Besprechung.docx · Leerer Absatz bei Zeichen 20");
+            test("Word aus zwei Zielen bei aktiver Präsentation",
+              ((string)doc.Content.Text).Contains("Photovoltaik") && (int)slides.Count==6 && focus.Switches==0);
+          }
+          doc.Save();
+          doc.Close(0);
+          doc=null;
+          doc=word.Documents.Open(wordFile,false,true,false);
+          string result=doc.Content.Text;
+          test("Wiedergeöffneter Word-Bericht mit eigener Schlussnotiz",
+            result.StartsWith("Redaktionskonferenz\r") && result.Contains("Photovoltaik") &&
+            result.EndsWith("Bitte prüfen · Windkraft · Rückfragen\r"));
+        }
+        finally { if(doc!=null)doc.Close(0); }
+        win.Activate();
+        FieldEnergy.Front(target);
+        Direct("Ghost, zeig mir Auftrag eins.");
+        Ui("Ziel wieder anzeigen");
+      }
+      finally { Marshal.ReleaseComObject(numbers); }
       Ui("2 · Excel",true);
       Ui("1 · Excel",true);
       Ui("Ziel wieder anzeigen",true);

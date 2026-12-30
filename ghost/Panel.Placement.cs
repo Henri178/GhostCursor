@@ -56,11 +56,21 @@ internal sealed partial class Panel
   {
     if(position==-1)
     {
-      if(placingSlides)placement.Reset();
-      else if(reviewingSlides)ReviewNotice("Einfügen abgebrochen · Entwürfe bleiben");
-      else if(enabled && !saving && !writing && work!=null && ActiveJob.Parked!=null)
+      if(placingSlides)
       {
-        ActiveJob.Parked=null;
+        placement.Reset();
+        card.OfficeProgress(stopping:true);
+      }
+      else if(reviewingSlides)ReviewNotice("Einfügen abgebrochen · Entwürfe bleiben");
+      else if(enabled && !saving && !writing && work!=null && ActiveJob.Parked.Count!=0)
+      {
+        ActiveJob.Prune();
+        if(ActiveJob.Parked.Count!=1)
+        {
+          ChooseDestination(ActiveJob);
+          return;
+        }
+        ActiveJob.Forget(ActiveJob.Parked[0]);
         ActiveJob.Status="Ziel verworfen";
         if(studio)ShowJob(ActiveJob);
         else ReviewNotice("Ziel verworfen · Entwürfe bleiben");
@@ -77,7 +87,6 @@ internal sealed partial class Panel
     if(handle==self)handle=lastSlides;
     parkReview=null;
     card.ClearSideWrite();
-    ActiveJob.Parked=null;
     var id=placement.Reset();
     reviewingSlides=true;
     KeepEditorActive(true);
@@ -127,18 +136,21 @@ internal sealed partial class Panel
     string outcome;
     try
     {
+      using var focus=beside==null?null:new ForegroundWatch(beside);
+      card.OfficeProgress();
       bool confirmed=await worker.InvokeAsync(()=>
       {
         if(beside==null)placement.Insert(id,review,()=>InPresentation(review.Anchor.After.Window.Handle));
-        else if(!placement.InsertBeside(id,review,beside,()=>placement.Active(id)))return false;
+        else if(!placement.InsertBeside(id,review,beside,()=>placement.Active(id) && focus!.Steady))return false;
         RememberOutput(pending.Owner,pending.Item);
         return true;
       });
       int count=review.Draft.Pages!.Length;
-      outcome=confirmed?$"{count} {(count==1?"Folie":"Folien")} nach Folie {review.Anchor.After.Index} eingefügt":
+      outcome=confirmed && focus?.Steady!=false?$"{count} {(count==1?"Folie":"Folien")} nach Folie {review.Anchor.After.Index} eingefügt":
         "Fenster gewechselt · Präsentation prüfen";
     }
     catch { outcome="Einfügen gestoppt · Präsentation prüfen"; }
+    if(!placement.Active(id))outcome="Stopp angefordert · Präsentation prüfen · Entwürfe bleiben";
     if(FinishWrite())ReviewNotice(outcome);
   }
 }

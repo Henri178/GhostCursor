@@ -10,13 +10,15 @@ internal sealed partial class Card
 {
   internal Action? OpenParallel,AddJob;
   internal Action<ParallelJob>? SwitchJob;
+  internal Action<ParallelJob,PendingTarget,bool>? ParkedCommand;
   internal Action<string>? ParallelCommand;
   private Button? parallelBadge;
   private string? pinned;
   private Action? updateParallel;
   private TextBlock? parallelMessage;
   private Button? slideReview;
-  internal bool OverSlideReview=>slideReview?.IsMouseOver==true;
+  private StackPanel? parkedRows;
+  internal bool OverSlideReview=>slideReview?.IsMouseOver==true || parkedRows?.IsMouseOver==true;
   internal void Badge(string? state)
   {
     pinned=state;
@@ -78,22 +80,35 @@ internal sealed partial class Card
       }
       surface.Children.Add(switcher);
     }
-    StackPanel? parked=null;
-    if(job?.Parked is {} pending)
+    var parked=parkedRows=new StackPanel();
+    surface.Children.Add(parked);
+    PendingTarget[] shown=[];
+    void RefreshParked()
     {
-      parked=new StackPanel();
-      parked.Children.Add(Label(pending.Label,13,secondary));
-      var row=new WrapPanel {Margin=new(0,4,0,9)};
-      row.Children.Add(Btn("Ziel wieder anzeigen",()=>ParallelCommand?.Invoke("resume")));
-      row.Children.Add(Btn("Ziel verwerfen",()=>ParallelCommand?.Invoke("unpark")));
-      parked.Children.Add(row);
-      surface.Children.Add(parked);
+      if(job==null || shown.SequenceEqual(job.Parked,ReferenceEqualityComparer.Instance))return;
+      shown=[..job.Parked];
+      parked.Children.Clear();
+      foreach(var pending in shown)
+      {
+        string prefix=Flow.Name(pending.Destination!.Value)+"-Ziel";
+        var row=new WrapPanel {Margin=new(0,4,0,9)};
+        var resume=Btn(shown.Length==1?"Ziel wieder anzeigen":prefix+" anzeigen",
+          ()=>ParkedCommand?.Invoke(job,pending,true));
+        var forget=Btn("Verwerfen",()=>ParkedCommand?.Invoke(job,pending,false),false,
+          shown.Length==1?"Ziel verwerfen":prefix+" verwerfen");
+        resume.Focusable=forget.Focusable=false;
+        resume.Foreground=ice;
+        resume.Margin=new(0,0,6,0);
+        row.Children.Add(resume);
+        row.Children.Add(forget);
+        parked.Children.Add(Label(pending.Label,13,secondary));
+        parked.Children.Add(row);
+      }
     }
     void RecheckTarget()
     {
-      if(job?.Parked is not {} held || held.Current(plan))return;
-      job.Parked=null;
-      if(parked!=null)parked.Visibility=Visibility.Collapsed;
+      if(job==null || !job.Prune())return;
+      RefreshParked();
       job.Status="Entwurf geändert · Ziel erneut prüfen";
       if(parallelMessage!=null)parallelMessage.Text=job.Status;
     }
@@ -223,7 +238,7 @@ internal sealed partial class Card
     updateParallel=()=>
     {
       RefreshTabs();
-      if(parked!=null && job?.Parked==null)parked.Visibility=Visibility.Collapsed;
+      RefreshParked();
       if(search!=null && query!=null)
       {
         search.Content=job?.Search!=null?"Stoppen":"Suchen";
@@ -259,11 +274,39 @@ internal sealed partial class Card
   }
 
   private Action<nint,SheetView>? sideWrite;
+  private DockPanel? reviewOptions;
+  private Action<bool>? writeProgress;
+  internal void OfficeProgress(bool stopping=false)=>writeProgress?.Invoke(stopping);
+  private void BindProgress(Button confirm,Button stop,TextBlock hint)
+  {
+    writeProgress=stopping=>
+    {
+      static void Caption(Button button,string text)
+      {
+        button.Content=button.ToolTip=text;
+        AutomationProperties.SetName(button,text);
+      }
+      if(reviewOptions!=null)
+      {
+        reviewOptions.IsEnabled=false;
+        reviewOptions.Opacity=.45;
+      }
+      confirm.IsEnabled=false;
+      confirm.Opacity=.6;
+      Caption(confirm,stopping?"Stopp angefordert":"Einfügen läuft …");
+      stop.IsEnabled=!stopping;
+      Caption(stop,"Einfügen stoppen");
+      hint.Text=stopping?"Office kann den aktuellen Schritt noch abschließen. Prüfe danach das Ziel.":
+        "Ein Stopp gilt nur für diese Einfügung. Die anderen Ziele bleiben vorgemerkt.";
+    };
+  }
   internal TextReview? SheetReview { get; private set; }
   internal void ClearSideWrite()
   {
     SheetReview=null;
     sideWrite=null;
+    reviewOptions=null;
+    writeProgress=null;
   }
   internal void RefreshSideWrite(nint handle,SheetView view=SheetView.Blocked)=>sideWrite?.Invoke(handle,view);
   private void SideActions(OfficeWindow target,Button direct,Action park,Action<ForegroundPartner> beside)
@@ -288,6 +331,7 @@ internal sealed partial class Card
     },true);
     side.Focusable=false;
     options.Children.Add(side);
+    reviewOptions=options;
     sideWrite=(handle,view)=>
     {
       other=ForegroundPartner.Capture(handle);
@@ -363,6 +407,7 @@ internal sealed partial class Card
     cancel.Margin=new(0,0,6,0);
     row.Children.Add(cancel);
     cancel.Focusable=confirm.Focusable=false;
+    if(destination!=null)BindProgress(confirm,cancel,hint);
     row.Children.Add(confirm);
     root.Children.Add(row);
   }
@@ -390,6 +435,7 @@ internal sealed partial class Card
     if(park!=null && beside!=null)SideActions(dest.Window,confirm,park,beside);
     var actions=new DockPanel();
     var discard=Btn("Verwerfen",discardReview);
+    BindProgress(confirm,discard,hint);
     discard.Focusable=false;
     discard.Margin=new(0,0,6,0);
     actions.Children.Add(discard);

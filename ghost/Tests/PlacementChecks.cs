@@ -1,4 +1,6 @@
 using GhostCursor;
+using System.Windows.Automation;
+using System.Windows.Controls;
 
 internal static class PlacementChecks
 {
@@ -54,6 +56,29 @@ internal static class PlacementChecks
       plan,plan.Edition(source));
     check(reservation.Current(plan) && reservation.Label.Contains("nach Folie 2") &&
       !reservation.Current(ParallelChecks.Demo()),"Folienziel an Auftrag und Anker gebunden");
+    var card=new Card(()=>{},()=>{},(_,_)=>{});
+    try
+    {
+      void CheckProgress(string app)
+      {
+        var rows=card.Body.Children.OfType<DockPanel>().TakeLast(2).ToArray();
+        var buttons=rows[1].Children.OfType<Button>().ToArray();
+        card.OfficeProgress();
+        check(!rows[0].IsEnabled && buttons[0].IsEnabled && !buttons[1].IsEnabled &&
+          AutomationProperties.GetName(buttons[0])=="Einfügen stoppen" &&
+          AutomationProperties.GetName(buttons[1])=="Einfügen läuft …",
+          app+" · Übergabe sperrt erneute Freigabe und Parken, Stopp bleibt bedienbar");
+        card.OfficeProgress(stopping:true);
+        check(!buttons[0].IsEnabled && AutomationProperties.GetName(buttons[1])=="Stopp angefordert",
+          app+" · Stopp wird sichtbar, keine zweite Bestätigung");
+      }
+      card.ReviewPlacement(reservation.Review,()=>{},()=>{},()=>{},_=>{});
+      CheckProgress("PowerPoint");
+      card.ReviewOutput("Excel · Plan · D2","Zelle füllen","Bericht",null,
+        new(0,0,0,"EXCEL",""),()=>{},()=>{},()=>{},_=>{});
+      CheckProgress("Excel");
+    }
+    finally {card.Close();}
     plan.Note="Spätere Ergänzung";
     plan.Note="Nicht bestätigt";
     check(!reservation.Current(plan),"Zurücksetzen einer Notiz erneuert kein geparktes Folienziel");

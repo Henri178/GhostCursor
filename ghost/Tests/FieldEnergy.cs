@@ -193,7 +193,7 @@ internal static class FieldEnergy
       Test("Titelfolie steht unverändert vor dem Ergebnis",(int)deck.Slides.Count==2 && (int)deck.Slides[1].SlideID==initial &&
         (string)deck.Slides[1].Shapes[1].TextFrame.TextRange.Text==title && (int)deck.Slides[1].Shapes.Count==8);
       if(testPid>0)
-        FieldReview.Run(testPid,source,target,(object)deck,Test);
+        FieldReview.Run(testPid,source,target,(object)deck,Test,suite,FileAt("Besprechung.docx"));
       var file=FileAt("Jahresvergleich.pptx");
       deck.SaveAs(file,24);
       deck.Close();deck=null;
@@ -221,6 +221,18 @@ internal static class FieldEnergy
       }
       Test("Excel-Formeln und veröffentlichte Rate unverändert", Math.Abs((double)sheet.Range["D10"].Value2-10.4)<1e-8 &&
         Math.Abs((double)sheet.Range["E10"].Value2-0.174)<1e-8 && (bool)sheet.Range["D10"].HasFormula);
+      if(testPid>0)
+      {
+        book.Save();
+        book.Close(false);
+        book=null;
+        book=excel.Workbooks.Open(FileAt("Netzeinspeisung.xlsx"),0,true);
+        dynamic reopened=book.Worksheets["Netzeinspeisung"];
+        Test("Drei Ziele · Excel nach erneutem Öffnen mit allen Werten und eigener Eingabe",
+          ((object[,])reopened.Range["A5:C11"].Value2).Cast<object>().SequenceEqual(
+            ((object[,])reopened.Range["J41:L47"].Value2).Cast<object>()) &&
+          (string)reopened.Range["G5"].Value2=="Redaktion" && reopened.Range["J14"].Value2==null);
+      }
       return verdict.Values.All(x=>x)?0:2;
     }
     finally
