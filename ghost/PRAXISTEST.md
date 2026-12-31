@@ -1,5 +1,54 @@
 # GhostCursor im Praxistest
 
+## Windows-Vorschau 20 · Das Zielblatt bleibt vorgemerkt
+
+Im [vorherigen Stand](https://github.com/Henri178/GhostCursor/commit/85c7ae04a28bef508a54854e9e8f1534af866c9b) brach die Übergabe in eine zweite Excel-Datei ab, wenn dort ein anderes Blatt aktiv war. In [Vorschau 20](https://github.com/Henri178/GhostCursor/commit/741c5a6e3aba58ba3fd4683a58ee4f7831c3241a) merkt sich GhostCursor bei der Freigabe zusätzlich das aktuell angezeigte Arbeitsblatt. Die Einfügestelle bleibt auf dem zuvor geprüften Blatt. GhostCursor wechselt dafür weder das Blatt noch die Auswahl.
+
+### Programmübergreifende Aufgabe
+
+Im [Praxistest mit der Leiste](Tests/FieldReview.cs) blieb Word vorne. In der Excel-Mappe war **Besprechung** aktiv und K43 ausgewählt. Dort stand „Budget noch offen“. Nach **Nebenbei in Excel** enthielt **Netzeinspeisung** in J41 bis L47 alle 21 Werte und Beschriftungen aus A5 bis C11. In **Besprechung** blieb im selben Bereich nur die eigene Notiz. [Nach dem erneuten Öffnen](Tests/FieldEnergy.cs) stimmten beide Arbeitsblätter.
+
+Der Ablauf bestand 55 Prüfungen mit 22 lokalen Befehlen. Er umfasst auch den Word-Bericht, die Notiz „Bitte prüfen · Windkraft · Rückfragen“ sowie eine Folienserie im aktiven PowerPoint-Fenster und eine zweite Einfügung im Hintergrund. Für die drei Folien kam die Rückmeldung im aktiven Fenster nach rund 16 Sekunden und im Hintergrund nach rund 23 Sekunden. Das sind einzelne Messungen auf diesem Rechner.
+
+### Eingaben während der Fensterprüfung
+
+Im [Konflikttest](Tests/FieldText.cs) schlugen anfangs fünf neue Fälle fehl. Die Ziele waren weiterhin leer, obwohl sich ihre Verwendung geändert hatte. Die letzte Prüfung berücksichtigt nun auch folgende Änderungen.
+
+| Änderung während der Prüfung | Ergebnis |
+| --- | --- |
+| Excel-Zeile 57 ausgeblendet | D57 blieb leer. |
+| Datenregel in AB4 | Der ganze Bereich AA2 bis AB5 blieb leer. |
+| Notiz in AE5 | AD2 bis AE5 blieb frei. |
+| Textformat in AH4 | AG2 bis AH5 blieb frei. |
+| Word-Kommentar vom vorherigen bis in den nächsten Absatz | Der leere Absatz und der Kommentar blieben erhalten. |
+
+In neuen Testdateien bestanden alle 52 Prüfungen. Die Testbereiche für die ausgeblendete Zeile und eine große Tabelle wurden zuvor getrennt, weil sie sich in einem ersten Versuch überschnitten.
+
+### Wiederholte Freigaben
+
+Der [Zwei-Fenster-Test](Tests/FieldWindows.cs) bestand 41 Prüfungen in Excel, Word und PowerPoint. Der zusätzliche Excel-Lauf verwendet acht Runden mit je vier getrennten Freigaben. In jeder Runde erhält das Zielblatt eine Tabelle und einen Text. Eine zwischenzeitlich eingetragene Formel sperrt die dritte Einfügung. Ein Stopp lässt die vierte Stelle leer. Die Teststeuerung ergänzt währenddessen vier Einträge in der vorderen Mappe und kontrolliert nach dem Öffnen alle drei Arbeitsblätter.
+
+Ein Versuch endete schon vor der ersten Übergabe, weil das Testfenster nicht aktiv war. Ein weiterer stoppte in Runde zwei bei der Zielprüfung. Die genaue Ursache ließ sich nicht belegen. Danach bestanden der Diagnose-Build, der reguläre Build und die Bibliothek aus dem Paket in drei getrennten Durchgängen jeweils alle 41 Prüfungen des Excel-Laufs. Die Fokusprüfung und die Zeitlimits blieben unverändert.
+
+Für eine Wiederholung alle Office-Anwendungen schließen, auf einer freien Windows-Sitzung die [Testprogramme bauen](#den-test-wiederholen) und einen neuen Ordner verwenden.
+
+```powershell
+$ordner = Join-Path $env:TEMP ("GhostCursor-20-" + [guid]::NewGuid().ToString("N"))
+& ./ghost/Tests/bin/Release/net10.0-windows/GhostChecks.exe --field-workload $ordner
+```
+
+### Das Windows-Paket prüfen
+
+Bei einem lokalen Update zeigte npm für `ws` bereits 8.23.4 an. Das installierte Paket und das zuvor gebaute Archiv enthielten noch 8.23.2. Die [neue Prüfung](https://github.com/Henri178/GhostCursor/commit/5b99afbab938d92b44c034aded19785cc4bf306f) vergleicht den Namen und die Version jeder direkten Laufzeitabhängigkeit auf der Festplatte und im gepackten Archiv mit der Sperrdatei. Beide alten Kopien fielen durch. Nach einer frischen Installation enthielt das Archiv `ws` 8.23.4. Die 17 weiteren Dateien dieses Pakets stimmten byteweise mit der geprüften Installation überein.
+
+Die Projektprüfung ergab 1.375 bestandene und drei übersprungene Tests. Der Electron-Test lief bis zum regulären Beenden. Die Windows-Komponente bestand 442 Prüfungen. Die Testgruppen überschneiden sich. Die Office-Läufe verwendeten die Windows-Komponente vor dem Update der WebSocket-Bibliothek. Alle vier Dateien dieser Komponente blieben beim erneuten Packen bytegleich. Die lokalen Whisper- und Llama-Dienste wurden per Prüfsumme übernommen.
+
+Die Ordnerfassung startete mit leerem Profil und inaktiver Beobachtung. Die Windows-Leiste lief nach 1,6 Sekunden. Die Teststeuerung bestätigte die Startseite nach rund 30 Sekunden, einschließlich der Dateiprüfungen. Beide Prozesse beendeten sich regulär.
+
+Beim Start der Einzeldatei in einem komprimierten Testverzeichnis lief nach 160 Sekunden die Wartezeit des Tests ab. Das Windows-Programm startete nach etwa 292 Sekunden. Zu diesem Zeitpunkt belegten das Archiv und zwei Programmverzeichnisse zusammen rund 1,1 GB vor Dateisystemkompression. Ein zweites Prüfprogramm kontrollierte dieselbe Instanz. Die Beobachtung war aus. Alle 88 Programmdateien stimmten mit der Ordnerfassung überein. Nach dem Beenden über die Leiste war das temporäre Programm entfernt. Das zweite Prüfprogramm konnte den Exitcode des bereits laufenden Starters nicht auslesen. Die Zeiten sind Einzelmessungen. Für diesen Rechner empfehle ich die Ordnerfassung.
+
+Die Eingaben und Bestätigungen kamen aus Testprogrammen in eigenen Dateien. Acht Runden ersetzen keinen mehrstündigen Betrieb. Gemeinsames Arbeiten mit einer Person, Mikrofon, Outlook-Testkonto, ein frisch installiertes Windows und die Signatur stehen aus. Windows kann Fokuswechsel verspätet melden. Office liest und schreibt in getrennten Aufrufen. Eine Änderung nach der letzten Prüfung ist weiterhin möglich.
+
 ## Windows-Vorschau 19 · Eingaben während der letzten Prüfung
 
 Beim [vorherigen Build](https://github.com/Henri178/GhostCursor/commit/835e9d4822b43640683214be9a156ed60f4dc308) konnte sich das Ziel während der letzten Fensterprüfung ändern. In drei gezielten Fällen fügte die Teststeuerung zu diesem Zeitpunkt über die Office-Schnittstelle eigenen Text ein. Alle drei Fälle schlugen zunächst fehl. Die übrigen 43 Prüfungen in diesem Ablauf bestanden.
