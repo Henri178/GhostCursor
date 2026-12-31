@@ -392,6 +392,10 @@ internal static class FieldReview
           Ui("Ziel parken",true);
           Ui("PowerPoint-Ziel anzeigen");
           Ui("Word-Ziel anzeigen");
+          dynamic agenda=output.Parent.Worksheets["Besprechung"];
+          agenda.Activate();
+          agenda.Range["K43"].Value2="Budget noch offen";
+          agenda.Range["K43"].Select();
           FieldEnergy.Front(notes);
           using(var focus=new FieldSlides.Monitor(notes.Handle))
           {
@@ -404,6 +408,10 @@ internal static class FieldReview
                 ((object[,])output.Range["J41:L47"].Value2).Cast<object>()) &&
               (string)doc.Paragraphs[3].Range.Text=="Bitte prüfen · Windkraft · Rückfragen\r" &&
               (string)doc.Paragraphs[2].Range.Text=="\r" && focus.Switches==0);
+            test("Besprechungsblatt in Excel bleibt aktiv, während Word vorn bleibt",
+              (string)numbers.ActiveSheet.Name=="Besprechung" && (string)numbers.Selection.Address=="$K$43" &&
+              (string)agenda.Range["K43"].Value2=="Budget noch offen" &&
+              OfficeWindow.GetForegroundWindow()==notes.Handle && focus.Switches==0);
           }
           win.Activate();
           FieldEnergy.Front(target);

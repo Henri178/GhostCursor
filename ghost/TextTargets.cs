@@ -13,6 +13,7 @@ internal interface ITextTarget
 }
 
 internal enum SheetView { Blocked, Target, Other }
+internal enum OfficeWriteMode { Direct, OtherSheet, OtherWindow }
 
 // Unlike the full window check, these two reads cannot call back into Office.
 internal sealed record OfficeWriteState(SlidePlacement Slot,long Id,ForegroundWatch? Watch)
@@ -34,13 +35,13 @@ internal sealed class TextReview(ITextTarget target,string body,long until)
   internal bool Pending=>Volatile.Read(ref consumed)==0;
   internal ExcelTable? Table=>(target as OfficeText)?.Table;
   internal bool Claim()=>Environment.TickCount64<until && Interlocked.CompareExchange(ref consumed,1,0)==0;
-  internal void Commit(Func<bool> current,OfficeWriteState? state=null)=>Apply(current,false,state);
-  private void Apply(Func<bool> current,bool otherSheet,OfficeWriteState? state)
+  internal void Commit(Func<bool> current,OfficeWriteState? state=null)=>Apply(current,OfficeWriteMode.Direct,state);
+  private void Apply(Func<bool> current,OfficeWriteMode mode,OfficeWriteState? state)
   {
     bool Valid()=>Environment.TickCount64<until && current() && Environment.TickCount64<until;
     if(Interlocked.CompareExchange(ref consumed,2,1)!=1 || !Valid() || !Drafts.Allowed(body))
       throw new InvalidOperationException();
-    if(target is OfficeText office)office.InsertReviewed(body,Valid,otherSheet,until,state);
+    if(target is OfficeText office)office.InsertReviewed(body,Valid,mode,until,state);
     else target.Insert(body,Valid);
   }
   internal bool CommitBeside(ForegroundPartner front,Func<bool> active)=>CommitBeside(front,active,null);
@@ -48,7 +49,7 @@ internal sealed class TextReview(ITextTarget target,string body,long until)
   {
     bool sheet=front.SameExcelWindow(Destination);
     bool Current()=>active() && (sheet?front.CurrentExcelWindow(Destination):front.Current(Destination));
-    Apply(Current,sheet,state);
+    Apply(Current,sheet?OfficeWriteMode.OtherSheet:OfficeWriteMode.OtherWindow,state);
     return Current();
   }
 }
@@ -265,13 +266,13 @@ internal sealed class OfficeText : ITextTarget
       throw new InvalidOperationException("Zielbereich belegt oder aktiv");
   }
 
-  public void Insert(string body,Func<bool> valid)=>Write(body,valid,false,null);
-  internal void InsertReviewed(string body,Func<bool> current,bool otherSheet,long until,OfficeWriteState? state)
+  public void Insert(string body,Func<bool> valid)=>Write(body,valid,OfficeWriteMode.Direct,null);
+  internal void InsertReviewed(string body,Func<bool> current,OfficeWriteMode mode,long until,OfficeWriteState? state)
   {
-    if(otherSheet && window.App!="EXCEL")throw new InvalidOperationException();
-    Write(body,current,otherSheet,current,until,state);
+    if(mode==OfficeWriteMode.OtherSheet && window.App!="EXCEL")throw new InvalidOperationException();
+    Write(body,current,mode,current,until,state);
   }
-  private void Write(string body,Func<bool> valid,bool otherSheet,Func<bool>? live,
+  private void Write(string body,Func<bool> valid,OfficeWriteMode mode,Func<bool>? live,
     long until=0,OfficeWriteState? state=null)
   {
     if(!valid() || !Drafts.Allowed(body) || string.IsNullOrWhiteSpace(body))throw new InvalidOperationException();
@@ -281,7 +282,15 @@ internal sealed class OfficeText : ITextTarget
     dynamic view=window.Bind(),spot=range;
     try
     {
-      object? working=otherSheet ? (object)view.ActiveSheet : null;
+      // A background workbook may show another worksheet. Pin that view for
+      // this approval, but always use the reviewed worksheet and range.
+      // The explicit same-window sheet action still requires a different sheet.
+      object? working=null;
+      if(!Word && mode!=OfficeWriteMode.Direct)
+      {
+        object active=view.ActiveSheet;
+        if(mode==OfficeWriteMode.OtherSheet || !ReferenceEquals(active,owner))working=active;
+      }
       if(!valid())throw new InvalidOperationException();
       Check((object)view,true,valid,working);
       // The foreground and cancellation check can itself yield to Office.
@@ -291,19 +300,21 @@ internal sealed class OfficeText : ITextTarget
       {
         Check((object)view,true,valid,working);
         if(!valid())throw new InvalidOperationException();
-        RequireVacant((object)view,true,working);
+        if(live==null)Check((object)view,true,null,working,final:true);
+        else RequireVacant((object)view,true,working);
       }
       else Check((object)view,true,live,working,final:true);
       if(live!=null)
       {
-        // A person can edit the destination during the last window check.
-        // Read it back after that check. Only sample focus, stop and time
-        // between the final content read and the single Office write.
+        // The last window check can yield to edits that leave the text
+        // empty, e.g. a comment, a hidden row or a validation rule.
+        // Repeat the target checks and finish with the content read.
         var front=OfficeWindow.GetForegroundWindow();
+        bool Steady()=>OfficeWindow.GetForegroundWindow()==front && state?.Active!=false &&
+          Environment.TickCount64<until;
         if(front==0 || !live())throw new InvalidOperationException();
-        RequireVacant((object)view,true,working);
-        if(OfficeWindow.GetForegroundWindow()!=front || state?.Active==false ||
-           Environment.TickCount64>=until)throw new InvalidOperationException();
+        Check((object)view,true,Steady,working,final:true);
+        if(!Steady())throw new InvalidOperationException();
       }
       if(Word)spot.InsertBefore(text);
       else if(Table is {} table)
@@ -318,7 +329,7 @@ internal sealed class OfficeText : ITextTarget
         spot.Value2="'"+text;
         if(spot.HasFormula is not false || (string)spot.Value2!=text)throw new InvalidOperationException();
       }
-      if(otherSheet)CheckSheet((object)view,working);
+      if(working!=null)CheckSheet((object)view,working);
     }
     finally { Marshal.ReleaseComObject(view); }
   }

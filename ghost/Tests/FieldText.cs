@@ -101,6 +101,16 @@ internal static class FieldText
         return active;
       },write)) && finalStop==6 && sheet.Range["D13"].Value2==null && !lastStop.Claim(),
         "Stopp während der Fensterprüfung bleibt bis zur Übergabe wirksam");
+      var hiddenRow=new TextReview(Prepare("D57"),report,Environment.TickCount64+120000);
+      var rowState=new OfficeWriteState(slot,slot.Reset(),null);
+      int finalRow=0;
+      Check(hiddenRow.Claim() && Refused(()=>hiddenRow.Commit(()=>
+      {
+        if(++finalRow==6)sheet.Rows[57].Hidden=true;
+        return true;
+      },rowState)) && finalRow>=6 && sheet.Range["D57"].Value2==null && !hiddenRow.Claim(),
+        "Ausgeblendete Zeile während der letzten Fensterprüfung bleibt leer");
+      sheet.Rows[57].Hidden=false;
       var free=Prepare("C8");
       free.Insert(report,()=>true);
       Check((string)excel.Selection.Address=="$B$3" && (string)sheet.Range["C8"].Value2==report,
@@ -196,6 +206,26 @@ internal static class FieldText
         ((object[,])sheet.Range["X2:Y5"].Value2).Cast<object?>().Count(x=>x!=null)==1 &&
         (string)excel.ActiveSheet.Name=="Wochenplan" && (string)excel.Selection.Address=="$Y$4",
         "Späte Eingabe auf anderem Arbeitsblatt sperrt die ganze Tabelle");
+      void GuardTable(string address,Action change,string label)
+      {
+        sheet.Activate();
+        var review=new TextReview(Area(address),table.Body,Environment.TickCount64+120000);
+        other.Activate();
+        other.Range["Y4"].Select();
+        int checks=0;
+        Check(review.Claim() && Refused(()=>review.CommitBeside(front,()=>
+        {
+          if(++checks==areaCheck)change();
+          return true;
+        },areaWrite)) && checks>=areaCheck && table.Empty((object)sheet.Range[address].Value2) &&
+          !review.Claim() && (string)excel.ActiveSheet.Name=="Wochenplan" && (string)excel.Selection.Address=="$Y$4",label);
+      }
+      GuardTable("AA2:AB5",()=>sheet.Range["AB4"].Validation.Add(0),
+        "Neue Datenregel während der Fensterprüfung schützt alle acht Zellen");
+      GuardTable("AD2:AE5",()=>sheet.Range["AE5"].AddComment("Zahl kontrollieren"),
+        "Neue Notiz während der Fensterprüfung schützt alle acht Zellen");
+      GuardTable("AG2:AH5",()=>sheet.Range["AH4"].NumberFormat="@",
+        "Geändertes Zahlenformat während der Fensterprüfung schützt die Tabelle");
       sheet.Activate();
       var target=Prepare("W4");
       bool TrySheet(Func<bool>? current=null)
@@ -320,6 +350,15 @@ internal static class FieldText
         return true;
       },wordWrite)) && finalWord>=6 && (string)doc.Content.Text==start.Insert(pos,"Mein Absatz")+"\r",
         "Eingabe während der letzten Fensterprüfung bleibt allein im Absatz");
+      var lateComment=new TextReview(Prepare(),report,Environment.TickCount64+120000);
+      int commentChecks=0;
+      Check(lateComment.Claim() && Refused(()=>lateComment.Commit(()=>
+      {
+        if(++commentChecks==6)doc.Comments.Add(doc.Range(pos-3,pos+4),"Text kommt später");
+        return true;
+      },wordWrite)) && commentChecks>=6 && (int)doc.Comments.Count==1 &&
+        (string)doc.Content.Text==start+"\r" && !lateComment.Claim(),
+        "Übergreifender Kommentar während der Fensterprüfung schützt den Absatz");
       var free=Prepare();
       doc.Range(0,0).InsertBefore("Woche 2 · ");
       doc.Paragraphs[3].Range.Select();

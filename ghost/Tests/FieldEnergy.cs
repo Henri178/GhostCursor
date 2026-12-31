@@ -237,6 +237,10 @@ internal static class FieldEnergy
           ((object[,])reopened.Range["A5:C11"].Value2).Cast<object>().SequenceEqual(
             ((object[,])reopened.Range["J41:L47"].Value2).Cast<object>()) &&
           (string)reopened.Range["G5"].Value2=="Redaktion" && reopened.Range["J14"].Value2==null);
+        dynamic agenda=book.Worksheets["Besprechung"];
+        Test("Besprechungsblatt nach erneutem Öffnen mit eigener Notiz und ohne Übertrag",
+          (string)agenda.Range["K43"].Value2=="Budget noch offen" &&
+          ((object[,])agenda.Range["J41:L47"].Value2).Cast<object?>().Count(x=>x!=null)==1);
         Test("Kollision nach erneutem Öffnen · K52 enthält die einzige Eingabe",
           NoteOnly((object[,])reopened.Range["J50:L56"].Value2) && reopened.Range["J50:L56"].HasFormula is false);
       }

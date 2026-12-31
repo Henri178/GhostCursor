@@ -10,7 +10,7 @@ internal sealed class FieldWindows(string folder,OfficeFixture fixture)
   [DllImport("user32.dll")] private static extern uint GetClipboardSequenceNumber();
   [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern nint FindWindowEx(nint root,nint after,string kind,string? title);
   [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window,out int pid);
-  internal static int Run(string directory,bool excelOnly=false)
+  internal static int Run(string directory,bool excelOnly=false,bool repeat=false)
   {
     if(Directory.Exists(directory))throw new IOException("New directory required");
     string root=Directory.CreateDirectory(directory).FullName;
@@ -21,7 +21,7 @@ internal sealed class FieldWindows(string folder,OfficeFixture fixture)
       test(suite);
       return suite.errors;
     });
-    int failures=RunOne(test=>test.Excel());
+    int failures=RunOne(test=>test.Excel(repeat));
     if(excelOnly)return failures;
     return failures+RunOne(test=>test.Word())+RunOne(test=>test.Slides());
   }
@@ -82,7 +82,7 @@ internal sealed class FieldWindows(string folder,OfficeFixture fixture)
     return true;
   }
 
-  private void Excel()
+  private void Excel(bool repeat)
   {
     dynamic app=fixture.Open("Excel");
     dynamic? output=null,notes=null;
@@ -153,17 +153,143 @@ internal sealed class FieldWindows(string folder,OfficeFixture fixture)
       if(!WhileEditing(target,active,()=>own.Range["D5"].Value2="Lieferung klären",review.CommitBeside))return;
       Check((string)app.ActiveWorkbook.FullName==FileAt("Aufgaben.xlsx") && (string)app.Selection.Address=="$F$4" &&
         (string)output.Windows[1].Selection.Address=="$A$9","Excel · beide Arbeitspositionen erhalten");
+      output.Activate();
+      FieldEnergy.Front(target);
+      sheet.Range["F3:H6"].Select();
+      var inactiveTable=new TextReview(OfficeText.Capture(target,table),table.Body,Environment.TickCount64+120000);
+      sheet.Range["J3"].Select();
+      var inactiveText=new TextReview(OfficeText.Capture(target),"Bestand prüfen",Environment.TickCount64+120000);
+      sheet.Range["J4"].Select();
+      var grouped=new TextReview(OfficeText.Capture(target),"Gesperrt",Environment.TickCount64+120000);
+      dynamic plan=output.Worksheets.Add();
+      plan.Name="Dienstplan";
+      plan.Range["G4"].Value2="Meine Schicht";
+      plan.Range["J3"].Value2="Meine Notiz";
+      plan.Range["G4"].Select();
+      sheet.Select(false);
+      notes.Activate();
+      FieldEnergy.Front(active);
+      Check((int)output.Windows[1].SelectedSheets.Count==2 && grouped.Claim(),"Excel · zwei Blätter in der Zielmappe gruppiert");
+      Blocked(()=>grouped.CommitBeside(front,()=>true),"Excel · gruppierte Blätter im Hintergrund gesperrt");
+      Check(sheet.Range["J4"].Value2==null && plan.Range["J4"].Value2==null && !grouped.Claim(),
+        "Excel · beide gruppierten Blätter bleiben unverändert");
+      output.Activate();
+      plan.Select(true);
+      plan.Range["G4"].Select();
+      notes.Activate();
+      FieldEnergy.Front(active);
+      Check(inactiveTable.Claim(),"Excel · eigene Freigabe für die Tabelle");
+      if(!WhileEditing(target,active,()=>own.Range["G4"].Value2="Mengen abgleichen",inactiveTable.CommitBeside))return;
+      Check(inactiveText.Claim(),"Excel · eigene Freigabe für den Text");
+      if(!WhileEditing(target,active,()=>own.Range["J3"].Value2="Rückruf",inactiveText.CommitBeside))return;
+      Check((string)app.ActiveWorkbook.FullName==FileAt("Aufgaben.xlsx") && (string)app.Selection.Address=="$F$4" &&
+        (string)output.Windows[1].ActiveSheet.Name=="Dienstplan" && (string)output.Windows[1].Selection.Address=="$G$4" &&
+        table.Matches((object)sheet.Range["F3:H6"].Value2) && (string)sheet.Range["J3"].Value2=="Bestand prüfen" &&
+        (string)plan.Range["G4"].Value2=="Meine Schicht" && (string)plan.Range["J3"].Value2=="Meine Notiz",
+        "Excel · inaktives Blatt der zweiten Mappe ohne Wechsel beider Arbeitspositionen");
+      string reviewed=sheet.Name;
+      if(repeat)Workload(target,active,table,(object)sheet,(object)plan,(object)own);
       output.Save();notes.Save();
       output.Close(false);output=null;
       notes.Close(false);notes=null;
       output=app.Workbooks.Open(FileAt("Wochenstand.xlsx"),0,true);
       notes=app.Workbooks.Open(FileAt("Aufgaben.xlsx"),0,true);
-      Check(table.Matches((object)output.Worksheets[1].Range["B3:D6"].Value2) &&
+      Check(table.Matches((object)output.Worksheets[reviewed].Range["B3:D6"].Value2) &&
         (string)notes.Worksheets[1].Range["D5"].Value2=="Lieferung klären" &&
         (string)notes.Worksheets[1].Range["B3"].Value2=="Meine Bearbeitung" &&
         notes.Worksheets[1].Range["C4"].Value2==null,"Excel · nur die freigegebene Mappe enthält die Tabelle");
+      Check(table.Matches((object)output.Worksheets[reviewed].Range["F3:H6"].Value2) &&
+        (string)output.Worksheets[reviewed].Range["J3"].Value2=="Bestand prüfen" &&
+        (string)output.Worksheets["Dienstplan"].Range["G4"].Value2=="Meine Schicht" &&
+        (string)output.Worksheets["Dienstplan"].Range["J3"].Value2=="Meine Notiz" &&
+        (string)notes.Worksheets[1].Range["G4"].Value2=="Mengen abgleichen" &&
+        (string)notes.Worksheets[1].Range["J3"].Value2=="Rückruf",
+        "Excel · alle drei Arbeitsblätter nach erneutem Öffnen geprüft");
+      if(repeat)CheckWorkload(table,(object)output.Worksheets[reviewed],(object)output.Worksheets["Dienstplan"],
+        (object)notes.Worksheets[1]);
     }
     finally { if(notes!=null)notes.Close(false);if(output!=null)output.Close(false); }
+  }
+
+  // Keep the same two workbooks open across batches. Each iteration has
+  // four separate previews, all targeting the sheet behind the duty roster.
+  private const int Batches=8;
+  private static void Workload(OfficeWindow target,OfficeWindow active,ExcelTable table,
+    dynamic sheet,dynamic plan,dynamic own)
+  {
+    var slot=new SlidePlacement();
+    for(int batch=0;batch<Batches;batch++)
+    {
+      int row=12+batch*5;
+      if(OfficeWindow.GetForegroundWindow()!=active.Handle)throw new InvalidOperationException("Arbeitsfenster gewechselt");
+      sheet.Parent.Activate();
+      sheet.Activate();
+      FieldEnergy.Front(target);
+      var reviews=new List<TextReview>();
+      for(int i=0;i<4;i++)
+      {
+        sheet.Range[i==0?$"B{row}:D{row+3}":$"F{row+i}"].Select();
+        reviews.Add(new(OfficeText.Capture(target,i==0?table:null),i==0?table.Body:$"Wochenstand {batch+1}",
+          Environment.TickCount64+120000));
+      }
+      plan.Activate();
+      plan.Range[$"F{row+1}"].Value2=$"Schicht {batch+1}";
+      plan.Range[$"F{row+1}"].Select();
+      own.Parent.Activate();
+      FieldEnergy.Front(active);
+      var front=ForegroundPartner.Capture(active.Handle)??throw new InvalidOperationException();
+      uint clipboard=GetClipboardSequenceNumber();
+      using var monitor=new FieldSlides.Monitor(active.Handle);
+      for(int i=0;i<reviews.Count;i++)
+      {
+        var review=reviews[i];
+        using var watch=new ForegroundWatch(front);
+        var state=new OfficeWriteState(slot,slot.Reset(),watch);
+        int checks=0;
+        bool Current()
+        {
+          if(++checks==3)
+          {
+            own.Range[$"F{row+i}"].Value2=$"Aufgabe {row+i}";
+            if(i==2)sheet.Range[$"F{row+i}"].Formula="=1+2";
+            if(i==3)slot.Reset();
+          }
+          return state.Active;
+        }
+        if(!review.Claim())throw new InvalidOperationException("Vorschau abgelaufen");
+        bool written;
+        try { written=review.CommitBeside(front,Current,state); }
+        catch(InvalidOperationException) when(i>=2) { written=false; }
+        catch(InvalidOperationException ex)
+        {
+          throw new InvalidOperationException($"Runde {batch+1}, Schritt {i+1}, Prüfungen {checks}, "+
+            $"Fokus stabil {watch.Steady}, Wechsel {monitor.Switches}, freigegeben {state.Active}",ex);
+        }
+        if(checks<3 || written!=(i<2) || review.Claim() || !watch.Steady || !front.Current(target))
+          throw new InvalidOperationException($"Unerwartete Übergabe in Runde {batch+1}, Schritt {i+1}");
+      }
+      Check(monitor.Switches==0 && clipboard==GetClipboardSequenceNumber() &&
+        (string)own.Parent.Windows[1].Selection.Address=="$F$4" &&
+        (string)sheet.Parent.Windows[1].ActiveSheet.Name=="Dienstplan" &&
+        (string)sheet.Parent.Windows[1].Selection.Address==$"$F${row+1}" &&
+        (bool)sheet.Range[$"F{row+2}"].HasFormula && sheet.Range[$"F{row+3}"].Value2==null,
+        $"Runde {batch+1} · vier Freigaben ohne Fokuswechsel, Formel und Stopp geschützt");
+    }
+  }
+
+  private static void CheckWorkload(ExcelTable table,dynamic sheet,dynamic plan,dynamic own)
+  {
+    for(int batch=0;batch<Batches;batch++)
+    {
+      int row=12+batch*5;
+      Check(table.Matches((object)sheet.Range[$"B{row}:D{row+3}"].Value2) &&
+        (string)sheet.Range[$"F{row+1}"].Value2==$"Wochenstand {batch+1}" &&
+        (string)sheet.Range[$"F{row+2}"].Formula=="=1+2" && sheet.Range[$"F{row+3}"].Value2==null &&
+        (string)plan.Range[$"F{row+1}"].Value2==$"Schicht {batch+1}" &&
+        table.Empty((object)plan.Range[$"B{row}:D{row+3}"].Value2) &&
+        Enumerable.Range(row,4).All(r=>(string)own.Range[$"F{r}"].Value2==$"Aufgabe {r}"),
+        $"Runde {batch+1} · Tabelle, Bericht und eigene Beiträge nach erneutem Öffnen");
+    }
   }
 
   private void Word()

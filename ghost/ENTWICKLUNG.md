@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.19 für Windows
+# GhostCursor 0.6.0-preview.20 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -16,6 +16,16 @@ Beim eigenen Build erzeugt `npm run ghost:portable` nach der [Vorbereitung](READ
 Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
 
 ## Neu in dieser Vorschau
+
+### In Word weiterschreiben, während Excel ein anderes Blatt zeigt
+
+1. Markiere für die vorbereitete Tabelle einen freien Bereich im Blatt **Netzeinspeisung**. Prüfe den Blattnamen, die Adresse und die Werte. Wähle **Ziel parken**.
+2. Wechsle in derselben Mappe zum Blatt **Besprechung**. Dort kannst du an derselben Zelladresse eine Notiz eintragen. Lass nur dieses eine Blatt ausgewählt.
+3. Wechsle zu Word und öffne in GhostCursor das vorgemerkte Excel-Ziel. Prüfe die Vorschau und bestätige **Nebenbei in Excel**. Die Tabelle geht an die zuvor gewählte Stelle in **Netzeinspeisung**. Das Blatt **Besprechung** bleibt in Excel aktiv.
+
+Das funktioniert auch mit einer einzelnen freien Zelle für Text und mit einer zweiten Arbeitsmappe im Vordergrund. Bleib bis zur Rückmeldung im Arbeitsfenster. Das Zielblatt muss in der Mappe eingeblendet bleiben. Gruppierte Blätter und mehrere Fenster derselben Zielmappe sperren die Übergabe.
+
+GhostCursor prüft nach dem letzten Fensterabgleich auch ausgeblendete Zeilen, Kommentare, Datenregeln und Zahlenformate. In Word berücksichtigt es Kommentare, die über einen leeren Absatz hinweg reichen. Öffne bei einem Stopp eine neue Vorschau. Prüfe vorher das Dokument, da Office einen begonnenen Schreibvorgang noch abschließen kann.
 
 ### Eigene Eingaben kurz vor dem Einfügen schützen
 
