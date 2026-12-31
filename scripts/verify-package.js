@@ -1,7 +1,11 @@
 // Cross-packaging needs the destination's optional Koffi dependency too.
 const { existsSync } = require("node:fs");
 const { join } = require("node:path");
-const { verifySources, verifyReleaseIdentity } = require("./verify-sources");
+const {
+  verifySources,
+  verifyReleaseIdentity,
+  verifyRuntime,
+} = require("./verify-sources");
 const { verifyPrograms } = require("./verify-programs");
 module.exports = async ({
   appOutDir,
@@ -37,6 +41,7 @@ if (require.main === module) {
 }
 
 function verifyResources(root, electronPlatformName, cpu, projectDir) {
+  verifyRuntime(join(root, "app.asar"));
   const entries = verifySources(
     join(root, "app.asar"),
     projectDir,

@@ -1,9 +1,12 @@
 // npm's automatic peer installation also pulls in Squirrel.Windows. We ship
 // NSIS, so .npmrc leaves peer installation to us. Check every other peer.
 const { spawnSync } = require("node:child_process");
-const { checkProject } = require("./check-lockfile");
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
+const { checkProject, checkRuntimeVersions } = require("./check-lockfile");
 
 checkProject();
+checkRuntimeVersions((file) => readFileSync(join(__dirname, "..", file)));
 
 const result = spawnSync(
   process.execPath,

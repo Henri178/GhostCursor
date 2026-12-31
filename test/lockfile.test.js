@@ -1,6 +1,11 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { checkLockfile, checkProject } = require("../scripts/check-lockfile");
+const { join } = require("node:path");
+const {
+  checkLockfile,
+  checkProject,
+  checkRuntimeVersions,
+} = require("../scripts/check-lockfile");
 
 const resolved = "https://registry.npmjs.org/@example/tool/-/tool-1.2.3.tgz";
 const integrity = "sha512-" + Buffer.alloc(64).toString("base64");
@@ -60,5 +65,32 @@ test("a missing package map or older lockfile cannot skip the checks", () => {
   assert.throws(
     () => checkLockfile({}, { ...fixture(), lockfileVersion: 2 }),
     /v3 lockfile/,
+  );
+});
+
+test("direct runtime packages must match the lock even if npm reports a clean tree", () => {
+  const project = { dependencies: { "@example/tool": "^1.2.0" } };
+  const lock = fixture();
+  lock.packages["node_modules/@example/tool"] = { version: "1.2.3" };
+  const read = (file) => {
+    assert.equal(file, join("node_modules", "@example/tool", "package.json"));
+    return JSON.stringify({ name: "@example/tool", version: "1.2.3" });
+  };
+  checkRuntimeVersions(read, project, lock);
+  for (const change of [{ version: "1.2.2" }, { name: "other" }]) {
+    assert.throws(
+      () =>
+        checkRuntimeVersions(
+          (file) => JSON.stringify({ ...JSON.parse(read(file)), ...change }),
+          project,
+          lock,
+        ),
+      /Runtime dependency differs from lockfile: @example\/tool/,
+    );
+  }
+  delete lock.packages["node_modules/@example/tool"];
+  assert.throws(
+    () => checkRuntimeVersions(read, project, lock),
+    /Missing lockfile/,
   );
 });

@@ -52,5 +52,24 @@ function checkProject() {
   checkLockfile(require("../package.json"), require("../package-lock.json"));
 }
 
+// npm ls can report a newer version from node_modules/.package-lock.json
+// while the files on disk still belong to the previous install. Read each
+// direct runtime manifest from the actual install or the final ASAR.
+function checkRuntimeVersions(
+  read,
+  manifest = require("../package.json"),
+  lock = require("../package-lock.json"),
+) {
+  for (const name of Object.keys(manifest.dependencies || {})) {
+    const pinned = lock.packages["node_modules/" + name];
+    if (!pinned?.version || !/^(?:@[\w-][\w.-]*\/)?[\w-][\w.-]*$/.test(name))
+      throw Error("Missing lockfile entry for runtime dependency: " + name);
+    const file = join("node_modules", name, "package.json");
+    const actual = JSON.parse(read(file).toString("utf8"));
+    if (actual.name !== name || actual.version !== pinned.version)
+      throw Error("Runtime dependency differs from lockfile: " + name);
+  }
+}
+
 if (require.main === module) checkProject();
-module.exports = { checkLockfile, checkProject };
+module.exports = { checkLockfile, checkProject, checkRuntimeVersions };

@@ -1,6 +1,7 @@
 const { lstatSync, readdirSync, readFileSync } = require("node:fs");
 const { dirname, join, normalize } = require("node:path");
 const asar = require("@electron/asar");
+const { checkRuntimeVersions } = require("./check-lockfile");
 
 // Compare both ways. A build must neither omit a source file nor add code
 // that wasn't in the source directory. Also inspect unpacked entries,
@@ -65,4 +66,12 @@ function verifyReleaseIdentity(archive, source, tag) {
   }
 }
 
-module.exports = { verifySources, verifyReleaseIdentity };
+function verifyRuntime(archive, manifest, lock) {
+  checkRuntimeVersions(
+    (file) => asar.extractFile(archive, file, false),
+    manifest,
+    lock,
+  );
+}
+
+module.exports = { verifySources, verifyReleaseIdentity, verifyRuntime };

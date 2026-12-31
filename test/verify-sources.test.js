@@ -7,6 +7,7 @@ const asar = require("@electron/asar");
 const {
   verifySources,
   verifyReleaseIdentity,
+  verifyRuntime,
 } = require("../scripts/verify-sources");
 
 async function fixture(t, extra) {
@@ -30,6 +31,26 @@ async function fixture(t, extra) {
   await asar.createPackageWithOptions(project, archive, { unpack: "**/*.py" });
   return { project, archive, verify: () => verifySources(archive, project) };
 }
+
+test("packaging checks the runtime version inside the archive", async (t) => {
+  const { project, archive } = await fixture(t);
+  const dir = join(project, "node_modules", "ws");
+  fs.mkdirSync(dir, { recursive: true });
+  const file = join(dir, "package.json");
+  fs.writeFileSync(file, JSON.stringify({ name: "ws", version: "8.23.2" }));
+  const packed = archive + ".stale";
+  t.after(() => asar.uncache(packed));
+  await asar.createPackage(project, packed);
+  fs.writeFileSync(file, JSON.stringify({ name: "ws", version: "8.23.4" }));
+  const manifest = { dependencies: { ws: "^8.23.2" } };
+  const lock = { packages: { "node_modules/ws": { version: "8.23.2" } } };
+  verifyRuntime(packed, manifest, lock);
+  lock.packages["node_modules/ws"].version = "8.23.4";
+  assert.throws(
+    () => verifyRuntime(packed, manifest, lock),
+    /Runtime dependency differs from lockfile: ws/,
+  );
+});
 
 test("packaging detects missing, added and same-size changed files", async (t) => {
   const { project, verify } = await fixture(t);
