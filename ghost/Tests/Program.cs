@@ -45,6 +45,7 @@ internal static class Check
       if(args is ["--field-focus",var focusFolder]) return FieldWindows.Run(focusFolder,excelOnly:true);
       if(args is ["--field-workload",var loadFolder]) return FieldWindows.Run(loadFolder,excelOnly:true,repeat:true);
       if(args is ["--field-text",var textFolder]) return FieldText.Run(textFolder);
+      if(args is ["--field-tour",var tourFolder]) return FieldTour.Run(tourFolder);
       if(args is ["--field-slides",var slidesFolder]) return FieldSlides.Run(slidesFolder);
       if(args is ["--field-mail",var mailFolder]) return FieldMail.Run(mailFolder);
       if(args is ["--field-energy",var outFolder]) return FieldEnergy.Run(outFolder);

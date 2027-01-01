@@ -14,6 +14,14 @@ internal static class TargetChecks
 
   internal static void Run(Action<bool,string> check)
   {
+    var halls=new ExcelBounds(3,2,4,3);
+    foreach(var blocked in new ExcelBounds[]{new(3,2,4,3),new(2,1,1,1),new(7,5,1,1),new(7,2,4,3),
+      new(3,5,4,3),new(1,1,16,16),new(4,3,1,1)})
+      check(!halls.SeparatedFrom(blocked) && !blocked.SeparatedFrom(halls),
+        "Excel-Liste einschließlich Rand gesperrt bei "+blocked);
+    foreach(var free in new ExcelBounds[]{new(1,1,1,4),new(8,2,4,3),new(3,6,4,3),new(1048576,16384,1,1)})
+      check(halls.SeparatedFrom(free) && free.SeparatedFrom(halls),
+        "Excel-Abstand in beiden Richtungen geprüft bei "+free);
     var dir=Directory.CreateTempSubdirectory("GhostCursor-Test-");
     var file=Path.Combine(dir.FullName,"Beitrag.txt");
     const string body="Änderungen für die nächste Runde";

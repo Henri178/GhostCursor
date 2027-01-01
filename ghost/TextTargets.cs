@@ -15,6 +15,21 @@ internal interface ITextTarget
 internal enum SheetView { Blocked, Target, Other }
 internal enum OfficeWriteMode { Direct, OtherSheet, OtherWindow }
 
+internal readonly record struct ExcelBounds(int Row,int Column,int Rows,int Columns)
+{
+  internal static ExcelBounds Read(object source)
+  {
+    dynamic area=source;
+    return new((int)area.Row,(int)area.Column,(int)area.Rows.Count,(int)area.Columns.Count);
+  }
+
+  // Strict comparison leaves at least one full row or column between the
+  // rectangles. Never ask Excel for cells beyond the edge of a worksheet.
+  internal bool SeparatedFrom(ExcelBounds other)=>
+    Row+Rows<other.Row || other.Row+other.Rows<Row ||
+    Column+Columns<other.Column || other.Column+other.Columns<Column;
+}
+
 // Unlike the full window check, these two reads cannot call back into Office.
 internal sealed record OfficeWriteState(SlidePlacement Slot,long Id,ForegroundWatch? Watch)
 {
@@ -131,6 +146,29 @@ internal sealed class OfficeText : ITextTarget
     return spot.Application.Intersect(spot,found)!=null;
   }
 
+  // Excel can extend a ListObject into a neighbouring blank cell. Keep a
+  // one-cell margin, including corners. Inspect only the list source type
+  // and bounds on the reviewed sheet, never data in the surrounding cells.
+  private void CheckListSpace(Func<bool>? valid)
+  {
+    const int LocalRange=1; // xlSrcRange
+    dynamic sheet=owner;
+    if((int)sheet.PivotTables().Count!=0 || (int)sheet.QueryTables.Count!=0)
+      throw new InvalidOperationException();
+    dynamic lists=sheet.ListObjects;
+    int count=lists.Count;
+    if(count==0)return;
+    var target=ExcelBounds.Read(range);
+    for(int i=1;i<=count;i++)
+    {
+      if(i%8==0 && valid!=null && !valid())throw new InvalidOperationException();
+      dynamic list=lists[i];
+      if((int)list.SourceType!=LocalRange || !target.SeparatedFrom(ExcelBounds.Read((object)list.Range)))
+        throw new InvalidOperationException();
+    }
+    if((int)lists.Count!=count)throw new InvalidOperationException();
+  }
+
   // A comment can start in a previous paragraph and end in the next.
   // Word omits it from the intervening range's own Comments collection.
   // Inspect anchor positions only, without retrieving any comment text.
@@ -211,10 +249,7 @@ internal sealed class OfficeText : ITextTarget
       throw new InvalidOperationException("Zelle belegt oder aktiv");
     if(Table is {} table)
     {
-      // ListObjects may expand into a neighbouring blank range. Never edit
-      // structured or refreshed sheets through the rectangular adapter.
-      if((int)sheet.ListObjects.Count!=0 || (int)sheet.PivotTables().Count!=0 || (int)sheet.QueryTables.Count!=0 ||
-         (int)spot.Areas.Count!=1 || (int)spot.Rows.Count!=table.Rows || (int)spot.Columns.Count!=table.Columns)
+      if((int)spot.Areas.Count!=1 || (int)spot.Rows.Count!=table.Rows || (int)spot.Columns.Count!=table.Columns)
         throw new InvalidOperationException();
       dynamic numbers=spot.Cells[2,2].Resize[table.Rows-1,table.Columns-1];
       if(numbers.NumberFormatLocal is not string format ||
@@ -240,6 +275,8 @@ internal sealed class OfficeText : ITextTarget
         }
       }
     }
+    // Re-read the geometry even if the list count did not change.
+    CheckListSpace(valid);
     RequireVacant(bound,writing,working);
   }
 

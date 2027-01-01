@@ -1,4 +1,4 @@
-# GhostCursor 0.6.0-preview.20 für Windows
+# GhostCursor 0.6.0-preview.21 für Windows
 
 Die folgenden Funktionen gehören zum Entwicklungsstand nach [0.5.0](https://github.com/Henri178/GhostCursor/releases/tag/ghostcursor-v0.5.0). Die bisherige Windows-EXE bleibt verfügbar.
 
@@ -7,15 +7,21 @@ Für den lokalen Test brauchst du Windows x64 und die .NET 10 Desktop Runtime. B
 | Startart | Vorgehen |
 | --- | --- |
 | Ordner für regelmäßige Nutzung | Entpacke die ganze Ordnerfassung einmal an einen festen Ort. Starte **Programm → Opensky.exe**. Lass die Unterordner an ihrem Platz. |
-| Einzeldatei | Starte **GhostCursor-Opensky-x64.exe**. Sie entpackt das Programm bei jedem Start in einen temporären Ordner. |
+| Einzeldatei bei eigenem portablem Build | Starte **GhostCursor-Opensky-x64.exe**. Sie entpackt das Programm bei jedem Start in einen temporären Ordner. |
 
-Beide Varianten verwenden beim normalen Start dein vorhandenes Opensky-Profil. Der Start über den Ordner war im [lokalen Vergleich](PRAXISTEST.md) schneller. Mit dem X der GhostCursor-Leiste beendest du beide Programmteile.
+Die Vorschau 21 wurde als Ordnerfassung geprüft. Beide Startarten verwenden beim normalen Start dein vorhandenes Opensky-Profil. Der Start über den Ordner war im [lokalen Vergleich mit Vorschau 20](PRAXISTEST.md) schneller. Mit dem X der GhostCursor-Leiste beendest du beide Programmteile.
 
 Beim eigenen Build erzeugt `npm run ghost:portable` nach der [Vorbereitung](README.md) auch den vollständigen Ordner `dist/win-unpacked`. Öffne dort `Opensky.exe`. Zum Verschieben kopiere den gesamten Ordner in ein neues, leeres Verzeichnis. Browser und VS Code verwenden weiterhin separate Erweiterungen.
 
 Die blaue Raute öffnet den Assistenten. Über **Quellen und Gedächtnis → Datenquellen** bestimmst du, welche Auswahlen und fertigen Antworten GhostCursor verwenden darf. Du kannst automatische Anfragen ausgeschaltet lassen.
 
 ## Neu in dieser Vorschau
+
+### Auf demselben Blatt neben Excel-Listen arbeiten
+
+Dein Blatt enthält bereits eine mit **Als Tabelle formatieren** angelegte Liste. GhostCursor kann eine freie Stelle auf dem Blatt nutzen. Zwischen der Liste und dem Ziel muss mindestens eine Zeile oder Spalte liegen. Das gilt auch für eine einzelne Notiz.
+
+Steht die Hallenliste in **B3 bis D6**, bleibt Spalte E als Abstand zur Liste. Für einen Ticketbericht mit vier Zeilen und drei Spalten kannst du **F3 bis H6** wählen. Prüfe das Ziel, setze die Auswahl außerhalb des Bereichs und parke es. Während du in Word schreibst, bestätigst du **Nebenbei in Excel**. Wächst die Liste vor der letzten Prüfung bis Spalte E, bleibt der Bericht aus. Prüfe dann eine neue Stelle.
 
 ### In Word weiterschreiben, während Excel ein anderes Blatt zeigt
 
@@ -177,7 +183,7 @@ Die Befehle funktionieren in der Leiste und bei erkannten lokalen Sprachbefehlen
 
 Die Übernahme schreibt die Beschriftungen als Text und die Werte als Zahlen mit bis zu 15 signifikanten Stellen. Sie übernimmt keine Formeln oder Formatierungen. Nutze das Format **Standard** oder bei Prozentdaten ein einheitliches Prozentformat mit null bis vier passenden Nachkommastellen im Zahlenbereich. Trage freie Beiträge separat ein. Maximal 41 Zeilen einschließlich Kopfzeile, sechs Spalten und 4.000 Zeichen sind möglich.
 
-Verwende ein einfaches Blatt ohne strukturierte Excel-Tabellen, Pivot- oder Abfragetabellen. Ausgeblendete oder verbundene Zellen, Notizen, Kommentare und Eingaberegeln sperren die Übernahme. Die Zielprüfung benötigt eine Excel-Version mit Unterstützung für moderne Kommentare.
+Halte zu jeder lokalen Excel-Liste mindestens eine Zeile oder Spalte Abstand, auch an den Ecken. Die Prüfung umfasst das Zielblatt, selbst wenn gerade ein anderes Blatt angezeigt wird. Bei Pivot- oder Abfragetabellen und Listen aus anderen Quelltypen bleiben Text und Zahlen auf diesem Blatt gesperrt. Ausgeblendete oder verbundene Zellen, Notizen, Kommentare und Eingaberegeln sperren die Übernahme. Die Zielprüfung benötigt eine Excel-Version mit Unterstützung für moderne Kommentare.
 
 ### Excel, Word und mehrere Aufträge
 

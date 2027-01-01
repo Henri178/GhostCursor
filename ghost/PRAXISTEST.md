@@ -1,5 +1,31 @@
 # GhostCursor im Praxistest
 
+## Windows-Vorschau 21 · Ticketbericht neben der Hallenliste
+
+Im [Tourtest](Tests/FieldTour.cs) liegen zwei als Tabellen formatierte Listen im Zielblatt. Der erste Versuch mit einer Liste und dem [bisherigen Programmstand](https://github.com/Henri178/GhostCursor/commit/67233c2151faa100b4f3ca68c367d292b05fa8bc) zeigte fünf Abweichungen. Die Prüfung nahm drei einzelne Zellen am Listenrand an und wies zwei leere Bereiche mit Abstand ab. Der Test beendete diesen Durchlauf vor dem Schreiben.
+
+Mit der neuen Prüfung und einer zweiten Liste bestanden alle 16 Prüfungen. Die Listen standen in **B3 bis D6** und **K3 bis L5**.
+
+| Vorgang | Ergebnis |
+| --- | --- |
+| Die Teststeuerung ergänzt in Word „Wer klärt die Hallenbelegung?“ während der Excel-Übergabe. | Die zwölf Zellen in F3 bis H6 enthalten die Ticketzahlen mit Beschriftungen. Word bleibt vorn und die Auswahl in Excel auf A1. |
+| In der Hallenliste ändert sich die Kapazität für Köln auf 950. | Die Änderung bleibt bestehen. Eine separat freigegebene Notiz landet in F8. |
+| Während der letzten Fensterprüfung wächst die Liste erst bis Zeile 7 und im nächsten Fall bis Zeile 8. | Der erste Versuch lässt B8 bis D11 leer. Auch die einzelne Notiz für B9 wird abgewiesen. Beide Freigaben sind verbraucht. |
+| Auf dem Blatt **Plan** steht in F11 „Eigenes Budget“. | Das Blatt bleibt aktiv. Nur **Tour** erhält den zweiten Bericht in F11 bis H14. |
+
+Nach erneutem Öffnen wurden beide Listen, die Einträge in Excel und die Frage in Word kontrolliert. Die Teststeuerung nutzte eigene Dokumente und die Office-Schnittstellen. Sie prüft den Windows-Adapter. Ein Mensch am selben Desktop und eine Freigabe über die sichtbare Leiste waren in diesem Lauf nicht beteiligt. Eine nach dem letzten Lesezugriff eintreffende Eingabe kann weiterhin mit dem Schreiben zusammentreffen.
+
+Der [Konflikttest](Tests/FieldText.cs) bestand 52 Prüfungen und der [Zwei-Fenster-Test](Tests/FieldWindows.cs) 41 Prüfungen in Excel, Word und PowerPoint. In einem getrennten Lauf mit der [sichtbaren Leiste](../scripts/ghost-slide-review.js) durchlief die Windows-Komponente aus dem Programmordner die Energieaufgabe mit 22 lokalen Befehlen und 55 bestandenen Prüfungen. Nach erneutem Öffnen stimmten die sechs Kategorien und zwölf Zahlen im PowerPoint-Diagramm. In der absichtlich belegten Zelle K52 blieb nur die eigene Notiz.
+
+Die Ordnerfassung startete mit eigenem leerem Profil und deaktivierter Beobachtung. Die 88 Programmdateien wurden mit den geprüften Komponenten verglichen. Die Windows-Prüfsuite bestand 453 Prüfungen. Die Projektprüfung ergab 1.375 bestandene und drei übersprungene Tests. Der Electron-Test lief bis zum regulären Beenden. Die Angaben beziehen sich auf diesen Windows-Rechner. Erfahrungen mit einem Menschen am selben Desktop, ein realer Mikrofontest und ein frisch eingerichtetes Windows stehen noch aus.
+
+Für den Tourtest müssen Word und Excel zunächst geschlossen sein. Die Testprogramme wie [unten beschrieben](#den-test-wiederholen) bauen und einen neuen Ordner verwenden.
+
+```powershell
+$ordner = Join-Path $env:TEMP ("GhostCursor-Tour-" + [guid]::NewGuid().ToString("N"))
+& ./ghost/Tests/bin/Release/net10.0-windows/GhostChecks.exe --field-tour $ordner
+```
+
 ## Windows-Vorschau 20 · Das Zielblatt bleibt vorgemerkt
 
 Im [vorherigen Stand](https://github.com/Henri178/GhostCursor/commit/85c7ae04a28bef508a54854e9e8f1534af866c9b) brach die Übergabe in eine zweite Excel-Datei ab, wenn dort ein anderes Blatt aktiv war. In [Vorschau 20](https://github.com/Henri178/GhostCursor/commit/741c5a6e3aba58ba3fd4683a58ee4f7831c3241a) merkt sich GhostCursor bei der Freigabe zusätzlich das aktuell angezeigte Arbeitsblatt. Die Einfügestelle bleibt auf dem zuvor geprüften Blatt. GhostCursor wechselt dafür weder das Blatt noch die Auswahl.
